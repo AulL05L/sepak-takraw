@@ -72,7 +72,7 @@ Lima kelas masukan yang tersirat di spec tapi tidak dipegang tugas mana pun. Tia
 
 **Interfaces:**
 - Consumes: `App\Models\Athlete`, `App\Models\ReadinessQuestionnaire`, `App\Models\Setting` (sudah ada)
-- Produces: enum `ReadinessStatus` dengan case `Hijau`, `Kuning`, `Merah`, `BelumAdaBaseline` dan method `label(): string`, `isActionable(): bool`; `ReadinessEntry` dengan relasi `athlete()`, `questionnaire()`, `answers()`, `filledBy()`; `RuleVersion::current(): self`
+- Produces: enum `ReadinessStatus` dengan case `Hijau`, `Kuning`, `Merah`, `BelumAdaBaseline` dan method `label(): string`; `ReadinessEntry` dengan relasi `athlete()`, `questionnaire()`, `answers()`, `filledBy()`; `RuleVersion::current(): self`
 
 - [ ] **Step 1: Tulis test yang gagal**
 
@@ -209,13 +209,13 @@ Ambang dibaca dari `Setting`. Urutan buruk: `BelumAdaBaseline` berdiri sendiri; 
 - `test_jawaban_di_luar_skala_ditolak` — nilai 9 pada skala 1–5 → error validasi
 - `test_peran_lain_tidak_bisa_mengisi_untuk_dirinya` — pelatih teknik POST → 403
 - `test_kuesioner_terkunci_tetap_bisa_diisi` — versi `locked_at` terisi → 200, karena terkunci berarti beku, bukan mati
-- `test_layar_menandai_ambang_masih_sementara` — selama `rule_versions` belum punya baris bersumber klien, halaman readiness memuat penanda bahwa ambang warna belum berujukan (K-14)
+- `test_layar_menandai_ambang_masih_sementara` — selama `Setting::get('readiness.ambang_berujukan')` masih `false`, halaman readiness memuat penanda bahwa ambang warna belum berujukan; saat disetel `true`, penandanya hilang (K-14)
 
 - [ ] **Step 2: Jalankan, pastikan gagal**
 
 - [ ] **Step 3: Implementasi controller, request, policy, view, rute**
 
-Form satu layar, pil skala sebagai `input[type=radio]` + `label`, sasaran sentuh 44px. Kuesioner yang dipakai adalah `ReadinessQuestionnaire::active()`. Nilai turunan dihitung di controller lewat `ReadinessScorer` lalu disimpan bersama barisnya.
+Form satu layar, pil skala sebagai `input[type=radio]` + `label`, sasaran sentuh 44px. Kuesioner yang dipakai adalah `ReadinessQuestionnaire::active()`. Nilai turunan dihitung di controller lewat `ReadinessScorer` lalu disimpan bersama barisnya. Tambahkan kunci `readiness.ambang_berujukan` (boolean, default `false`) ke `ReadinessSettingsSeeder`; penanda di layar tampil selama kunci itu `false`.
 
 - [ ] **Step 4: Jalankan, pastikan lulus**
 
@@ -350,7 +350,7 @@ Controller memilih kelas Resource berdasarkan Policy, bukan `if` peran. `Readine
 - `test_hari_tanpa_sesi_dihitung_nol` — 3 hari berlatih dan 4 hari libur dalam 7 hari → `dailyLoads()` mengembalikan 7 nilai, empat di antaranya 0
 - `test_sakit_izin_alfa_dihitung_nol` — atlet hadir di sesi tapi berstatus `Sakit` → beban harinya 0
 - `test_dua_sesi_sehari_dijumlahkan` — dua sesi 630 dan 400 di tanggal sama → satu nilai 1030
-- `test_monotony_memakai_simpangan_baku_populasi` — beban `[600,600,600,0,0,0,0]` → rerata `257.14`, σ populasi `293.9`, monotony `0.87`
+- `test_monotony_memakai_simpangan_baku_populasi` — beban `[600,600,600,0,0,0,0]` → rerata `257.14`, σ populasi `296.92`, monotony `0.87`
 - `test_monotony_saat_simpangan_baku_nol` — beban identik tujuh hari `[500,...]` → `monotony()` mengembalikan `null`, bukan pembagian nol *(Review Focus 1)*
 - `test_strain` — total mingguan × monotony
 - `test_acwr_null_sebelum_28_hari` — hanya 20 hari data → `null`
@@ -431,7 +431,7 @@ Tabel kehadiran adalah tabel isian: di layar sempit tiap atlet jadi satu blok, t
 ### Tugas 13: Master item tes
 
 **Files:**
-- Create: `app/Enums/CalcType.php`, `database/migrations/*_create_test_items_and_results.php`, `app/Models/TestItem.php`, `app/Models/TestResult.php`, `database/seeders/TestItemSeeder.php`
+- Create: `app/Enums/CalcType.php`, `database/migrations/*_create_test_items_and_results.php`, `app/Models/TestItem.php`, `app/Models/TestResult.php`, `database/factories/TestItemFactory.php`, `database/factories/TestResultFactory.php`, `database/seeders/TestItemSeeder.php`
 - Test: `tests/Feature/Tests/TestItemSeederTest.php`
 
 **Interfaces:**
@@ -474,7 +474,7 @@ Daftar 18 baris persis dari spec bagian 8.1. `side` kolom string `default ''`.
 - `test_rast_cocok_dengan_excel` — berat 67.8, waktu `[5.11, 5.94, 5.38, 6.01, 6.02, 5.87]` → `value` rerata daya, `extra` memuat `max`, `min`, `fatigue_index`, dan enam daya per sprint; nilai harapan dihitung tangan di test
 - `test_rast_tanpa_berat_mengembalikan_null` — `bodyWeightKg` null → `value` null, `extra` memuat `alasan => 'berat_belum_diisi'`
 - `test_rast_menolak_waktu_nol_atau_negatif` — salah satu waktu 0 → `value` null, `extra.alasan` `'waktu_tidak_sah'`; sama untuk nilai negatif *(Review Focus 3)*
-- `test_bleep_cocok_dengan_excel` — level 8, shuttle 6 → VO2max `44.04` (dihitung tangan)
+- `test_bleep_cocok_dengan_excel` — level 8, shuttle 6 → VO2max `41.86` (dihitung tangan: `3.46 × (8 + 6/(8×0.4325 + 7.0048)) + 12.2`)
 - `test_bleep_menolak_level_nol` — `value` null
 - `test_epley_cocok_dengan_excel` — beban 80, repetisi 2 → `85.33`
 - `test_epley_satu_repetisi_sama_dengan_bebannya` — beban 80, repetisi 1 → `82.66`
@@ -554,6 +554,7 @@ Membaca CSV format panjang dari `database/data/` yang sudah di-gitignore. Hanya 
 - Test: `tests/Feature/Dashboard/TodayTest.php`
 
 **Interfaces:**
+- Consumes: `ReadinessScorer` (Tugas 2–4) dan `LoadCalculator::dailyLoads()` (Tugas 10) untuk kolom beban 7 hari
 - Produces: rute `GET /dasbor` (nama `dasbor.hari-ini`)
 
 - [ ] **Step 1: Tulis test yang gagal**
@@ -675,7 +676,7 @@ Grafik SVG inline dengan `role="img"` dan `aria-label` yang menyebut angkanya, s
 - `test_dua_atlet_belum_mengisi_hari_ini` — tepat dua atlet tanpa entri tanggal hari ini
 - `test_lima_sesi_tes_dengan_hasil` — 21 atlet punya hasil di sesi terakhir
 - `test_satu_atlet_rast_tertunda` — tepat satu baris rast `value` null karena berat sengaja kosong
-- `test_tidak_ada_nama_asli` — tidak satu pun `users.name` atau `athletes.code` di luar pola `A\d{2}` dan nama staf
+- `test_tidak_ada_nama_asli` — setiap `users` yang `athlete_id`-nya terisi punya `name` cocok `/^A\d{2}$/`, dan setiap `athletes.code` cocok pola yang sama
 - `test_acwr_belum_cukup_data` — kurang dari 28 hari sesi latihan
 
 - [ ] **Step 2: Jalankan, pastikan gagal**
