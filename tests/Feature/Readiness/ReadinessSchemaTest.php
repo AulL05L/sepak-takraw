@@ -65,4 +65,16 @@ class ReadinessSchemaTest extends TestCase
 
         $this->assertSame(3, RuleVersion::current()->version);
     }
+
+    public function test_factory_membuat_banyak_entri_satu_atlet_tanpa_bentrok_tanggal(): void
+    {
+        $atlet = Athlete::factory()->create();
+
+        ReadinessEntry::factory()->count(30)->create(['athlete_id' => $atlet->id]);
+
+        $tanggal = ReadinessEntry::query()->where('athlete_id', $atlet->id)->pluck('entry_date');
+
+        $this->assertCount(30, $tanggal);
+        $this->assertCount(30, $tanggal->map(fn ($d) => $d->toDateString())->unique());
+    }
 }
