@@ -62,6 +62,13 @@ class ScoreTest extends TestCase
         $this->assertSame(4.0, ReadinessScorer::score($jawaban));
     }
 
+    public function test_kuesioner_tanpa_jawaban_melempar_exception(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        ReadinessScorer::score(collect());
+    }
+
     public function test_skala_selain_satu_sampai_lima(): void
     {
         $jawaban = $this->jawaban([
