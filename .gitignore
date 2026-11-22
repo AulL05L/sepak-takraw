@@ -39,3 +39,6 @@ Thumbs.db
 *.xlsm
 *.csv
 !database/factories/*.csv
+
+# Ruang kerja subagent-driven-development (scratch, jangan di-commit)
+/.superpowers/
