@@ -2,6 +2,7 @@
 
 namespace App\Support\Readiness;
 
+use App\Enums\ReadinessStatus;
 use App\Models\Athlete;
 use App\Models\ReadinessEntry;
 use App\Models\ReadinessQuestion;
@@ -110,5 +111,84 @@ class ReadinessScorer
         $lantai = (float) Setting::get('readiness.sd_floor', 0.1);
 
         return ($score - $baseline['mean']) / max($baseline['sd'], $lantai);
+    }
+
+    /**
+     * Dua status warna dari satu entri: lengkap dan tanpa_keluhan.
+     *
+     * Status lengkap = yang paling buruk dari tiga sinyal: z-score, jawaban tunggal
+     * terendah, dan keluhan. Status tanpa_keluhan memakai dua sinyal pertama saja,
+     * sehingga tidak pernah lebih buruk dari lengkap. Pemisahan ini disengaja (D-1):
+     * pelatih teknik dan manajemen hanya boleh melihat status tanpa_keluhan, supaya
+     * data kesehatan tidak bisa disimpulkan dari warna.
+     *
+     * $z null berarti baseline belum cukup: kedua status BelumAdaBaseline, berapa pun
+     * sinyal lainnya. Ambang z dibaca dari Setting; fungsi ini tidak menyentuh database.
+     *
+     * Sinyal jawaban terendah memakai nilai ternormalisasi dikurangi scale_min
+     * pertanyaannya sendiri: 0 merah, 1 kuning, selebihnya hijau. Nilai mentah tidak
+     * dipakai karena pada pertanyaan berarah terbalik nilai terbaik akan tampak terburuk.
+     *
+     * $complaintNote hanya bermakna bila $complaint true: keluhan dengan catatan merah,
+     * tanpa catatan kuning.
+     *
+     * @param  Collection<int, array{0: ReadinessQuestion, 1: int}>  $answers
+     * @return array{lengkap: ReadinessStatus, tanpa_keluhan: ReadinessStatus}
+     */
+    public static function statuses(?float $z, Collection $answers, bool $complaint, bool $complaintNote): array
+    {
+        if ($z === null) {
+            return [
+                'lengkap' => ReadinessStatus::BelumAdaBaseline,
+                'tanpa_keluhan' => ReadinessStatus::BelumAdaBaseline,
+            ];
+        }
+
+        $kuning = (float) Setting::get('readiness.z_yellow', -1.0);
+        $merah = (float) Setting::get('readiness.z_red', -1.5);
+
+        $statusZ = match (true) {
+            $z <= $merah => ReadinessStatus::Merah,
+            $z <= $kuning => ReadinessStatus::Kuning,
+            default => ReadinessStatus::Hijau,
+        };
+
+        $jarakTerendah = $answers
+            ->map(fn (array $pasangan): int => $pasangan[0]->normalise($pasangan[1]) - $pasangan[0]->scale_min)
+            ->min();
+
+        $statusJawaban = match (true) {
+            $jarakTerendah === null => ReadinessStatus::Hijau,
+            $jarakTerendah <= 0 => ReadinessStatus::Merah,
+            $jarakTerendah === 1 => ReadinessStatus::Kuning,
+            default => ReadinessStatus::Hijau,
+        };
+
+        $statusKeluhan = match (true) {
+            ! $complaint => ReadinessStatus::Hijau,
+            $complaintNote => ReadinessStatus::Merah,
+            default => ReadinessStatus::Kuning,
+        };
+
+        $tanpaKeluhan = self::terburuk($statusZ, $statusJawaban);
+
+        return [
+            'lengkap' => self::terburuk($tanpaKeluhan, $statusKeluhan),
+            'tanpa_keluhan' => $tanpaKeluhan,
+        ];
+    }
+
+    /**
+     * Status paling buruk di antara dua status warna (Hijau < Kuning < Merah).
+     */
+    private static function terburuk(ReadinessStatus $a, ReadinessStatus $b): ReadinessStatus
+    {
+        $urutan = [
+            ReadinessStatus::Hijau->value => 0,
+            ReadinessStatus::Kuning->value => 1,
+            ReadinessStatus::Merah->value => 2,
+        ];
+
+        return $urutan[$a->value] >= $urutan[$b->value] ? $a : $b;
     }
 }
