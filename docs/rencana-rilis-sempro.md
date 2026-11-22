@@ -64,7 +64,7 @@ Lima kelas masukan yang tersirat di spec tapi tidak dipegang tugas mana pun. Tia
 
 ## Tugas
 
-### Tugas 1: Tabel readiness dan riwayat aturan
+### Task 1: Tabel readiness dan riwayat aturan
 
 **Files:**
 - Create: `app/Enums/ReadinessStatus.php`, `database/migrations/*_create_readiness_entries_tables.php`, `app/Models/ReadinessEntry.php`, `app/Models/ReadinessAnswer.php`, `app/Models/RuleVersion.php`, `database/factories/ReadinessEntryFactory.php`
@@ -96,7 +96,7 @@ Kolom persis seperti bagian 8 spec. `status` dan `status_tanpa_keluhan` di-cast 
 
 ---
 
-### Tugas 2: Skor readiness dari jawaban
+### Task 2: Skor readiness dari jawaban
 
 **Files:**
 - Create: `app/Support/Readiness/ReadinessScorer.php`
@@ -125,7 +125,7 @@ Normalisasi tiap jawaban lewat `ReadinessQuestion::normalise(int $value): int` y
 
 ---
 
-### Tugas 3: Baseline 28 hari dan z-score
+### Task 3: Baseline 28 hari dan z-score
 
 **Files:**
 - Modify: `app/Support/Readiness/ReadinessScorer.php`
@@ -155,7 +155,7 @@ Jendela `[D−28, D−1]` inklusif, difilter `questionnaire_id`. Minimal entri d
 
 ---
 
-### Tugas 4: Dua status warna
+### Task 4: Dua status warna
 
 **Files:**
 - Modify: `app/Support/Readiness/ReadinessScorer.php`
@@ -188,7 +188,7 @@ Ambang dibaca dari `Setting`. Urutan buruk: `BelumAdaBaseline` berdiri sendiri; 
 
 ---
 
-### Tugas 5: Atlet mengisi readiness harian
+### Task 5: Atlet mengisi readiness harian
 
 **Files:**
 - Create: `app/Http/Controllers/ReadinessController.php`, `app/Http/Requests/StoreReadinessRequest.php`, `app/Policies/ReadinessEntryPolicy.php`, `resources/views/readiness/form.blade.php`
@@ -223,7 +223,7 @@ Form satu layar, pil skala sebagai `input[type=radio]` + `label`, sasaran sentuh
 
 ---
 
-### Tugas 6: Pelatih fisik mengisi atas nama atlet
+### Task 6: Pelatih fisik mengisi atas nama atlet
 
 **Files:**
 - Create: `app/Http/Controllers/ReadinessOnBehalfController.php`
@@ -253,7 +253,7 @@ Otorisasi di `authorize()` FormRequest supaya peran tak berhak menerima 403 sebe
 
 ---
 
-### Tugas 7: Dua Resource dan endpoint JSON per peran
+### Task 7: Dua Resource dan endpoint JSON per peran
 
 **Files:**
 - Create: `app/Http/Resources/ReadinessEntryResource.php`, `app/Http/Resources/ReadinessStatusResource.php`, `app/Http/Controllers/Api/ReadinessSeriesController.php`
@@ -284,7 +284,7 @@ Controller memilih kelas Resource berdasarkan Policy, bukan `if` peran. `Readine
 
 ---
 
-### Tugas 8: Perintah hitung ulang readiness
+### Task 8: Perintah hitung ulang readiness
 
 **Files:**
 - Create: `app/Console/Commands/ReadinessRecompute.php`
@@ -311,7 +311,7 @@ Controller memilih kelas Resource berdasarkan Policy, bukan `if` peran. `Readine
 
 ---
 
-### Tugas 9: Tabel sesi latihan dan kehadiran
+### Task 9: Tabel sesi latihan dan kehadiran
 
 **Files:**
 - Create: `app/Enums/Attendance.php`, `database/migrations/*_create_training_tables.php`, `app/Models/TrainingSession.php`, `app/Models/SessionParticipation.php`, factory keduanya
@@ -334,7 +334,7 @@ Controller memilih kelas Resource berdasarkan Policy, bukan `if` peran. `Readine
 
 ---
 
-### Tugas 10: Perhitungan beban latihan
+### Task 10: Perhitungan beban latihan
 
 **Files:**
 - Create: `app/Support/Load/LoadCalculator.php`
@@ -368,7 +368,7 @@ Controller memilih kelas Resource berdasarkan Policy, bukan `if` peran. `Readine
 
 ---
 
-### Tugas 11: Layar sesi latihan
+### Task 11: Layar sesi latihan
 
 **Files:**
 - Create: `app/Http/Controllers/TrainingSessionController.php`, `app/Http/Requests/StoreTrainingSessionRequest.php`, `app/Policies/TrainingSessionPolicy.php`, `resources/views/latihan/{index,create,show}.blade.php`
@@ -399,7 +399,7 @@ Tabel kehadiran adalah tabel isian: di layar sempit tiap atlet jadi satu blok, t
 
 ---
 
-### Tugas 12: Sesi tes dan antropometri
+### Task 12: Sesi tes dan antropometri
 
 **Files:**
 - Create: `database/migrations/*_create_test_sessions_and_anthropometrics.php`, `app/Models/TestSession.php`, `app/Models/Anthropometric.php`, `app/Support/Tests/Bmi.php`, `app/Http/Controllers/AnthropometricController.php`, `app/Policies/{TestSession,Anthropometric}Policy.php`, view terkait
@@ -428,7 +428,7 @@ Tabel kehadiran adalah tabel isian: di layar sempit tiap atlet jadi satu blok, t
 
 ---
 
-### Tugas 13: Master item tes
+### Task 13: Master item tes
 
 **Files:**
 - Create: `app/Enums/CalcType.php`, `database/migrations/*_create_test_items_and_results.php`, `app/Models/TestItem.php`, `app/Models/TestResult.php`, `database/factories/TestItemFactory.php`, `database/factories/TestResultFactory.php`, `database/seeders/TestItemSeeder.php`
@@ -457,7 +457,7 @@ Daftar 18 baris persis dari spec bagian 8.1. `side` kolom string `default ''`.
 
 ---
 
-### Tugas 14: Lima kalkulator tipe hitung
+### Task 14: Lima kalkulator tipe hitung
 
 **Files:**
 - Create: `app/Support/Tests/Calculators/{SingleCalculator,BilateralCalculator,RastCalculator,BleepCalculator,EpleyCalculator}.php`, `app/Support/Tests/CalculatorFactory.php`
@@ -489,7 +489,7 @@ Rumus persis dari spec bagian 9. Tiap kalkulator murni: tidak menyentuh basis da
 
 ---
 
-### Tugas 15: Layar input tes fisik dan hitung ulang RAST
+### Task 15: Layar input tes fisik dan hitung ulang RAST
 
 **Files:**
 - Create: `app/Http/Controllers/TestResultController.php`, `app/Http/Requests/StoreTestResultRequest.php`, `app/Observers/AnthropometricObserver.php`, view terkait
@@ -521,7 +521,7 @@ Observer didaftarkan di `AppServiceProvider::boot()`. Form input adalah tabel is
 
 ---
 
-### Tugas 16: Verifikasi rumus terhadap Excel asli
+### Task 16: Verifikasi rumus terhadap Excel asli
 
 **Files:**
 - Create: `app/Console/Commands/VerifyExcelFormulas.php`
@@ -547,7 +547,7 @@ Membaca CSV format panjang dari `database/data/` yang sudah di-gitignore. Hanya 
 
 ---
 
-### Tugas 17: Dasbor Hari Ini
+### Task 17: Dasbor Hari Ini
 
 **Files:**
 - Create: `app/Http/Controllers/Dashboard/TodayController.php`, `resources/views/dasbor/hari-ini.blade.php`
@@ -574,7 +574,7 @@ Membaca CSV format panjang dari `database/data/` yang sudah di-gitignore. Hanya 
 
 ---
 
-### Tugas 18: Dasbor Biomotor
+### Task 18: Dasbor Biomotor
 
 **Files:**
 - Create: `app/Http/Controllers/Dashboard/BiomotorController.php`, `resources/views/dasbor/biomotor.blade.php`
@@ -603,7 +603,7 @@ Sparkline SVG inline, satu per item, diskalakan terhadap rentang item itu sendir
 
 ---
 
-### Tugas 19: Detail atlet
+### Task 19: Detail atlet
 
 **Files:**
 - Create: `app/Http/Controllers/AthleteDetailController.php`, `resources/views/atlet/detail.blade.php`
@@ -633,7 +633,7 @@ Grafik SVG inline dengan `role="img"` dan `aria-label` yang menyebut angkanya, s
 
 ---
 
-### Tugas 20: Ringkasan manajemen
+### Task 20: Ringkasan manajemen
 
 **Files:**
 - Create: `app/Http/Controllers/Dashboard/ManagementController.php`, `resources/views/dasbor/manajemen.blade.php`
@@ -658,7 +658,7 @@ Grafik SVG inline dengan `role="img"` dan `aria-label` yang menyebut angkanya, s
 
 ---
 
-### Tugas 21: Data contoh untuk demo
+### Task 21: Data contoh untuk demo
 
 **Files:**
 - Create: `database/seeders/DemoDataSeeder.php`
