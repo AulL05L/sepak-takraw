@@ -4,6 +4,7 @@ use App\Http\Controllers\AthleteAccountController;
 use App\Http\Controllers\AthleteController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\ReadinessQuestionnaireController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -35,5 +36,27 @@ Route::middleware('auth')->group(function () {
 
         Route::post('/atlet/{athlete}/akun', [AthleteAccountController::class, 'store'])
             ->name('athletes.account.store');
+
+        // Kuesioner readiness berversi (P4). Mesin statusnya di QuestionnaireStatus.
+        Route::get('/kuesioner', [ReadinessQuestionnaireController::class, 'index'])
+            ->name('kuesioner.index');
+        Route::get('/kuesioner/create', [ReadinessQuestionnaireController::class, 'create'])
+            ->name('kuesioner.create');
+        Route::post('/kuesioner', [ReadinessQuestionnaireController::class, 'store'])
+            ->name('kuesioner.store');
+        Route::get('/kuesioner/{questionnaire}', [ReadinessQuestionnaireController::class, 'show'])
+            ->name('kuesioner.show');
+        Route::get('/kuesioner/{questionnaire}/edit', [ReadinessQuestionnaireController::class, 'edit'])
+            ->name('kuesioner.edit');
+        Route::put('/kuesioner/{questionnaire}', [ReadinessQuestionnaireController::class, 'update'])
+            ->name('kuesioner.update');
+        Route::delete('/kuesioner/{questionnaire}', [ReadinessQuestionnaireController::class, 'destroy'])
+            ->name('kuesioner.destroy');
+        Route::post('/kuesioner/{questionnaire}/terbitkan', [ReadinessQuestionnaireController::class, 'publish'])
+            ->name('kuesioner.publish');
+        Route::post('/kuesioner/{questionnaire}/kunci', [ReadinessQuestionnaireController::class, 'lock'])
+            ->name('kuesioner.lock');
+        Route::post('/kuesioner/{questionnaire}/versi-baru', [ReadinessQuestionnaireController::class, 'newVersion'])
+            ->name('kuesioner.new-version');
     });
 });

@@ -16,6 +16,10 @@
                 <a href="/atlet" class="text-sm text-slate-600 hover:text-slate-900">Atlet</a>
             @endcan
 
+            @can('viewAny', App\Models\ReadinessQuestionnaire::class)
+                <a href="/kuesioner" class="text-sm text-slate-600 hover:text-slate-900">Kuesioner</a>
+            @endcan
+
             <span class="ml-auto text-sm text-slate-500">
                 {{ auth()->user()->name }} &middot; {{ auth()->user()->role->label() }}
             </span>

@@ -47,6 +47,8 @@ class DatabaseSeeder extends Seeder
             throw new RuntimeException('Seeder data contoh tidak boleh dijalankan di produksi.');
         }
 
+        $this->call(ReadinessSettingsSeeder::class);
+
         $password = (string) env('SEED_PASSWORD', 'ubah-sandi-ini');
 
         foreach (self::COMPLETE as [$code, $gender, $birthDate, $position, $height]) {
