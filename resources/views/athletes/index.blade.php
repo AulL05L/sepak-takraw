@@ -11,7 +11,7 @@
         </div>
 
         @can('create', App\Models\Athlete::class)
-            <a href="/atlet/create" class="sp-tombol sp-tombol-utama ml-auto">Tambah atlet</a>
+            <a href="/atlet/create" class="sp-tombol sp-tombol-utama sp-tombol-blok ml-auto">Tambah atlet</a>
         @endcan
     </div>
 
@@ -23,7 +23,7 @@
                     <th>Gender</th>
                     <th>Posisi</th>
                     <th>Usia</th>
-                    <th>Tinggi</th>
+                    <th>Tinggi (cm)</th>
                     <th>Status</th>
                     <th>Akun</th>
                 </tr>
@@ -37,7 +37,7 @@
                         <td>{{ $athlete->gender ?? '—' }}</td>
                         <td>{{ $athlete->position ? ucfirst($athlete->position) : '—' }}</td>
                         <td>{{ $athlete->ageOn() ?? '—' }}</td>
-                        <td>{{ $athlete->height_cm ? $athlete->height_cm.' cm' : '—' }}</td>
+                        <td>{{ $athlete->height_cm ?? '—' }}</td>
                         <td>
                             @if ($athlete->is_active)
                                 <span class="sp-lencana sp-lencana-sukses">Aktif</span>

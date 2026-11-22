@@ -83,7 +83,7 @@ class DatabaseSeeder extends Seeder
             $user->password = $password;
             $user->role = Role::Atlet;
             $user->athlete_id = $first->id;
-            $user->must_change_password = true;
+            $user->must_change_password = self::forcePasswordChange();
             $user->save();
         }
     }
@@ -99,7 +99,19 @@ class DatabaseSeeder extends Seeder
         $user->email = $email;
         $user->password = $password;
         $user->role = $role;
-        $user->must_change_password = true;   // CB-5
+        $user->must_change_password = self::forcePasswordChange();   // CB-5
         $user->save();
+    }
+
+    /**
+     * CB-5 tetap berlaku di mana pun kecuali mesin pengembangan.
+     *
+     * Di lokal, memaksa ganti sandi tiap kali basis data diseed ulang hanya
+     * menambah langkah tanpa menambah keamanan apa pun: sandinya ada di berkas
+     * seeder ini juga. Di lingkungan lain nilainya tetap true.
+     */
+    private static function forcePasswordChange(): bool
+    {
+        return ! app()->environment('local');
     }
 }

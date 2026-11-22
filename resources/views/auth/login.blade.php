@@ -30,12 +30,30 @@
                 <input id="password" name="password" type="password" required autocomplete="current-password">
             </div>
 
-            <label class="flex items-center gap-2 text-sm text-redup">
-                <input type="checkbox" name="remember" value="1" class="w-auto">
+            <label class="flex min-h-11 items-center gap-3 text-sm text-redup">
+                <input type="checkbox" name="remember" value="1">
                 Ingat saya
             </label>
 
             <button type="submit" class="sp-tombol sp-tombol-utama w-full">Masuk</button>
         </form>
+
+        @if (app()->environment('local'))
+            <section class="sp-kartu mt-4" style="border-top: 3px solid var(--color-galat)">
+                <h2 class="sp-kepala-bagian">Masuk cepat · hanya mesin pengembangan</h2>
+                <p class="sp-bantuan mt-0 mb-3">
+                    Pintasan untuk berpindah peran tanpa mengetik sandi. Rutenya tidak pernah
+                    didaftarkan di luar lingkungan local.
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    @foreach (App\Enums\Role::cases() as $peran)
+                        <form method="POST" action="/dev/masuk/{{ $peran->value }}">
+                            @csrf
+                            <button type="submit" class="sp-tombol">{{ $peran->label() }}</button>
+                        </form>
+                    @endforeach
+                </div>
+            </section>
+        @endif
     </div>
 @endsection

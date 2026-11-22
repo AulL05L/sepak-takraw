@@ -4,6 +4,7 @@ use App\Http\Controllers\AthleteAccountController;
 use App\Http\Controllers\AthleteController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\Dev\QuickLoginController;
 use App\Http\Controllers\ReadinessQuestionnaireController;
 use Illuminate\Support\Facades\Route;
 
@@ -18,6 +19,17 @@ Route::get('/', function () {
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:20,1');
+
+    /*
+     * Masuk cepat untuk pengembangan, supaya tidak perlu mengetik sandi tiap
+     * kali berpindah peran. Rutenya hanya ADA ketika APP_ENV=local: di
+     * lingkungan lain Laravel tidak pernah mendaftarkannya, jadi tidak ada
+     * yang bisa ditembus. Dijaga NoDevRoutesTest.
+     */
+    if (app()->environment('local')) {
+        Route::post('/dev/masuk/{role}', [QuickLoginController::class, 'store'])
+            ->name('dev.quick-login');
+    }
 });
 
 Route::middleware('auth')->group(function () {

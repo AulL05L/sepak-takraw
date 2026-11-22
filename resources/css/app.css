@@ -101,10 +101,40 @@
         outline-offset: 2px;
     }
 
+    /*
+     * Kotak centang digambar sendiri. accent-color hanya mewarnai keadaan
+     * tercentang; kotak kosongnya tetap digambar peramban dengan gaya terang,
+     * dan di latar hitam itu langsung terlihat salah.
+     */
     input[type='checkbox'] {
-        accent-color: var(--color-aksen);
-        width: 18px;
-        height: 18px;
+        appearance: none;
+        flex: none;
+        width: 20px;
+        height: 20px;
+        margin: 0;
+        border: 1px solid var(--color-garis);
+        border-radius: 5px;
+        background: var(--color-latar);
+        display: inline-grid;
+        place-content: center;
+        cursor: pointer;
+    }
+
+    input[type='checkbox']::before {
+        content: '';
+        width: 11px;
+        height: 11px;
+        transform: scale(0);
+        background: var(--color-aksen);
+        clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+    }
+
+    input[type='checkbox']:checked {
+        border-color: var(--color-aksen);
+    }
+
+    input[type='checkbox']:checked::before {
+        transform: scale(1);
     }
 }
 
@@ -281,6 +311,13 @@
         border-color: var(--color-galat);
     }
 
+    /* Aksi utama melebar penuh di layar sempit, bukan terlempar ke kanan sendirian. */
+    @media (max-width: 639px) {
+        .sp-tombol-blok {
+            width: 100%;
+        }
+    }
+
     .sp-tautan-bahaya {
         color: var(--color-galat);
         font-size: 13px;
@@ -303,6 +340,42 @@
         margin: 6px 0 0;
         font-size: 12px;
         color: var(--color-redup);
+    }
+
+    /*
+     * Satu pertanyaan kuesioner = satu blok isian, bukan satu baris tabel.
+     * Di layar sempit kolomnya menumpuk; tidak ada isian yang harus dicapai
+     * dengan menggeser ke samping.
+     */
+    .sp-isian-baris {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: minmax(0, 1fr);
+        padding: 16px 0;
+        border-bottom: 1px solid var(--color-garis-samar);
+    }
+
+    .sp-isian-baris:last-of-type {
+        border-bottom: 0;
+    }
+
+    .sp-isian-nomor {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--color-redup);
+    }
+
+    @media (min-width: 720px) {
+        .sp-isian-baris {
+            grid-template-columns: minmax(0, 1fr) 110px 110px 230px;
+            align-items: end;
+        }
+
+        .sp-isian-nomor {
+            grid-column: 1 / -1;
+        }
     }
 
     /* ---- Pesan ---- */
@@ -332,9 +405,28 @@
         color: var(--color-teks);
     }
 
-    /* ---- Tabel: menggulir DI DALAM kartunya, kolomnya tidak dibuang ---- */
+    /*
+     * Tabel DATA menggulir di dalam kartunya, kolomnya tidak dibuang.
+     *
+     * Bayangan di tepi muncul hanya saat isinya memang lebih lebar, dan hilang
+     * begitu digulir mentok. Tanpa itu kolom terakhir terpotong di tepi kartu
+     * tanpa satu pun isyarat bahwa masih ada yang bisa dilihat.
+     *
+     * Tabel ISIAN tidak memakai ini: mengisi form sambil menggeser ke samping
+     * membuat baris gampang terlewat. Di layar sempit isian jadi kartu bertumpuk.
+     */
     .sp-gulung {
         overflow-x: auto;
+        background-color: var(--color-kartu);
+        background-image:
+            linear-gradient(to right, var(--color-kartu), transparent),
+            linear-gradient(to left, var(--color-kartu), transparent),
+            linear-gradient(to right, color-mix(in srgb, var(--color-latar) 70%, transparent), transparent),
+            linear-gradient(to left, color-mix(in srgb, var(--color-latar) 70%, transparent), transparent);
+        background-position: left center, right center, left center, right center;
+        background-repeat: no-repeat;
+        background-size: 28px 100%, 28px 100%, 14px 100%, 14px 100%;
+        background-attachment: local, local, scroll, scroll;
     }
 
     .sp-tabel {
@@ -389,6 +481,21 @@
         text-transform: uppercase;
         color: var(--color-kartu);
         text-decoration: none;
+    }
+
+    /* Di bawah 400px nama panjang memakan ruang chip peran dan tombol keluar. */
+    .sp-merek-pendek {
+        display: none;
+    }
+
+    @media (max-width: 399px) {
+        .sp-merek-panjang {
+            display: none;
+        }
+
+        .sp-merek-pendek {
+            display: inline;
+        }
     }
 
     .sp-kepala-chip {

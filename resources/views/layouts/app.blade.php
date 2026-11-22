@@ -20,7 +20,10 @@
             <span></span><span></span><span></span>
         </label>
 
-        <a href="{{ auth()->user()->homePath() }}" class="sp-kepala-merek">AMS Sepaktakraw</a>
+        <a href="{{ auth()->user()->homePath() }}" class="sp-kepala-merek">
+            <span class="sp-merek-panjang">AMS Sepaktakraw</span>
+            <span class="sp-merek-pendek">AMS</span>
+        </a>
 
         <span class="ml-auto flex flex-none items-center gap-2">
             <span class="sp-kepala-chip">

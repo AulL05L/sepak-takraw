@@ -22,7 +22,7 @@
             </p>
         </div>
 
-        <a href="/kuesioner/create" class="sp-tombol sp-tombol-utama ml-auto">Buat versi baru</a>
+        <a href="/kuesioner/create" class="sp-tombol sp-tombol-utama sp-tombol-blok ml-auto">Buat versi baru</a>
     </div>
 
     <section class="sp-kartu sp-gulung mt-6">
