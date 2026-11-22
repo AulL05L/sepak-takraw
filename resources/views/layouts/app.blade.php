@@ -48,6 +48,11 @@
                    @if (request()->is('kuesioner*')) aria-current="page" @endif>Kuesioner</a>
             @endcan
 
+            @can('create', App\Models\ReadinessEntry::class)
+                <a href="/readiness" class="sp-nav-item"
+                   @if (request()->is('readiness*')) aria-current="page" @endif>Readiness</a>
+            @endcan
+
             @if (auth()->user()->role->isAtlet() && auth()->user()->athlete_id)
                 <a href="/atlet/{{ auth()->user()->athlete_id }}" class="sp-nav-item"
                    @if (request()->is('atlet/*')) aria-current="page" @endif>Data saya</a>

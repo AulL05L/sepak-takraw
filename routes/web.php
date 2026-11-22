@@ -5,6 +5,7 @@ use App\Http\Controllers\AthleteController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Dev\QuickLoginController;
+use App\Http\Controllers\ReadinessController;
 use App\Http\Controllers\ReadinessQuestionnaireController;
 use Illuminate\Support\Facades\Route;
 
@@ -73,5 +74,9 @@ Route::middleware('auth')->group(function () {
             ->name('kuesioner.lock');
         Route::post('/kuesioner/{questionnaire}/versi-baru', [ReadinessQuestionnaireController::class, 'newVersion'])
             ->name('kuesioner.new-version');
+
+        // Atlet mengisi readiness harian untuk dirinya sendiri (P4).
+        Route::get('/readiness', [ReadinessController::class, 'create'])->name('readiness.create');
+        Route::post('/readiness', [ReadinessController::class, 'store'])->name('readiness.store');
     });
 });

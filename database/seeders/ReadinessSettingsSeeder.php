@@ -15,7 +15,7 @@ use Illuminate\Database\Seeder;
  */
 class ReadinessSettingsSeeder extends Seeder
 {
-    /** @var array<string, int|float> */
+    /** @var array<string, int|float|bool> */
     private const DEFAULTS = [
         // Jendela baseline: [D-28, D-1], tidak termasuk hari ini (K-3).
         'readiness.baseline_window_days' => 28,
@@ -34,6 +34,10 @@ class ReadinessSettingsSeeder extends Seeder
         // Dinaikkan tiap kali aturan perhitungan berubah, supaya status lama
         // tetap bisa dijelaskan dengan aturan yang berlaku saat itu (K-1).
         'readiness.rule_version' => 1,
+
+        // Selama false, layar readiness memberi tanda bahwa ambang warna masih
+        // sementara (K-14). Ubah ke true hanya setelah ambang punya rujukan.
+        'readiness.ambang_berujukan' => false,
     ];
 
     public function run(): void
