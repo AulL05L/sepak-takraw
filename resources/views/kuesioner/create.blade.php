@@ -3,9 +3,10 @@
 @section('title', 'Buat kuesioner · AMS Sepaktakraw')
 
 @section('content')
-    <h1 class="text-2xl font-semibold">Buat versi kuesioner</h1>
+    <span class="sp-kicker">Readiness</span>
+    <h1 class="sp-judul mt-1">Buat versi kuesioner</h1>
 
-    <p class="mt-2 max-w-2xl text-sm text-slate-600">
+    <p class="sp-redup mt-1 max-w-2xl">
         Versi baru dibuat sebagai draft. Draft belum dipakai atlet sampai diterbitkan.
     </p>
 

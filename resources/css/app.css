@@ -3,7 +3,558 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
+/*
+ * Sistem desain Star Performance, diturunkan dari kanvas "Dasbor Cabor Star
+ * Performance". Dua belas token resmi; nada turunan dihitung dengan color-mix()
+ * dari token yang sudah ada, bukan dari heksa baru.
+ *
+ * Di proyek sebelumnya token ini hidup di public/css/star.css. Di sini token
+ * tinggal di berkas yang sama supaya satu pipeline Vite saja yang dipakai, dan
+ * supaya CSP script-src 'self' tetap berlaku tanpa berkas CSS lepas.
+ */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+    /* Dua belas token resmi */
+    --color-latar: #000000;
+    --color-kartu: #0d0d0d;
+    --color-krem: #1f160f;
+    --color-teks: #f6efe7;
+    --color-redup: #a29485;
+    --color-aksen: #ff6b00;
+    --color-aksen-tua: #e65100;
+    --color-galat: #ff6b6b;
+    --color-sukses: #4ade9b;
+    --color-sukses-latar: #0e2a20;
+    --color-nonaktif: #241c17;
+    --color-seri-lalu: #4c7fb8;
+    --color-seri-kini: #e8791a;
+
+    /* Turunan color-mix(), bukan warna baru */
+    --color-garis: color-mix(in srgb, var(--color-teks) 14%, var(--color-kartu));
+    --color-garis-samar: color-mix(in srgb, var(--color-teks) 8%, var(--color-kartu));
+    --color-aksen-latar: color-mix(in srgb, var(--color-aksen) 16%, var(--color-kartu));
+    --color-galat-latar: color-mix(in srgb, var(--color-galat) 14%, var(--color-kartu));
+    --color-sorot: color-mix(in srgb, var(--color-teks) 5%, var(--color-kartu));
+
+    --radius-sp: 7px;
+    --radius-kartu: 13px;
+}
+
+@layer base {
+    html {
+        background: var(--color-latar);
+    }
+
+    body {
+        background: var(--color-latar);
+        color: var(--color-teks);
+        font-family: var(--font-sans);
+        font-size: 15px;
+        line-height: 1.5;
+    }
+
+    a {
+        color: var(--color-aksen-tua);
+    }
+
+    a:hover {
+        color: var(--color-aksen);
+    }
+
+    /*
+     * Setiap jenis input wajib disebut dalam selektornya. Yang terlewat
+     * digambar peramban dengan gaya bawaan terang, dan di latar hitam itu
+     * langsung terlihat salah.
+     */
+    input[type='text'],
+    input[type='email'],
+    input[type='password'],
+    input[type='number'],
+    input[type='date'],
+    input[type='month'],
+    input[type='search'],
+    input[type='tel'],
+    input[type='url'],
+    select,
+    textarea {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 9px 12px;
+        border: 1px solid var(--color-garis);
+        border-radius: var(--radius-sp);
+        /* Lebih gelap daripada kartunya supaya terbaca sebagai isian. */
+        background: var(--color-latar);
+        color: var(--color-teks);
+        font: inherit;
+        /* 16px: di bawah ini iOS memperbesar seluruh halaman saat isian difokus. */
+        font-size: 16px;
+    }
+
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    button:focus-visible,
+    a:focus-visible,
+    [tabindex]:focus-visible {
+        outline: 2px solid var(--color-aksen);
+        outline-offset: 2px;
+    }
+
+    input[type='checkbox'] {
+        accent-color: var(--color-aksen);
+        width: 18px;
+        height: 18px;
+    }
+}
+
+@layer components {
+    /* ---- Tipografi ---- */
+    .sp-judul {
+        font-size: 1.45rem;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        line-height: 1.2;
+        margin: 0;
+    }
+
+    .sp-kepala-bagian {
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--color-redup);
+        margin: 0 0 12px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--color-garis-samar);
+    }
+
+    .sp-kicker {
+        display: block;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--color-redup);
+    }
+
+    .sp-redup {
+        color: var(--color-redup);
+        font-size: 0.875rem;
+    }
+
+    .sp-angka-utama {
+        font-size: 1.75rem;
+        font-weight: 800;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        color: var(--color-aksen-tua);
+    }
+
+    /* ---- Kartu ---- */
+    .sp-kartu {
+        background: var(--color-kartu);
+        border: 1px solid var(--color-garis);
+        border-radius: var(--radius-kartu);
+        padding: 16px 16px 18px;
+    }
+
+    /*
+     * Kartu angka: garis 3px di sisi atas menyatakan KEADAAN, sehingga sebaris
+     * kartu terbaca sebelum angkanya dibaca.
+     */
+    .sp-kartu-angka {
+        background: var(--color-kartu);
+        border: 1px solid var(--color-garis);
+        border-top: 3px solid var(--color-krem);
+        border-radius: var(--radius-kartu);
+        padding: 11px 14px 13px;
+        min-width: 0;
+    }
+
+    .sp-kartu-angka[data-keadaan='pokok'] {
+        border-top-color: var(--color-aksen);
+    }
+
+    .sp-kartu-angka[data-keadaan='aman'] {
+        border-top-color: var(--color-sukses);
+    }
+
+    .sp-kartu-angka[data-keadaan='perhatian'] {
+        border-top-color: var(--color-galat);
+    }
+
+    .sp-kartu-angka .sp-nilai {
+        display: block;
+        font-size: 22px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+    }
+
+    .sp-kartu-angka .sp-label {
+        display: block;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--color-redup);
+    }
+
+    .sp-kartu-angka .sp-sub {
+        display: block;
+        font-size: 11px;
+        color: var(--color-redup);
+    }
+
+    /* ---- Lencana ---- */
+    .sp-lencana {
+        display: inline-block;
+        padding: 2px 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        background: var(--color-nonaktif);
+        color: var(--color-redup);
+        white-space: nowrap;
+    }
+
+    .sp-lencana-aksen {
+        background: var(--color-krem);
+        color: var(--color-aksen-tua);
+    }
+
+    .sp-lencana-sukses {
+        background: var(--color-sukses-latar);
+        color: var(--color-sukses);
+    }
+
+    .sp-lencana-galat {
+        background: var(--color-galat-latar);
+        color: var(--color-galat);
+    }
+
+    /* ---- Tombol: tiga rupa, tiga maksud ---- */
+    .sp-tombol {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 8px 16px;
+        border-radius: var(--radius-sp);
+        border: 1px solid var(--color-garis);
+        background: var(--color-kartu);
+        color: var(--color-teks);
+        font-weight: 700;
+        font-size: 13px;
+        line-height: 1.4;
+        cursor: pointer;
+        text-decoration: none;
+    }
+
+    .sp-tombol-utama {
+        background: var(--color-aksen-tua);
+        color: #ffffff;
+        border-color: var(--color-aksen);
+    }
+
+    /* Cahaya aksen hanya di tombol utama saat disorot dan penanda nav aktif. */
+    .sp-tombol-utama:hover {
+        background: var(--color-aksen);
+        color: #ffffff;
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-aksen) 22%, transparent);
+    }
+
+    .sp-tombol-kedua {
+        background: var(--color-kartu);
+        color: var(--color-aksen-tua);
+        border-color: var(--color-aksen);
+    }
+
+    .sp-tombol-kedua:hover {
+        color: var(--color-aksen);
+    }
+
+    /* Tombol bahaya tidak pernah bercahaya: ia bukan tindakan yang dianjurkan. */
+    .sp-tombol-bahaya {
+        background: var(--color-galat);
+        color: var(--color-kartu);
+        border-color: var(--color-galat);
+    }
+
+    .sp-tautan-bahaya {
+        color: var(--color-galat);
+        font-size: 13px;
+        text-decoration: underline;
+        background: none;
+        border: 0;
+        cursor: pointer;
+        min-height: 44px;
+    }
+
+    /* ---- Isian ---- */
+    .sp-label-isian {
+        display: block;
+        margin: 0 0 4px;
+        font-weight: 600;
+        font-size: 13px;
+    }
+
+    .sp-bantuan {
+        margin: 6px 0 0;
+        font-size: 12px;
+        color: var(--color-redup);
+    }
+
+    /* ---- Pesan ---- */
+    .sp-pesan {
+        border-radius: var(--radius-sp);
+        padding: 10px 14px;
+        font-size: 13px;
+        border: 1px solid var(--color-garis);
+        background: var(--color-kartu);
+    }
+
+    .sp-pesan-sukses {
+        background: var(--color-sukses-latar);
+        border-color: color-mix(in srgb, var(--color-sukses) 30%, transparent);
+        color: var(--color-sukses);
+    }
+
+    .sp-pesan-galat {
+        background: var(--color-galat-latar);
+        border-color: color-mix(in srgb, var(--color-galat) 30%, transparent);
+        color: var(--color-galat);
+    }
+
+    .sp-pesan-ingat {
+        background: var(--color-aksen-latar);
+        border-color: color-mix(in srgb, var(--color-aksen) 30%, transparent);
+        color: var(--color-teks);
+    }
+
+    /* ---- Tabel: menggulir DI DALAM kartunya, kolomnya tidak dibuang ---- */
+    .sp-gulung {
+        overflow-x: auto;
+    }
+
+    .sp-tabel {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+        font-size: 14px;
+    }
+
+    .sp-tabel th {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--color-redup);
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--color-garis);
+        white-space: nowrap;
+    }
+
+    .sp-tabel td {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--color-garis-samar);
+    }
+
+    .sp-tabel tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .sp-tabel tbody tr:hover td {
+        background: var(--color-sorot);
+    }
+
+    /* ---- Kerangka aplikasi ---- */
+    .sp-kepala {
+        background: var(--color-aksen-tua);
+        color: var(--color-kartu);
+        padding: 6px 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .sp-kepala-merek {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--color-kartu);
+        text-decoration: none;
+    }
+
+    .sp-kepala-chip {
+        display: inline-block;
+        max-width: 160px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        background: color-mix(in srgb, var(--color-kartu) 22%, transparent);
+        color: var(--color-kartu);
+    }
+
+    .sp-kepala-keluar {
+        background: none;
+        border: 0;
+        cursor: pointer;
+        color: var(--color-kartu);
+        font-size: 11px;
+        font-weight: 700;
+        text-decoration: underline;
+        min-height: 44px;
+        padding: 0 4px;
+    }
+
+    /* Laci navigasi: pemicunya kotak centang CSS, tanpa satu baris JavaScript. */
+    .sp-laci-pemicu {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .sp-laci-tombol {
+        flex: none;
+        width: 44px;
+        height: 44px;
+        margin-left: -8px;
+        padding: 11px;
+        border-radius: var(--radius-sp);
+        cursor: pointer;
+        display: inline-flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 4px;
+    }
+
+    .sp-laci-tombol span {
+        display: block;
+        height: 2px;
+        border-radius: 2px;
+        background: var(--color-kartu);
+    }
+
+    .sp-laci-pemicu:focus-visible + .sp-kepala .sp-laci-tombol {
+        outline: 2px solid var(--color-latar);
+        outline-offset: 2px;
+    }
+
+    .sp-nav {
+        display: none;
+        background: var(--color-kartu);
+        border: 1px solid var(--color-garis);
+        border-radius: var(--radius-kartu);
+        padding: 8px 0;
+        margin: 12px 16px 0;
+    }
+
+    .sp-laci-pemicu:checked ~ .sp-badan .sp-nav {
+        display: block;
+    }
+
+    .sp-nav-item {
+        display: block;
+        padding: 10px 16px;
+        margin: 0 8px;
+        border-radius: var(--radius-sp);
+        color: var(--color-teks);
+        font-size: 13px;
+        font-weight: 500;
+        border-left: 3px solid transparent;
+        text-decoration: none;
+    }
+
+    /* Di bilah ini oranye berarti satu hal: halaman yang sedang dibuka. */
+    .sp-nav-item[aria-current='page'] {
+        color: var(--color-aksen);
+        font-weight: 700;
+        border-left-color: var(--color-aksen);
+        background: var(--color-aksen-latar);
+        box-shadow: inset 3px 0 8px color-mix(in srgb, var(--color-aksen) 22%, transparent);
+    }
+
+    .sp-isi {
+        padding: 20px 16px 56px;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    @media (min-width: 768px) {
+        .sp-badan {
+            display: flex;
+            align-items: flex-start;
+            gap: 24px;
+            max-width: 1360px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        /* Di layar lebar laci tidak ada, jadi pemicunya pun tidak boleh bisa difokus. */
+        .sp-laci-tombol,
+        .sp-laci-pemicu {
+            display: none;
+        }
+
+        .sp-nav {
+            display: block;
+            flex: none;
+            width: 220px;
+            margin: 24px 0 0;
+            position: sticky;
+            top: 24px;
+        }
+
+        .sp-isi {
+            flex: 1 1 auto;
+            min-width: 0;
+            padding: 24px 0 72px;
+        }
+    }
+}
+
+/*
+ * Kertas selalu terang: latar gelap keluar kosong dari pencetak, jadi seluruh
+ * token disetel ulang ke nilai terang saat mencetak.
+ */
+@media print {
+    :root {
+        --color-latar: #ffffff;
+        --color-kartu: #ffffff;
+        --color-krem: #f3ede6;
+        --color-teks: #111111;
+        --color-redup: #555555;
+        --color-garis: #cccccc;
+        --color-garis-samar: #e5e5e5;
+        --color-aksen-latar: #fdf0e6;
+        --color-galat-latar: #fdecec;
+        --color-sorot: #f7f7f7;
+    }
+
+    .sp-kepala,
+    .sp-nav,
+    .sp-tombol,
+    .sp-tautan-bahaya {
+        display: none !important;
+    }
+
+    .sp-isi {
+        padding: 0;
+    }
+
+    .sp-kartu,
+    .sp-kartu-angka {
+        border: 1px solid #cccccc;
+        break-inside: avoid;
+    }
 }

@@ -3,93 +3,89 @@
 @section('title', 'Atlet '.$athlete->code.' · AMS Sepaktakraw')
 
 @section('content')
-    <div class="flex flex-wrap items-center gap-4">
-        <h1 class="text-2xl font-semibold">Atlet {{ $athlete->code }}</h1>
+    <div class="flex flex-wrap items-start gap-4">
+        <div class="min-w-0">
+            <span class="sp-kicker">Atlet</span>
+            <h1 class="sp-judul mt-1">{{ $athlete->code }}</h1>
+            <p class="sp-redup mt-1">
+                {{ $athlete->is_active ? 'Aktif' : 'Nonaktif' }}
+                @if ($athlete->position) &middot; {{ ucfirst($athlete->position) }} @endif
+            </p>
+        </div>
 
         @can('update', $athlete)
-            <a href="/atlet/{{ $athlete->id }}/edit" class="ml-auto rounded border border-slate-300 px-4 py-2 text-sm">
-                Ubah
-            </a>
+            <a href="/atlet/{{ $athlete->id }}/edit" class="sp-tombol sp-tombol-kedua ml-auto">Ubah</a>
         @endcan
     </div>
 
     @if (session('initial_password'))
-        <div class="mt-6 rounded border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <p class="font-medium">Sandi awal, tampil sekali saja</p>
+        <div class="sp-pesan sp-pesan-ingat mt-6">
+            <p class="font-bold">Sandi awal, tampil sekali saja</p>
             <p class="mt-1">
                 Serahkan ke atlet lewat jalur pribadi:
-                <code class="rounded bg-white px-2 py-1 font-mono">{{ session('initial_password') }}</code>
+                <code class="rounded bg-latar px-2 py-1 font-mono text-aksen">{{ session('initial_password') }}</code>
             </p>
-            <p class="mt-1 text-amber-800">Atlet wajib menggantinya saat login pertama.</p>
+            <p class="mt-1 text-redup">Atlet wajib menggantinya saat login pertama.</p>
         </div>
     @endif
 
-    <dl class="mt-6 grid gap-4 rounded border border-slate-200 bg-white px-4 py-4 text-sm sm:grid-cols-2">
-        <div>
-            <dt class="text-slate-500">Gender</dt>
-            <dd class="mt-1">{{ $athlete->gender ?? 'Belum diisi' }}</dd>
+    <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="sp-kartu-angka">
+            <span class="sp-label">Usia</span>
+            <span class="sp-nilai">{{ $athlete->ageOn() ?? '—' }}</span>
+            <span class="sp-sub">{{ $athlete->birth_date?->translatedFormat('j M Y') ?? 'tanggal lahir belum diisi' }}</span>
         </div>
-        <div>
-            <dt class="text-slate-500">Posisi</dt>
-            <dd class="mt-1">{{ $athlete->position ? ucfirst($athlete->position) : 'Belum diisi' }}</dd>
+        <div class="sp-kartu-angka">
+            <span class="sp-label">Tinggi</span>
+            <span class="sp-nilai">{{ $athlete->height_cm ?? '—' }}</span>
+            <span class="sp-sub">cm</span>
         </div>
-        <div>
-            <dt class="text-slate-500">Tanggal lahir</dt>
-            <dd class="mt-1">
-                {{ $athlete->birth_date?->translatedFormat('j F Y') ?? 'Belum diisi' }}
-                @if ($athlete->ageOn())
-                    <span class="text-slate-500">({{ $athlete->ageOn() }} tahun)</span>
-                @endif
-            </dd>
+        <div class="sp-kartu-angka">
+            <span class="sp-label">Gender</span>
+            <span class="sp-nilai">{{ $athlete->gender ?? '—' }}</span>
+            <span class="sp-sub">{{ $athlete->gender === 'P' ? 'putri' : ($athlete->gender === 'L' ? 'putra' : 'belum diisi') }}</span>
         </div>
-        <div>
-            <dt class="text-slate-500">Tinggi</dt>
-            <dd class="mt-1">{{ $athlete->height_cm ? $athlete->height_cm.' cm' : 'Belum diisi' }}</dd>
-        </div>
-        <div>
-            <dt class="text-slate-500">Status</dt>
-            <dd class="mt-1">{{ $athlete->is_active ? 'Aktif' : 'Nonaktif' }}</dd>
-        </div>
-        <div>
-            <dt class="text-slate-500">Persetujuan wali</dt>
-            <dd class="mt-1">
+        <div class="sp-kartu-angka" data-keadaan="{{ $athlete->requiresGuardianConsent() && ! $athlete->consent?->guardian_consent ? 'perhatian' : 'aman' }}">
+            <span class="sp-label">Persetujuan wali</span>
+            <span class="sp-nilai">
                 @if ($athlete->requiresGuardianConsent())
-                    {{ $athlete->consent?->guardian_consent ? 'Sudah ada' : 'Wajib, belum ada' }}
+                    {{ $athlete->consent?->guardian_consent ? 'Ada' : 'Belum' }}
                 @else
-                    Tidak wajib (18 tahun atau lebih)
+                    Tidak wajib
                 @endif
-            </dd>
+            </span>
+            <span class="sp-sub">{{ $athlete->requiresGuardianConsent() ? 'di bawah 18 tahun' : '18 tahun atau lebih' }}</span>
         </div>
-    </dl>
+    </div>
 
     @can('createAccount', $athlete)
-        <section class="mt-8">
-            <h2 class="text-lg font-semibold">Akun</h2>
+        <section class="sp-kartu mt-6">
+            <h2 class="sp-kepala-bagian">Akun</h2>
 
             @if ($athlete->user)
-                <p class="mt-2 text-sm text-slate-600">
-                    Akun sudah ada: {{ $athlete->user->email }}
+                <p class="text-sm">
+                    {{ $athlete->user->email }}
                     @if ($athlete->user->must_change_password)
-                        <span class="text-amber-700">(belum ganti sandi awal)</span>
+                        <span class="sp-lencana sp-lencana-aksen">belum ganti sandi awal</span>
                     @endif
                 </p>
             @else
                 @if ($errors->any())
-                    <div class="mt-2 rounded border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                    <div class="sp-pesan sp-pesan-galat mb-3">
                         @foreach ($errors->all() as $error)
                             <p>{{ $error }}</p>
                         @endforeach
                     </div>
                 @endif
 
-                <form method="POST" action="/atlet/{{ $athlete->id }}/akun" class="mt-2 flex flex-wrap items-end gap-3">
+                <form method="POST" action="/atlet/{{ $athlete->id }}/akun"
+                      class="flex flex-wrap items-end gap-3">
                     @csrf
-                    <div>
-                        <label for="email" class="block text-sm font-medium">Email akun</label>
-                        <input id="email" name="email" type="email" required value="{{ old('email') }}"
-                               class="mt-1 rounded border border-slate-300 px-3 py-2 text-sm">
+                    <div class="min-w-0 flex-1">
+                        <label for="email" class="sp-label-isian">Email akun</label>
+                        <input id="email" name="email" type="email" required value="{{ old('email') }}">
                     </div>
-                    <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-sm text-white">Buat akun</button>
+                    <button type="submit" class="sp-tombol sp-tombol-utama">Buat akun</button>
                 </form>
             @endif
         </section>
@@ -97,11 +93,12 @@
 
     @can('delete', $athlete)
         @if ($athlete->is_active)
-            <form method="POST" action="/atlet/{{ $athlete->id }}" class="mt-8">
+            <form method="POST" action="/atlet/{{ $athlete->id }}" class="mt-6 flex items-center gap-3"
+                  data-confirm="Nonaktifkan atlet {{ $athlete->code }}? Data dan riwayatnya tetap tersimpan.">
                 @csrf
                 @method('DELETE')
-                <button type="submit" class="text-sm text-rose-700 underline">Nonaktifkan atlet</button>
-                <span class="text-sm text-slate-500">Data dan riwayatnya tetap tersimpan.</span>
+                <button type="submit" class="sp-tautan-bahaya">Nonaktifkan atlet</button>
+                <span class="sp-redup">Data dan riwayatnya tetap tersimpan.</span>
             </form>
         @endif
     @endcan

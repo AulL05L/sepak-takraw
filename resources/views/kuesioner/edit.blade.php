@@ -3,9 +3,10 @@
 @section('title', 'Ubah kuesioner v'.$questionnaire->version.' · AMS Sepaktakraw')
 
 @section('content')
-    <h1 class="text-2xl font-semibold">Ubah draft v{{ $questionnaire->version }}</h1>
+    <span class="sp-kicker">Readiness</span>
+    <h1 class="sp-judul mt-1">Ubah draft v{{ $questionnaire->version }}</h1>
 
-    <p class="mt-2 max-w-2xl text-sm text-slate-600">
+    <p class="sp-redup mt-1 max-w-2xl">
         Menyimpan akan mengganti seluruh daftar pertanyaan draft ini. Versi yang sudah terbit tidak tersentuh.
     </p>
 

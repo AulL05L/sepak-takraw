@@ -2,25 +2,38 @@
 
 @section('title', 'Kuesioner v'.$questionnaire->version.' · AMS Sepaktakraw')
 
-@php($status = $questionnaire->status())
+@php
+    $status = $questionnaire->status();
+    $lencana = [
+        'draft' => 'sp-lencana',
+        'aktif' => 'sp-lencana sp-lencana-sukses',
+        'terkunci' => 'sp-lencana sp-lencana-aksen',
+        'arsip' => 'sp-lencana',
+    ][$status->value];
+@endphp
 
 @section('content')
-    <div class="flex flex-wrap items-center gap-3">
-        <h1 class="text-2xl font-semibold">Kuesioner v{{ $questionnaire->version }}</h1>
-        <span class="rounded bg-slate-100 px-2 py-1 text-xs text-slate-700">{{ $status->label() }}</span>
+    <div class="flex flex-wrap items-start gap-4">
+        <div class="min-w-0">
+            <span class="sp-kicker">Readiness</span>
+            <h1 class="sp-judul mt-1">
+                Kuesioner v{{ $questionnaire->version }}
+                <span class="{{ $lencana }} align-middle">{{ $status->label() }}</span>
+            </h1>
+            <p class="sp-redup mt-1">{{ $questionnaire->title }}</p>
+        </div>
 
         @can('update', $questionnaire)
-            <a href="/kuesioner/{{ $questionnaire->id }}/edit"
-               class="ml-auto rounded border border-slate-300 px-4 py-2 text-sm">Ubah draft</a>
+            <a href="/kuesioner/{{ $questionnaire->id }}/edit" class="sp-tombol sp-tombol-kedua ml-auto">
+                Ubah draft
+            </a>
         @endcan
     </div>
 
-    <p class="mt-2 text-sm text-slate-600">{{ $questionnaire->title }}</p>
-
     @if ($status->value === 'draft' && $questionnaire->version > 1)
-        <div class="mt-6 rounded border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <p class="font-medium">Menerbitkan versi ini membuat baseline dihitung dari nol</p>
-            <p class="mt-1">
+        <div class="sp-pesan sp-pesan-ingat mt-6 max-w-2xl">
+            <p class="font-bold">Menerbitkan versi ini membuat baseline dihitung dari nol</p>
+            <p class="mt-1 text-redup">
                 Baseline tiap atlet terikat pada versi kuesioner, karena skor dari daftar pertanyaan yang
                 berbeda bukan besaran yang sama. Setelah versi ini terbit, status warna tidak tersedia
                 sampai terkumpul 14 entri baru, sekitar dua minggu.
@@ -28,38 +41,37 @@
         </div>
     @endif
 
-    <div class="mt-6 overflow-x-auto rounded border border-slate-200 bg-white">
-        <table class="w-full text-left text-sm">
-            <thead class="border-b border-slate-200 bg-slate-50 text-slate-600">
+    <section class="sp-kartu sp-gulung mt-6">
+        <h2 class="sp-kepala-bagian">Pertanyaan</h2>
+        <table class="sp-tabel">
+            <thead>
                 <tr>
-                    <th class="px-4 py-3 font-medium">#</th>
-                    <th class="px-4 py-3 font-medium">Pertanyaan</th>
-                    <th class="px-4 py-3 font-medium">Skala</th>
-                    <th class="px-4 py-3 font-medium">Arah</th>
+                    <th>#</th>
+                    <th>Pertanyaan</th>
+                    <th>Skala</th>
+                    <th>Arah</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach ($questionnaire->questions as $question)
-                    <tr class="border-b border-slate-100 last:border-0">
-                        <td class="px-4 py-3 text-slate-500">{{ $question->order }}</td>
-                        <td class="px-4 py-3">{{ $question->text }}</td>
-                        <td class="px-4 py-3">{{ $question->scale_min }}–{{ $question->scale_max }}</td>
-                        <td class="px-4 py-3 text-slate-600">
+                    <tr>
+                        <td class="text-redup">{{ $question->order }}</td>
+                        <td>{{ $question->text }}</td>
+                        <td>{{ $question->scale_min }}–{{ $question->scale_max }}</td>
+                        <td class="text-redup">
                             {{ $question->higher_is_better ? 'Makin tinggi makin baik' : 'Makin tinggi makin buruk' }}
                         </td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
-    </div>
+    </section>
 
     <div class="mt-6 flex flex-wrap items-center gap-3">
         @can('publish', $questionnaire)
             <form method="POST" action="/kuesioner/{{ $questionnaire->id }}/terbitkan">
                 @csrf
-                <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-sm text-white">
-                    Terbitkan versi ini
-                </button>
+                <button type="submit" class="sp-tombol sp-tombol-utama">Terbitkan versi ini</button>
             </form>
         @endcan
 
@@ -67,18 +79,14 @@
             <form method="POST" action="/kuesioner/{{ $questionnaire->id }}/kunci"
                   data-confirm="Setelah dikunci, versi ini tidak bisa diubah lagi dan tidak bisa dibuka kembali. Lanjutkan?">
                 @csrf
-                <button type="submit" class="rounded border border-amber-400 px-4 py-2 text-sm text-amber-900">
-                    Kunci untuk pengambilan data
-                </button>
+                <button type="submit" class="sp-tombol sp-tombol-kedua">Kunci untuk pengambilan data</button>
             </form>
         @endcan
 
         @can('newVersion', $questionnaire)
             <form method="POST" action="/kuesioner/{{ $questionnaire->id }}/versi-baru">
                 @csrf
-                <button type="submit" class="rounded border border-slate-300 px-4 py-2 text-sm">
-                    Salin jadi draft baru
-                </button>
+                <button type="submit" class="sp-tombol">Salin jadi draft baru</button>
             </form>
         @endcan
 
@@ -87,13 +95,13 @@
                   data-confirm="Hapus draft ini?">
                 @csrf
                 @method('DELETE')
-                <button type="submit" class="text-sm text-rose-700 underline">Hapus draft</button>
+                <button type="submit" class="sp-tautan-bahaya">Hapus draft</button>
             </form>
         @endcan
     </div>
 
     @if ($status->value === 'terkunci')
-        <p class="mt-6 text-sm text-slate-500">
+        <p class="sp-redup mt-6">
             Dikunci {{ $questionnaire->locked_at->translatedFormat('j F Y H:i') }}.
             Perubahan hanya bisa lewat versi baru.
         </p>

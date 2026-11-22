@@ -1,18 +1,17 @@
 @csrf
 
 @if ($errors->any())
-    <div class="rounded border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+    <div class="sp-pesan sp-pesan-galat">
         @foreach ($errors->all() as $error)
             <p>{{ $error }}</p>
         @endforeach
     </div>
 @endif
 
-<div>
-    <label for="title" class="block text-sm font-medium">Judul versi</label>
-    <input id="title" name="title" type="text" required maxlength="255"
-           value="{{ old('title', $questionnaire?->title ?? 'Kuesioner Readiness') }}"
-           class="mt-1 w-full max-w-md rounded border border-slate-300 px-3 py-2">
+<div class="sp-kartu">
+    <label for="title" class="sp-label-isian">Judul versi</label>
+    <input id="title" name="title" type="text" required maxlength="255" class="max-w-md"
+           value="{{ old('title', $questionnaire?->title ?? 'Kuesioner Readiness') }}">
 </div>
 
 @php
@@ -27,39 +26,41 @@
     $rows = array_pad($rows, count($rows) + 3, ['text' => '', 'scale_min' => 1, 'scale_max' => 5, 'higher_is_better' => 1]);
 @endphp
 
-<div class="overflow-x-auto rounded border border-slate-200 bg-white">
-    <table class="w-full text-left text-sm">
-        <thead class="border-b border-slate-200 bg-slate-50 text-slate-600">
+<section class="sp-kartu sp-gulung">
+    <h2 class="sp-kepala-bagian">Pertanyaan</h2>
+    <table class="sp-tabel">
+        <thead>
             <tr>
-                <th class="px-3 py-2 font-medium">#</th>
-                <th class="px-3 py-2 font-medium">Pertanyaan</th>
-                <th class="px-3 py-2 font-medium">Terendah</th>
-                <th class="px-3 py-2 font-medium">Tertinggi</th>
-                <th class="px-3 py-2 font-medium">Arah</th>
+                <th>#</th>
+                <th>Pertanyaan</th>
+                <th>Terendah</th>
+                <th>Tertinggi</th>
+                <th>Arah</th>
             </tr>
         </thead>
         <tbody>
             @foreach ($rows as $i => $row)
-                <tr class="border-b border-slate-100 last:border-0">
-                    <td class="px-3 py-2 text-slate-500">{{ $i + 1 }}</td>
-                    <td class="px-3 py-2">
-                        <input type="text" name="questions[{{ $i }}][text]" maxlength="255"
-                               value="{{ $row['text'] }}" placeholder="Kosongkan untuk melewati baris ini"
-                               class="w-full min-w-64 rounded border border-slate-300 px-2 py-1">
+                <tr>
+                    <td class="text-redup">{{ $i + 1 }}</td>
+                    <td>
+                        <label for="q{{ $i }}-text" class="sr-only">Pertanyaan {{ $i + 1 }}</label>
+                        <input id="q{{ $i }}-text" type="text" name="questions[{{ $i }}][text]" maxlength="255"
+                               class="min-w-64" value="{{ $row['text'] }}"
+                               placeholder="Kosongkan untuk melewati baris ini">
                     </td>
-                    <td class="px-3 py-2">
-                        <input type="number" name="questions[{{ $i }}][scale_min]" min="0" max="9"
-                               value="{{ $row['scale_min'] }}"
-                               class="w-20 rounded border border-slate-300 px-2 py-1">
+                    <td>
+                        <label for="q{{ $i }}-min" class="sr-only">Nilai terendah pertanyaan {{ $i + 1 }}</label>
+                        <input id="q{{ $i }}-min" type="number" name="questions[{{ $i }}][scale_min]"
+                               min="0" max="9" class="w-20" value="{{ $row['scale_min'] }}">
                     </td>
-                    <td class="px-3 py-2">
-                        <input type="number" name="questions[{{ $i }}][scale_max]" min="1" max="10"
-                               value="{{ $row['scale_max'] }}"
-                               class="w-20 rounded border border-slate-300 px-2 py-1">
+                    <td>
+                        <label for="q{{ $i }}-max" class="sr-only">Nilai tertinggi pertanyaan {{ $i + 1 }}</label>
+                        <input id="q{{ $i }}-max" type="number" name="questions[{{ $i }}][scale_max]"
+                               min="1" max="10" class="w-20" value="{{ $row['scale_max'] }}">
                     </td>
-                    <td class="px-3 py-2">
-                        <select name="questions[{{ $i }}][higher_is_better]"
-                                class="rounded border border-slate-300 px-2 py-1">
+                    <td>
+                        <label for="q{{ $i }}-arah" class="sr-only">Arah pertanyaan {{ $i + 1 }}</label>
+                        <select id="q{{ $i }}-arah" name="questions[{{ $i }}][higher_is_better]" class="w-auto">
                             <option value="1" @selected((int) $row['higher_is_better'] === 1)>
                                 Makin tinggi makin baik
                             </option>
@@ -72,14 +73,14 @@
             @endforeach
         </tbody>
     </table>
-</div>
 
-<p class="text-xs text-slate-500">
-    Baris dengan pertanyaan kosong diabaikan. Arah dipakai untuk membalik jawaban saat menghitung skor,
-    supaya "makin besar makin siap" berlaku untuk semua pertanyaan.
-</p>
+    <p class="sp-bantuan">
+        Baris dengan pertanyaan kosong diabaikan. Arah dipakai untuk membalik jawaban saat menghitung skor,
+        supaya "makin besar makin siap" berlaku untuk semua pertanyaan.
+    </p>
+</section>
 
-<div class="flex items-center gap-3">
-    <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-sm text-white">Simpan draft</button>
-    <a href="/kuesioner" class="text-sm text-slate-600 underline">Batal</a>
+<div class="flex flex-wrap items-center gap-3">
+    <button type="submit" class="sp-tombol sp-tombol-utama">Simpan draft</button>
+    <a href="/kuesioner" class="sp-tombol">Batal</a>
 </div>

@@ -3,43 +3,73 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
     <title>@yield('title', 'AMS Sepaktakraw')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="h-full bg-slate-50 text-slate-900 antialiased">
+<body class="min-h-full">
 @auth
-    <header class="border-b border-slate-200 bg-white">
-        <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-4 px-4 py-3">
-            <a href="{{ auth()->user()->homePath() }}" class="font-semibold">AMS Sepaktakraw</a>
+    {{-- Pemicu laci: kotak centang CSS, tanpa satu baris JavaScript. --}}
+    <input type="checkbox" id="laci" class="sp-laci-pemicu" aria-label="Buka navigasi">
 
+    <header class="sp-kepala">
+        {{-- Label sengaja tanpa role atau tabindex: tanpa JavaScript, Enter di
+             elemen ber-role tidak akan menggerakkannya. Yang bisa difokus dan
+             ditekan dengan Spasi adalah kotak centangnya sendiri. --}}
+        <label for="laci" class="sp-laci-tombol" aria-hidden="true">
+            <span></span><span></span><span></span>
+        </label>
+
+        <a href="{{ auth()->user()->homePath() }}" class="sp-kepala-merek">AMS Sepaktakraw</a>
+
+        <span class="ml-auto flex flex-none items-center gap-2">
+            <span class="sp-kepala-chip">
+                {{ auth()->user()->name }} &middot; {{ auth()->user()->role->label() }}
+            </span>
+            <form method="POST" action="/logout">
+                @csrf
+                <button type="submit" class="sp-kepala-keluar">Keluar</button>
+            </form>
+        </span>
+    </header>
+
+    <div class="sp-badan">
+        <nav class="sp-nav" aria-label="Navigasi utama">
             @can('viewAny', App\Models\Athlete::class)
-                <a href="/atlet" class="text-sm text-slate-600 hover:text-slate-900">Atlet</a>
+                <a href="/atlet" class="sp-nav-item"
+                   @if (request()->is('atlet*')) aria-current="page" @endif>Atlet</a>
             @endcan
 
             @can('viewAny', App\Models\ReadinessQuestionnaire::class)
-                <a href="/kuesioner" class="text-sm text-slate-600 hover:text-slate-900">Kuesioner</a>
+                <a href="/kuesioner" class="sp-nav-item"
+                   @if (request()->is('kuesioner*')) aria-current="page" @endif>Kuesioner</a>
             @endcan
 
-            <span class="ml-auto text-sm text-slate-500">
-                {{ auth()->user()->name }} &middot; {{ auth()->user()->role->label() }}
-            </span>
+            @if (auth()->user()->role->isAtlet() && auth()->user()->athlete_id)
+                <a href="/atlet/{{ auth()->user()->athlete_id }}" class="sp-nav-item"
+                   @if (request()->is('atlet/*')) aria-current="page" @endif>Data saya</a>
+            @endif
 
-            <form method="POST" action="/logout">
-                @csrf
-                <button type="submit" class="text-sm text-slate-600 underline hover:text-slate-900">Keluar</button>
-            </form>
-        </div>
-    </header>
+            <a href="/ganti-sandi" class="sp-nav-item"
+               @if (request()->is('ganti-sandi')) aria-current="page" @endif>Ganti sandi</a>
+        </nav>
+
+        <main class="sp-isi">
+            @if (session('status'))
+                <p class="sp-pesan sp-pesan-sukses mb-6">{{ session('status') }}</p>
+            @endif
+
+            @yield('content')
+        </main>
+    </div>
+@else
+    <main class="sp-isi mx-auto max-w-5xl">
+        @if (session('status'))
+            <p class="sp-pesan sp-pesan-sukses mb-6">{{ session('status') }}</p>
+        @endif
+
+        @yield('content')
+    </main>
 @endauth
-
-<main class="mx-auto max-w-5xl px-4 py-8">
-    @if (session('status'))
-        <p class="mb-6 rounded border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-            {{ session('status') }}
-        </p>
-    @endif
-
-    @yield('content')
-</main>
 </body>
 </html>

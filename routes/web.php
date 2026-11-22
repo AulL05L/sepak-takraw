@@ -8,7 +8,10 @@ use App\Http\Controllers\ReadinessQuestionnaireController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('welcome');
+    // Halaman depan hanya untuk tamu; yang sudah masuk langsung ke berandanya.
+    return auth()->check()
+        ? redirect(auth()->user()->homePath())
+        : view('welcome');
 });
 
 // CB-5: tidak ada rute registrasi publik.

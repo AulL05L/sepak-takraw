@@ -1,6 +1,6 @@
 # Inventaris Sistem AMS Sepaktakraw
 
-Diperbarui: 22 November 2026 · setelah **P1 Fondasi** dan bagian P4 yang tidak terblokir
+Diperbarui: 22 November 2026 · setelah **P1 Fondasi**, bagian P4 yang tidak terblokir, dan penerapan sistem desain
 Laravel v13.43.0 · PHP 8.3 · PHPUnit 12.5 · SQLite (dev dan test)
 
 ## Paket yang sudah jalan
@@ -90,11 +90,12 @@ Rute `storage/{path}` bawaan sudah dimatikan (temuan I-1 laporan audit).
 | `tests/Feature/Athletes/AthleteAccountTest.php` | 5 | Pembuatan akun, satu akun per atlet, CB-7 persetujuan wali |
 | `tests/Feature/Athletes/AthleteValidationTest.php` | 5 | Validasi atlet, 403 mendahului 422 |
 | `tests/Feature/Security/NoInlineHandlersTest.php` | 3 | Tidak ada handler inline yang diblokir CSP |
+| `tests/Feature/Security/LandingPageTest.php` | 2 | Halaman depan untuk tamu, pengguna masuk diarahkan ke berandanya |
 | `tests/Feature/Platform/PlatformFoundationTest.php` | 8 | Timezone WIB, settings, audit log yang tidak bisa diubah |
 | `tests/Feature/Readiness/QuestionnaireAccessTest.php` | 12 | Hak akses kuesioner per peran |
 | `tests/Feature/Readiness/QuestionnaireVersioningTest.php` | 11 | Mesin status draft, aktif, terkunci, arsip |
 | `tests/Feature/ExampleTest.php`, `tests/Unit/ExampleTest.php` | 2 | Bawaan |
-| **Total** | **88 lulus, 209 asersi** | `php artisan test` |
+| **Total** | **90 lulus, 213 asersi** | `php artisan test` |
 
 ## Alat yang belum terpasang
 
@@ -103,7 +104,7 @@ Rute `storage/{path}` bawaan sudah dimatikan (temuan I-1 laporan audit).
 | Laravel Boost MCP | Belum. CLAUDE.md memintanya; butuh izin `composer require laravel/boost --dev` |
 | Larastan | Belum. Butuh izin `composer require --dev larastan/larastan`. Gerbang Tahap 3 "Larastan bersih" belum bisa dibuktikan |
 | Playwright MCP | Belum dipakai. Gerbang Tahap 4 test end to end belum terpenuhi |
-| `/impeccable` dan DESIGN.md | Belum. Tampilan memakai Tailwind apa adanya |
+| `/impeccable` | Belum dijalankan. DESIGN.md sudah ada (docs/DESIGN.md), diturunkan dari kanvas Star Performance |
 
 ## Runtime yang dipakai
 
