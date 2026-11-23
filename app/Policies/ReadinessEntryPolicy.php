@@ -39,7 +39,7 @@ class ReadinessEntryPolicy
         return $user->role->isAtlet() && $user->athlete_id !== null;
     }
 
-    /** Pelatih fisik mengisikan atas nama atlet (rutenya menyusul di Tugas 6). */
+    /** Pelatih fisik mengisikan atas nama atlet lewat POST /readiness/atlet/{athlete}. */
     public function createOnBehalf(User $user, ?Athlete $athlete = null): bool
     {
         return $user->role->managesAthletes();

@@ -3,8 +3,14 @@
 @section('title', 'Readiness harian · AMS Sepaktakraw')
 
 @section('content')
+    @php
+        $untukAtlet = $untukAtlet ?? null;
+    @endphp
     <span class="sp-kicker">Readiness harian</span>
     <h1 class="sp-judul mt-1">{{ $tanggal->translatedFormat('l, j F Y') }}</h1>
+    @if ($untukAtlet)
+        <p class="mt-1">Mengisi atas nama atlet <strong>{{ $untukAtlet->code }}</strong>.</p>
+    @endif
 
     @unless ($ambangBerujukan)
         <p class="sp-pesan sp-pesan-ingat mt-4">
@@ -33,14 +39,14 @@
                 &middot; status
                 <span class="sp-lencana sp-lencana-aksen">{{ $entriHariIni->status->label() }}</span>
             </p>
-            <p class="sp-bantuan">Besok kamu bisa mengisi lagi.</p>
+            <p class="sp-bantuan">{{ $untukAtlet ? 'Atlet ini bisa diisi lagi besok.' : 'Besok kamu bisa mengisi lagi.' }}</p>
         </section>
     @else
-        <form method="POST" action="/readiness" class="mt-6 grid gap-4">
+        <form method="POST" action="{{ $untukAtlet ? '/readiness/atlet/'.$untukAtlet->id : '/readiness' }}" class="mt-6 grid gap-4">
             @csrf
 
             <section class="sp-kartu">
-                <h2 class="sp-kepala-bagian">Bagaimana kondisimu hari ini?</h2>
+                <h2 class="sp-kepala-bagian">{{ $untukAtlet ? 'Bagaimana kondisi atlet hari ini?' : 'Bagaimana kondisimu hari ini?' }}</h2>
 
                 @foreach ($kuesioner->questions as $i => $pertanyaan)
                     @php
@@ -74,7 +80,7 @@
             <section class="sp-kartu">
                 <label class="flex min-h-[44px] items-center gap-3 font-semibold">
                     <input type="checkbox" name="complaint" value="1" @checked(old('complaint'))>
-                    Ada keluhan fisik hari ini
+                    {{ $untukAtlet ? 'Atlet melaporkan keluhan fisik hari ini' : 'Ada keluhan fisik hari ini' }}
                 </label>
 
                 <div class="mt-3">

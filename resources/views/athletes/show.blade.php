@@ -13,8 +13,12 @@
             </p>
         </div>
 
+        @can('createOnBehalf', [\App\Models\ReadinessEntry::class, $athlete])
+            <a href="/readiness/atlet/{{ $athlete->id }}" class="sp-tombol sp-tombol-kedua ml-auto">Isi readiness</a>
+        @endcan
+
         @can('update', $athlete)
-            <a href="/atlet/{{ $athlete->id }}/edit" class="sp-tombol sp-tombol-kedua ml-auto">Ubah</a>
+            <a href="/atlet/{{ $athlete->id }}/edit" class="sp-tombol sp-tombol-kedua">Ubah</a>
         @endcan
     </div>
 

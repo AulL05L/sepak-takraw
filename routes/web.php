@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Dev\QuickLoginController;
 use App\Http\Controllers\ReadinessController;
+use App\Http\Controllers\ReadinessOnBehalfController;
 use App\Http\Controllers\ReadinessQuestionnaireController;
 use Illuminate\Support\Facades\Route;
 
@@ -78,5 +79,11 @@ Route::middleware('auth')->group(function () {
         // Atlet mengisi readiness harian untuk dirinya sendiri (P4).
         Route::get('/readiness', [ReadinessController::class, 'create'])->name('readiness.create');
         Route::post('/readiness', [ReadinessController::class, 'store'])->name('readiness.store');
+
+        // Pelatih fisik mengisi atas nama atlet yang tidak punya ponsel (P4).
+        Route::get('/readiness/atlet/{athlete}', [ReadinessOnBehalfController::class, 'create'])
+            ->name('readiness.on-behalf.create');
+        Route::post('/readiness/atlet/{athlete}', [ReadinessOnBehalfController::class, 'store'])
+            ->name('readiness.on-behalf.store');
     });
 });
