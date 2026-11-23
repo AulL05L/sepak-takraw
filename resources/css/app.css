@@ -80,6 +80,8 @@
     textarea {
         width: 100%;
         box-sizing: border-box;
+        /* Sasaran sentuh minimal 44px. */
+        min-height: 44px;
         padding: 9px 12px;
         border: 1px solid var(--color-garis);
         border-radius: var(--radius-sp);

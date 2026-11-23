@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Http\Requests;
+
+use App\Models\Anthropometric;
+use App\Models\TestSession;
+use Illuminate\Foundation\Http\FormRequest;
+
+/**
+ * Dipakai untuk mengisi dan mengubah tinggi dan berat satu atlet pada satu
+ * sesi tes. Atlet hanya dipilih saat mengisi; saat mengubah, barisnya sudah
+ * menentukan atletnya. bmi tidak pernah datang dari request.
+ */
+class StoreAnthropometricRequest extends FormRequest
+{
+    /**
+     * Otorisasi di sini supaya peran yang tidak berhak mendapat 403 sebelum
+     * validasi berjalan; tanpa ini mereka menerima 422 dan membaca aturannya.
+     */
+    public function authorize(): bool
+    {
+        $baris = $this->route('antropometri');
+        $sesi = $this->route('tes');
+
+        if ($baris instanceof Anthropometric) {
+            return $this->user()?->can('update', $baris) ?? false;
+        }
+
+        return $sesi instanceof TestSession
+            && ($this->user()?->can('create', [Anthropometric::class, $sesi]) ?? false);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        $edit = $this->route('antropometri') instanceof Anthropometric;
+
+        return [
+            'athlete_id' => $edit ? ['prohibited'] : ['required', 'integer', 'exists:athletes,id'],
+            'height_cm' => ['required', 'integer', 'between:120,230'],
+            'weight_kg' => ['required', 'numeric', 'between:30,200', 'decimal:0,1'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'athlete_id.required' => 'Atlet wajib dipilih.',
+            'athlete_id.exists' => 'Atlet tidak ditemukan.',
+            'athlete_id.prohibited' => 'Atlet pada baris yang sudah ada tidak bisa diganti.',
+            'height_cm.required' => 'Tinggi badan wajib diisi.',
+            'height_cm.integer' => 'Tinggi badan harus berupa bilangan bulat dalam cm.',
+            'height_cm.between' => 'Tinggi badan harus antara 120 dan 230 cm.',
+            'weight_kg.required' => 'Berat badan wajib diisi.',
+            'weight_kg.numeric' => 'Berat badan harus berupa angka dalam kg.',
+            'weight_kg.between' => 'Berat badan harus antara 30 dan 200 kg.',
+            'weight_kg.decimal' => 'Berat badan paling banyak satu angka desimal, misalnya 67,8.',
+        ];
+    }
+}

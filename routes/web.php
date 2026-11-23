@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AnthropometricController;
 use App\Http\Controllers\Api\ReadinessSeriesController;
 use App\Http\Controllers\AthleteAccountController;
 use App\Http\Controllers\AthleteController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\Dev\QuickLoginController;
 use App\Http\Controllers\ReadinessController;
 use App\Http\Controllers\ReadinessOnBehalfController;
 use App\Http\Controllers\ReadinessQuestionnaireController;
+use App\Http\Controllers\TestSessionController;
 use App\Http\Controllers\TrainingSessionController;
 use Illuminate\Support\Facades\Route;
 
@@ -99,6 +101,18 @@ Route::middleware('auth')->group(function () {
         // Atlet mengisi RPE barisnya sendiri; hanya rpe yang bisa diubah dari rute ini.
         Route::put('/latihan/{latihan}/partisipasi/{partisipasi}', [TrainingSessionController::class, 'updateRpe'])
             ->name('latihan.rpe');
+
+        // Sesi tes dan antropometri (P2). Parameter {tes} dan {antropometri}.
+        Route::get('/tes', [TestSessionController::class, 'index'])->name('tes.index');
+        Route::get('/tes/create', [TestSessionController::class, 'create'])->name('tes.create');
+        Route::post('/tes', [TestSessionController::class, 'store'])->name('tes.store');
+        Route::get('/tes/{tes}', [TestSessionController::class, 'show'])->name('tes.show');
+        Route::get('/tes/{tes}/edit', [TestSessionController::class, 'edit'])->name('tes.edit');
+        Route::put('/tes/{tes}', [TestSessionController::class, 'update'])->name('tes.update');
+        Route::post('/tes/{tes}/antropometri', [AnthropometricController::class, 'store'])->name('tes.antropometri.store');
+        Route::get('/tes/{tes}/antropometri/{antropometri}', [AnthropometricController::class, 'show'])->name('tes.antropometri.show');
+        Route::get('/tes/{tes}/antropometri/{antropometri}/edit', [AnthropometricController::class, 'edit'])->name('tes.antropometri.edit');
+        Route::put('/tes/{tes}/antropometri/{antropometri}', [AnthropometricController::class, 'update'])->name('tes.antropometri.update');
 
         // Seri readiness satu atlet sebagai JSON; bentuknya mengikuti Policy (D-1).
         Route::get('/api/readiness/atlet/{athlete}/series', ReadinessSeriesController::class)
