@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AthleteAccountController;
+use App\Http\Controllers\Api\ReadinessSeriesController;
 use App\Http\Controllers\AthleteController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
@@ -85,5 +86,10 @@ Route::middleware('auth')->group(function () {
             ->name('readiness.on-behalf.create');
         Route::post('/readiness/atlet/{athlete}', [ReadinessOnBehalfController::class, 'store'])
             ->name('readiness.on-behalf.store');
+
+        // Seri readiness satu atlet sebagai JSON; bentuknya mengikuti Policy (D-1).
+        Route::get('/api/readiness/atlet/{athlete}/series', ReadinessSeriesController::class)
+            ->middleware('throttle:60,1')
+            ->name('api.readiness.series');
     });
 });

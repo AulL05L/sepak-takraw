@@ -44,4 +44,32 @@ class ReadinessEntryPolicy
     {
         return $user->role->managesAthletes();
     }
+
+    /**
+     * Membuka seri readiness satu atlet (JSON untuk grafik). Pelatih fisik dan
+     * pelatih teknik melihat semua atlet, atlet hanya dirinya sendiri.
+     * Manajemen tidak: tampilan agregat mereka datang lewat layar lain.
+     */
+    public function viewSeries(User $user, ?Athlete $athlete = null): bool
+    {
+        return $user->role->viewsAthleteRoster() || $this->pemilik($user, $athlete);
+    }
+
+    /**
+     * D-1: boleh melihat keluhan (data kesehatan) atlet ini? Pelatih fisik dan
+     * atlet pemilik, ya. Pelatih teknik tidak, sehingga ia hanya menerima
+     * status_tanpa_keluhan.
+     */
+    public function viewComplaints(User $user, ?Athlete $athlete = null): bool
+    {
+        return $user->role->managesAthletes() || $this->pemilik($user, $athlete);
+    }
+
+    private function pemilik(User $user, ?Athlete $athlete): bool
+    {
+        return $athlete !== null
+            && $user->role->isAtlet()
+            && $user->athlete_id !== null
+            && $user->athlete_id === $athlete->id;
+    }
 }
