@@ -34,6 +34,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => Role::class,
+            'athlete_id' => 'integer',
             'must_change_password' => 'boolean',
         ];
     }

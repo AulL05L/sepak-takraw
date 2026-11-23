@@ -10,6 +10,7 @@ use App\Models\ReadinessQuestionnaire;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -146,5 +147,74 @@ class OnBehalfTest extends TestCase
             ->get("/readiness/atlet/{$this->atlet->id}")
             ->assertOk()
             ->assertSee($this->atlet->code);
+    }
+
+    public function test_peran_lain_ditolak_di_layar_pengisian(): void
+    {
+        $lain = [
+            'pelatih teknik' => User::factory()->role(Role::PelatihTeknik)->create(),
+            'atlet' => User::factory()->forAthlete($this->atlet)->create(),
+            'atlet lain' => User::factory()->forAthlete(Athlete::factory()->create())->create(),
+        ];
+
+        foreach ($lain as $nama => $akun) {
+            $this->actingAs($akun)
+                ->get("/readiness/atlet/{$this->atlet->id}")
+                ->assertForbidden("{$nama} seharusnya 403 di layar pengisian");
+        }
+    }
+
+    public function test_dua_jalur_menghasilkan_nilai_turunan_yang_sama(): void
+    {
+        $atletA = Athlete::factory()->create();
+        $atletB = Athlete::factory()->create();
+        $akunA = User::factory()->forAthlete($atletA)->create();
+
+        // Riwayat identik: 20 hari sebelum hari pengisian, skor berpola sama.
+        $pola = [2.1, 3.4, 2.8, 4.0, 3.1, 2.5, 3.9, 3.3, 2.7, 4.2, 3.0, 2.6, 3.6, 3.8, 2.9, 3.2, 4.1, 2.4, 3.5, 3.7];
+        foreach ([$atletA, $atletB] as $atlet) {
+            foreach ($pola as $i => $skor) {
+                ReadinessEntry::factory()->create([
+                    'athlete_id' => $atlet->id,
+                    'questionnaire_id' => $this->kuesioner->id,
+                    'entry_date' => Carbon::now()->subDays($i + 1)->toDateString(),
+                    'score' => $skor,
+                ]);
+            }
+        }
+
+        $isian = [
+            'answers' => $this->jawaban(2),
+            'complaint' => '1',
+            'complaint_note' => 'Nyeri bahu kiri',
+        ];
+
+        $this->actingAs($akunA)->post('/readiness', $isian)->assertRedirect('/readiness');
+        $this->actingAs($this->pelatih)->post("/readiness/atlet/{$atletB->id}", $isian)->assertRedirect();
+
+        $kolom = [
+            'score', 'baseline_mean', 'baseline_sd', 'baseline_n', 'z_score',
+            'status', 'status_tanpa_keluhan', 'rule_version',
+        ];
+        $ambil = fn (Athlete $atlet): array => (array) DB::table('readiness_entries')
+            ->where('athlete_id', $atlet->id)
+            ->whereDate('entry_date', Carbon::now()->toDateString())
+            ->first();
+
+        $a = $ambil($atletA);
+        $b = $ambil($atletB);
+
+        // Baseline benar-benar terhitung, bukan sama-sama kosong.
+        $this->assertSame(20, (int) $a['baseline_n']);
+        $this->assertNotNull($a['z_score']);
+
+        foreach ($kolom as $nama) {
+            $this->assertSame($a[$nama], $b[$nama], "kolom {$nama} berbeda antar jalur");
+        }
+
+        $this->assertTrue((bool) $a['filled_by_self']);
+        $this->assertFalse((bool) $b['filled_by_self']);
+        $this->assertSame($akunA->id, (int) $a['filled_by_user_id']);
+        $this->assertSame($this->pelatih->id, (int) $b['filled_by_user_id']);
     }
 }
