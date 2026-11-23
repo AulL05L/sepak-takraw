@@ -1,0 +1,92 @@
+{{-- Dipakai create dan edit. Tabel kehadiran adalah tabel ISIAN: tiap atlet satu
+     blok yang menumpuk di layar sempit, tidak ada yang digeser ke samping. --}}
+@php
+    $aksi = $sesi->exists ? '/latihan/'.$sesi->id : '/latihan';
+@endphp
+
+@if ($errors->any())
+    <div class="sp-pesan sp-pesan-galat mt-4">
+        @foreach ($errors->all() as $error)
+            <p>{{ $error }}</p>
+        @endforeach
+    </div>
+@endif
+
+<form method="POST" action="{{ $aksi }}" class="mt-6 grid gap-4">
+    @csrf
+    @if ($sesi->exists)
+        @method('PUT')
+    @endif
+
+    <section class="sp-kartu">
+        <h2 class="sp-kepala-bagian">Sesi</h2>
+
+        <div class="mt-3 grid gap-4 sm:grid-cols-3">
+            <div>
+                <label for="session_date" class="sp-label-isian">Tanggal</label>
+                <input type="date" id="session_date" name="session_date" required
+                       max="{{ $tanggalMaks }}" value="{{ old('session_date', $tanggal) }}">
+            </div>
+            <div>
+                <label for="duration_minutes" class="sp-label-isian">Durasi (menit)</label>
+                <input type="number" id="duration_minutes" name="duration_minutes" required
+                       inputmode="numeric" min="1" max="480"
+                       value="{{ old('duration_minutes', $sesi->duration_minutes) }}">
+            </div>
+            <div>
+                <label for="label" class="sp-label-isian">Jenis sesi</label>
+                <input type="text" id="label" name="label" required maxlength="50"
+                       value="{{ old('label', $sesi->label) }}" placeholder="fisik, teknik, taktik">
+            </div>
+        </div>
+
+        <div class="mt-4">
+            <label for="notes" class="sp-label-isian">Catatan (opsional)</label>
+            <textarea id="notes" name="notes" rows="2" maxlength="2000">{{ old('notes', $sesi->notes) }}</textarea>
+        </div>
+    </section>
+
+    <section class="sp-kartu">
+        <h2 class="sp-kepala-bagian">Kehadiran dan RPE ({{ $baris->count() }} atlet)</h2>
+        <p class="sp-bantuan">
+            RPE 1 sampai 10, hanya disimpan untuk yang hadir. Kosongkan bila RPE belum dilaporkan atlet.
+        </p>
+
+        @foreach ($baris as $i => $isian)
+            @php
+                $kehadiran = old("participations.{$i}.attendance", $isian['attendance']);
+                $rpe = old("participations.{$i}.rpe", $isian['rpe']);
+            @endphp
+            <div class="sp-hadir-baris" role="group" aria-labelledby="kode{{ $i }}">
+                <input type="hidden" name="participations[{{ $i }}][athlete_id]" value="{{ $isian['athlete']->id }}">
+                <span class="sp-hadir-kode" id="kode{{ $i }}">{{ $isian['athlete']->code }}</span>
+
+                <div class="sp-skala" role="radiogroup" aria-label="Kehadiran {{ $isian['athlete']->code }}">
+                    @foreach (App\Enums\Attendance::cases() as $pilihan)
+                        <div class="sp-skala-pil">
+                            <input type="radio" id="h{{ $i }}-{{ $pilihan->value }}"
+                                   name="participations[{{ $i }}][attendance]" value="{{ $pilihan->value }}"
+                                   required @checked($kehadiran === $pilihan->value)>
+                            <label for="h{{ $i }}-{{ $pilihan->value }}">{{ $pilihan->label() }}</label>
+                        </div>
+                    @endforeach
+                </div>
+
+                <div>
+                    <label for="rpe{{ $i }}" class="sp-label-isian">RPE</label>
+                    <select id="rpe{{ $i }}" name="participations[{{ $i }}][rpe]">
+                        <option value="">Belum ada</option>
+                        @foreach (range(1, 10) as $nilai)
+                            <option value="{{ $nilai }}" @selected((string) $rpe === (string) $nilai)>{{ $nilai }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+        @endforeach
+    </section>
+
+    <div class="flex flex-wrap items-center gap-3">
+        <button type="submit" class="sp-tombol sp-tombol-utama sp-tombol-blok">Simpan sesi</button>
+        <a href="{{ $sesi->exists ? '/latihan/'.$sesi->id : '/latihan' }}" class="sp-tombol sp-tombol-kedua sp-tombol-blok">Batal</a>
+    </div>
+</form>

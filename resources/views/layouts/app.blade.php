@@ -48,6 +48,11 @@
                    @if (request()->is('kuesioner*')) aria-current="page" @endif>Kuesioner</a>
             @endcan
 
+            @can('viewAny', App\Models\TrainingSession::class)
+                <a href="/latihan" class="sp-nav-item"
+                   @if (request()->is('latihan*')) aria-current="page" @endif>Latihan</a>
+            @endcan
+
             @can('create', App\Models\ReadinessEntry::class)
                 <a href="/readiness" class="sp-nav-item"
                    @if (request()->is('readiness*')) aria-current="page" @endif>Readiness</a>

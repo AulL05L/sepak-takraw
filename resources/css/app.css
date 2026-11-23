@@ -439,6 +439,46 @@
         color: var(--color-redup);
     }
 
+    /*
+     * Satu atlet pada tabel kehadiran = satu blok isian. Di layar sempit kode,
+     * pil kehadiran, dan RPE menumpuk; dari 720px ketiganya sebaris.
+     */
+    .sp-hadir-baris {
+        display: grid;
+        gap: 10px;
+        grid-template-columns: minmax(0, 1fr);
+        min-width: 0;
+        margin: 0;
+        padding: 14px 0;
+        border: 0;
+        border-bottom: 1px solid var(--color-garis-samar);
+    }
+
+    .sp-hadir-baris:last-of-type {
+        border-bottom: 0;
+    }
+
+    .sp-hadir-kode {
+        padding: 0;
+        font-size: 1.05rem;
+        font-weight: 800;
+    }
+
+    .sp-hadir-baris select {
+        min-height: 44px;
+    }
+
+    @media (min-width: 720px) {
+        .sp-hadir-baris {
+            grid-template-columns: 72px minmax(0, 1fr) 150px;
+            align-items: end;
+        }
+
+        .sp-hadir-kode {
+            line-height: 44px;
+        }
+    }
+
     /* ---- Pesan ---- */
     .sp-pesan {
         border-radius: var(--radius-sp);

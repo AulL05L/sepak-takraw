@@ -1,7 +1,7 @@
 <?php
 
-use App\Http\Controllers\AthleteAccountController;
 use App\Http\Controllers\Api\ReadinessSeriesController;
+use App\Http\Controllers\AthleteAccountController;
 use App\Http\Controllers\AthleteController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
@@ -9,6 +9,7 @@ use App\Http\Controllers\Dev\QuickLoginController;
 use App\Http\Controllers\ReadinessController;
 use App\Http\Controllers\ReadinessOnBehalfController;
 use App\Http\Controllers\ReadinessQuestionnaireController;
+use App\Http\Controllers\TrainingSessionController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -86,6 +87,18 @@ Route::middleware('auth')->group(function () {
             ->name('readiness.on-behalf.create');
         Route::post('/readiness/atlet/{athlete}', [ReadinessOnBehalfController::class, 'store'])
             ->name('readiness.on-behalf.store');
+
+        // Sesi latihan, kehadiran, dan RPE (P5). Parameter {latihan} supaya tidak
+        // bentrok dengan "session" milik Laravel.
+        Route::get('/latihan', [TrainingSessionController::class, 'index'])->name('latihan.index');
+        Route::get('/latihan/create', [TrainingSessionController::class, 'create'])->name('latihan.create');
+        Route::post('/latihan', [TrainingSessionController::class, 'store'])->name('latihan.store');
+        Route::get('/latihan/{latihan}', [TrainingSessionController::class, 'show'])->name('latihan.show');
+        Route::get('/latihan/{latihan}/edit', [TrainingSessionController::class, 'edit'])->name('latihan.edit');
+        Route::put('/latihan/{latihan}', [TrainingSessionController::class, 'update'])->name('latihan.update');
+        // Atlet mengisi RPE barisnya sendiri; hanya rpe yang bisa diubah dari rute ini.
+        Route::put('/latihan/{latihan}/partisipasi/{partisipasi}', [TrainingSessionController::class, 'updateRpe'])
+            ->name('latihan.rpe');
 
         // Seri readiness satu atlet sebagai JSON; bentuknya mengikuti Policy (D-1).
         Route::get('/api/readiness/atlet/{athlete}/series', ReadinessSeriesController::class)
