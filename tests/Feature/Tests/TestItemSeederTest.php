@@ -7,6 +7,7 @@ use App\Models\Athlete;
 use App\Models\TestItem;
 use App\Models\TestResult;
 use App\Models\TestSession;
+use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\TestItemSeeder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -107,6 +108,24 @@ class TestItemSeederTest extends TestCase
 
     public function test_seeder_dua_kali_tidak_menggandakan_baris(): void
     {
+        $this->seedItems();
+        $this->seedItems();
+
+        $this->assertSame(18, TestItem::count());
+    }
+
+    public function test_seeder_dasar_mengisi_master_item_juga_di_produksi_dan_aman_diulang(): void
+    {
+        $this->app['env'] = 'production';
+
+        // DatabaseSeeder menolak data contoh di produksi, tetapi master item
+        // harus sudah terisi sebelum penolakan itu.
+        try {
+            $this->seed(DatabaseSeeder::class);
+        } catch (\RuntimeException) {
+        }
+        $this->assertSame(18, TestItem::count());
+
         $this->seedItems();
         $this->seedItems();
 

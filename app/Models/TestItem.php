@@ -16,6 +16,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Item yang diganti klien tidak dihapus tetapi dinonaktifkan (is_active),
  * supaya hasil lamanya tetap terbaca. higher_is_better menentukan arah
  * perbaikan; target_l dan target_p opsional dan tidak ditampilkan (K-5).
+ *
+ * Tipe hitung (calc_type) dan sifat bilateral adalah dua dimensi terpisah:
+ * 1RM Leg Extension memakai Epley sekaligus diukur per sisi, sesuatu yang
+ * tidak bisa dinyatakan satu nilai calc_type. Karena itu ada kolom
+ * is_bilateral; isBilateral() membacanya atau calc_type Bilateral.
  */
 #[Fillable(['biomotor', 'name', 'unit', 'calc_type', 'is_bilateral', 'higher_is_better', 'target_l', 'target_p', 'is_active', 'order'])]
 class TestItem extends Model

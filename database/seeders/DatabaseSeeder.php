@@ -43,12 +43,15 @@ class DatabaseSeeder extends Seeder
 
     public function run(): void
     {
+        // Data acuan, bukan data contoh: idempoten, jadi aman dan perlu jalan
+        // di produksi. Harus di atas penjagaan di bawah.
+        $this->call(TestItemSeeder::class);
+
         if (app()->isProduction()) {
             throw new RuntimeException('Seeder data contoh tidak boleh dijalankan di produksi.');
         }
 
         $this->call(ReadinessSettingsSeeder::class);
-        $this->call(TestItemSeeder::class);
 
         $password = (string) env('SEED_PASSWORD', 'ubah-sandi-ini');
 

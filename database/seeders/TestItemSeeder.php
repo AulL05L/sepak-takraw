@@ -12,6 +12,13 @@ use Illuminate\Database\Seeder;
  * Sumber: docs/desain-rilis-sempro.md bagian 8.1, dari Excel klien. Nama dan
  * satuan dipakai apa adanya.
  *
+ * 1 Leg Balance disimpan dalam DETIK (target 60 detik). Excel klien
+ * menyimpannya dalam MENIT (0,02 sampai 1,00), jadi impor data historis wajib
+ * mengalikan 60; tanpa itu 0,02 masuk sebagai 0,02 detik dan merusak seri balance.
+ *
+ * Data acuan, bukan data contoh: seeder ini sengaja tanpa penjagaan produksi
+ * supaya deploy baru tidak punya master item kosong.
+ *
  * Idempoten: baris dicari berdasarkan nama dan hanya dibuat bila belum ada.
  * Baris yang sudah ada tidak disentuh, jadi perubahan operator (misalnya
  * mengaktifkan lagi Y-Shaped atau mengisi target) tidak tertimpa.
