@@ -36,7 +36,7 @@ class TrainingSession extends Model
         // Durasi berubah: beban tersimpan semua baris ikut dihitung ulang, supaya
         // tidak ada load_au basi. Menyimpan lewat model agar rumusnya tetap satu.
         static::saved(function (self $sesi): void {
-            if ($sesi->wasRecentlyCreated || ! $sesi->wasChanged('duration_minutes')) {
+            if (! $sesi->wasChanged('duration_minutes')) {
                 return;
             }
 

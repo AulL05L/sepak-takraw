@@ -31,6 +31,8 @@ class StoreTrainingSessionRequest extends FormRequest
      */
     public function rules(): array
     {
+        $edit = $this->route('latihan') instanceof TrainingSession;
+
         return [
             // 'today' mengikuti zona waktu aplikasi (WIB).
             'session_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
@@ -39,8 +41,16 @@ class StoreTrainingSessionRequest extends FormRequest
             'notes' => ['nullable', 'string', 'max:2000'],
             'participations' => ['required', 'array', 'min:1', 'max:100'],
             'participations.*.athlete_id' => ['required', 'integer', 'distinct', 'exists:athletes,id'],
-            'participations.*.attendance' => ['required', Rule::enum(Attendance::class)],
-            'participations.*.rpe' => ['nullable', 'integer', 'between:1,10'],
+            // Saat membuat, setiap atlet wajib diputuskan. Saat mengedit, atlet yang belum
+            // punya baris boleh dibiarkan kosong: kehadiran tidak boleh dikarang.
+            'participations.*.attendance' => [$edit ? 'nullable' : 'required', Rule::enum(Attendance::class)],
+            'participations.*.rpe' => ['nullable', 'integer', 'between:1,10', function (string $attribute, mixed $value, \Closure $fail): void {
+                $indeks = explode('.', $attribute)[1];
+
+                if ($value !== null && $value !== '' && blank($this->input("participations.{$indeks}.attendance"))) {
+                    $fail('RPE tidak boleh diisi tanpa kehadiran.');
+                }
+            }],
         ];
     }
 

@@ -33,6 +33,11 @@ class SaveTrainingSession
             ])->save();
 
             foreach ($input['participations'] as $isian) {
+                // Atlet yang belum dicatat tidak mengirim kehadiran: lewati, jangan karang barisnya.
+                if (blank($isian['attendance'] ?? null)) {
+                    continue;
+                }
+
                 $kehadiran = Attendance::from($isian['attendance']);
 
                 $baris = SessionParticipation::query()->firstOrNew([
@@ -40,12 +45,15 @@ class SaveTrainingSession
                     'athlete_id' => $isian['athlete_id'],
                 ]);
 
-                $baris->fill([
-                    'attendance' => $kehadiran,
-                    // RPE hanya bermakna bagi yang hadir; yang lain dibuang
-                    // walau formulir mengirimnya.
-                    'rpe' => $kehadiran->countsAsPresent() ? ($isian['rpe'] ?? null) : null,
-                ]);
+                // RPE hanya bermakna bagi yang hadir; yang lain dibuang walau formulir mengirimnya.
+                // RPE kosong tidak menimpa RPE yang sudah ada: atlet bisa mengisi RPE-nya sementara
+                // formulir pelatih (dimuat saat RPE masih kosong) terbuka, dan simpan oleh pelatih
+                // tidak boleh menghapusnya diam-diam. Jangan "dirapikan" menjadi penimpaan langsung.
+                $rpe = $kehadiran->countsAsPresent()
+                    ? (blank($isian['rpe'] ?? null) ? $baris->rpe : (int) $isian['rpe'])
+                    : null;
+
+                $baris->fill(['attendance' => $kehadiran, 'rpe' => $rpe]);
                 $baris->setRelation('session', $sesi)->save();
             }
 

@@ -49,24 +49,32 @@
     <section class="sp-kartu">
         <h2 class="sp-kepala-bagian">Kehadiran dan RPE ({{ $baris->count() }} atlet)</h2>
         <p class="sp-bantuan">
-            RPE 1 sampai 10, hanya disimpan untuk yang hadir. Kosongkan bila RPE belum dilaporkan atlet.
+            RPE 1 sampai 10, hanya disimpan untuk yang hadir. Kosongkan bila RPE belum dilaporkan atlet. Kehadiran dipilih sendiri untuk tiap atlet, tanpa nilai bawaan; yang berlabel Belum dicatat boleh dilewati saat mengubah sesi.
         </p>
 
         @foreach ($baris as $i => $isian)
             @php
                 $kehadiran = old("participations.{$i}.attendance", $isian['attendance']);
                 $rpe = old("participations.{$i}.rpe", $isian['rpe']);
+                // Saat membuat, setiap atlet wajib diputuskan. Saat mengedit, atlet yang belum
+                // punya baris boleh dibiarkan: kehadirannya tidak dikarang.
+                $wajib = ! $sesi->exists || $isian['attendance'] !== null;
             @endphp
             <div class="sp-hadir-baris" role="group" aria-labelledby="kode{{ $i }}">
                 <input type="hidden" name="participations[{{ $i }}][athlete_id]" value="{{ $isian['athlete']->id }}">
-                <span class="sp-hadir-kode" id="kode{{ $i }}">{{ $isian['athlete']->code }}</span>
+                <span class="sp-hadir-kode" id="kode{{ $i }}">
+                    {{ $isian['athlete']->code }}
+                    @unless ($wajib)
+                        <span class="sp-lencana">Belum dicatat</span>
+                    @endunless
+                </span>
 
                 <div class="sp-skala" role="radiogroup" aria-label="Kehadiran {{ $isian['athlete']->code }}">
                     @foreach (App\Enums\Attendance::cases() as $pilihan)
                         <div class="sp-skala-pil">
                             <input type="radio" id="h{{ $i }}-{{ $pilihan->value }}"
                                    name="participations[{{ $i }}][attendance]" value="{{ $pilihan->value }}"
-                                   required @checked($kehadiran === $pilihan->value)>
+                                   @required($wajib) @checked($kehadiran === $pilihan->value)>
                             <label for="h{{ $i }}-{{ $pilihan->value }}">{{ $pilihan->label() }}</label>
                         </div>
                     @endforeach

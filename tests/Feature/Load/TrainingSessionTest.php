@@ -292,13 +292,120 @@ class TrainingSessionTest extends TestCase
     {
         $milikku = SessionParticipation::factory()->create();
         $sesiLain = SessionParticipation::factory()->create();
+        $milikku->session->update(['label' => 'sesi-diikuti']);
+        $sesiLain->session->update(['label' => 'sesi-asing']);
         $atlet = User::factory()->forAthlete($milikku->athlete)->create();
 
         $this->actingAs($atlet)->get("/latihan/{$milikku->training_session_id}")
             ->assertOk()
             ->assertDontSee($sesiLain->athlete->code);
         $this->actingAs($atlet)->get("/latihan/{$sesiLain->training_session_id}")->assertForbidden();
-        $this->actingAs($atlet)->get('/latihan')->assertOk();
+        $this->actingAs($atlet)->get('/latihan')
+            ->assertOk()
+            ->assertSee('sesi-diikuti')
+            ->assertDontSee('sesi-asing');
+    }
+
+    public function test_layar_membuat_sesi_tidak_memilih_kehadiran_siapa_pun(): void
+    {
+        Athlete::factory()->count(3)->create();
+
+        $html = $this->actingAs($this->pelatih)->get('/latihan/create')->assertOk()->getContent();
+
+        $this->assertSame(12, preg_match_all('/type="radio"/', $html));
+        $this->assertSame(0, preg_match('/type="radio"[^>]*checked/', $html));
+    }
+
+    public function test_membuat_sesi_menolak_atlet_tanpa_kehadiran(): void
+    {
+        $atlet = Athlete::factory()->create();
+        $data = $this->isian(collect([$atlet]));
+        unset($data['participations'][0]['attendance']);
+
+        $this->actingAs($this->pelatih)->post('/latihan', $data)
+            ->assertSessionHasErrors('participations.0.attendance');
+        $this->assertSame(0, TrainingSession::query()->count());
+    }
+
+    public function test_mengedit_durasi_tidak_mengarang_kehadiran_atlet_baru(): void
+    {
+        $sesi = TrainingSession::factory()->create(['session_date' => '2026-11-20', 'duration_minutes' => 90]);
+        $lama = SessionParticipation::factory()->create(['training_session_id' => $sesi->id, 'rpe' => 6]);
+        // Atlet aktif yang baru diaktifkan setelah sesi itu berlangsung.
+        $baru = Athlete::factory()->create();
+
+        $layar = $this->actingAs($this->pelatih)->get("/latihan/{$sesi->id}/edit")->assertOk();
+        $layar->assertSee('Belum dicatat');
+        $this->assertSame(1, preg_match_all('/type="radio"[^>]*checked/', $layar->getContent()));
+
+        // Persis yang dikirim peramban: radio atlet baru tidak terpilih, jadi tanpa attendance.
+        $this->actingAs($this->pelatih)
+            ->put("/latihan/{$sesi->id}", [
+                'session_date' => '2026-11-20',
+                'duration_minutes' => 60,
+                'label' => 'fisik',
+                'participations' => [
+                    ['athlete_id' => $lama->athlete_id, 'attendance' => 'hadir', 'rpe' => 6],
+                    ['athlete_id' => $baru->id, 'rpe' => ''],
+                ],
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('session_participations', ['athlete_id' => $baru->id]);
+        $this->assertSame(360, $lama->fresh()->load_au);
+    }
+
+    public function test_rpe_tanpa_kehadiran_ditolak(): void
+    {
+        $sesi = TrainingSession::factory()->create(['session_date' => '2026-11-20']);
+        $baru = Athlete::factory()->create();
+
+        $this->actingAs($this->pelatih)
+            ->put("/latihan/{$sesi->id}", [
+                'session_date' => '2026-11-20',
+                'duration_minutes' => 90,
+                'label' => 'fisik',
+                'participations' => [['athlete_id' => $baru->id, 'rpe' => 7]],
+            ])
+            ->assertSessionHasErrors('participations.0.rpe');
+        $this->assertDatabaseMissing('session_participations', ['athlete_id' => $baru->id]);
+    }
+
+    public function test_hook_sesi_menghitung_ulang_beban_tanpa_lewat_http(): void
+    {
+        $sesi = TrainingSession::factory()->create(['duration_minutes' => 90]);
+        $hadir = SessionParticipation::factory()->create(['training_session_id' => $sesi->id, 'rpe' => 6]);
+        $sakit = SessionParticipation::factory()->create([
+            'training_session_id' => $sesi->id, 'attendance' => Attendance::Sakit, 'rpe' => null,
+        ]);
+        $this->assertSame(540, $hadir->fresh()->load_au);
+
+        // Instance yang sama dengan yang baru dibuat: update() tetap harus memicu hitung ulang.
+        $sesi->update(['duration_minutes' => 60]);
+
+        $this->assertSame(360, $hadir->fresh()->load_au);
+        $this->assertNull($sakit->fresh()->load_au);
+    }
+
+    public function test_rpe_yang_diisi_atlet_tidak_tertimpa_formulir_pelatih_yang_basi(): void
+    {
+        $sesi = TrainingSession::factory()->create(['session_date' => '2026-11-20', 'duration_minutes' => 90]);
+        $baris = SessionParticipation::factory()->create(['training_session_id' => $sesi->id, 'rpe' => null]);
+
+        // Atlet mengisi RPE sementara formulir pelatih (yang dimuat saat RPE masih kosong) terbuka.
+        $baris->update(['rpe' => 8]);
+
+        $this->actingAs($this->pelatih)
+            ->put("/latihan/{$sesi->id}", $this->isian(
+                collect([$baris->athlete]),
+                [['rpe' => null]],
+                ['session_date' => '2026-11-20'],
+            ))
+            ->assertRedirect();
+
+        $baru = $baris->fresh();
+        $this->assertSame(8, $baru->rpe);
+        $this->assertSame(720, $baru->load_au);
     }
 
     public function test_pelatih_teknik_hanya_melihat(): void

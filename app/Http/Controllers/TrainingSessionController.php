@@ -136,9 +136,10 @@ class TrainingSessionController extends Controller
     /**
      * Satu baris isian per atlet aktif, ditambah atlet nonaktif yang sudah
      * punya baris pada sesi ini supaya catatannya tidak hilang saat disunting.
-     * Atlet yang belum punya baris diisi Hadir sebagai bawaan.
+     * Atlet yang belum punya baris tampil tanpa kehadiran terpilih (null): kehadiran
+     * tidak pernah dikarang dengan nilai bawaan.
      *
-     * @return Collection<int, array{athlete: Athlete, attendance: string, rpe: int|null}>
+     * @return Collection<int, array{athlete: Athlete, attendance: string|null, rpe: int|null}>
      */
     private function barisIsian(?TrainingSession $sesi): Collection
     {
@@ -150,7 +151,7 @@ class TrainingSessionController extends Controller
             ->get(['id', 'code'])
             ->map(fn (Athlete $atlet) => [
                 'athlete' => $atlet,
-                'attendance' => ($ada[$atlet->id]->attendance ?? Attendance::Hadir)->value,
+                'attendance' => $ada->get($atlet->id)?->attendance?->value,
                 'rpe' => $ada[$atlet->id]->rpe ?? null,
             ])
             ->values();
