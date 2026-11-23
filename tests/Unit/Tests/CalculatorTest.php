@@ -118,6 +118,49 @@ class CalculatorTest extends TestCase
         }
     }
 
+    public function test_rast_berat_nan_atau_tak_berhingga_mengembalikan_null(): void
+    {
+        foreach ([NAN, INF, -INF] as $berat) {
+            $hasil = $this->hitung(CalcType::Rast, ['times' => self::WAKTU_RAST], $berat);
+
+            $this->assertNull($hasil['value']);
+            $this->assertSame('berat_tidak_sah', $hasil['extra']['alasan']);
+        }
+    }
+
+    public function test_rast_daya_meluap_mengembalikan_null_bukan_inf(): void
+    {
+        // 1e308 x 1225 meluap menjadi INF.
+        $hasil = $this->hitung(CalcType::Rast, ['times' => self::WAKTU_RAST], 1e308);
+
+        $this->assertNull($hasil['value']);
+        $this->assertSame('berat_tidak_sah', $hasil['extra']['alasan']);
+    }
+
+    public function test_rast_waktu_terlalu_kecil_tidak_melempar_dan_mengembalikan_null(): void
+    {
+        // 1e-200 pangkat tiga underflow ke 0.0; PHP 8 melempar DivisionByZeroError
+        // pada pembagian itu. 0.5 detik untuk 35 m mustahil secara fisik.
+        foreach ([1e-200, 1e-110, 0.001, 0.5] as $kecil) {
+            $waktu = self::WAKTU_RAST;
+            $waktu[2] = $kecil;
+
+            $hasil = $this->hitung(CalcType::Rast, ['times' => $waktu], 67.8);
+
+            $this->assertNull($hasil['value']);
+            $this->assertSame(['alasan' => 'waktu_tidak_sah'], $hasil['extra']);
+        }
+    }
+
+    public function test_rast_waktu_tepat_batas_minimum_masih_dihitung(): void
+    {
+        // 1.0 detik: 67.8 x 1225 / 1 = 83055 W pada keenam sprint, FI = 0.
+        $hasil = $this->hitung(CalcType::Rast, ['times' => [1, 1, 1, 1, 1, 1]], 67.8);
+
+        $this->assertEqualsWithDelta(83055.0, $hasil['value'], 1e-9);
+        $this->assertEqualsWithDelta(0.0, $hasil['extra']['fatigue_index'], 1e-9);
+    }
+
     public function test_rast_waktu_tidak_lengkap_mengembalikan_null(): void
     {
         $kasus = [
@@ -175,6 +218,22 @@ class CalculatorTest extends TestCase
         }
     }
 
+    public function test_bleep_shuttle_nol_sah(): void
+    {
+        // 3.46 x (8 + 0) + 12.2 = 39.88
+        $hasil = $this->hitung(CalcType::Bleep, ['level' => 8, 'shuttle' => 0]);
+
+        $this->assertEqualsWithDelta(39.88, $hasil['value'], 1e-9);
+    }
+
+    public function test_bleep_nilai_ekstrem_mengembalikan_null_bukan_inf(): void
+    {
+        $hasil = $this->hitung(CalcType::Bleep, ['level' => 1e308, 'shuttle' => 6]);
+
+        $this->assertNull($hasil['value']);
+        $this->assertSame('level_tidak_sah', $hasil['extra']['alasan']);
+    }
+
     public function test_bleep_masukan_kurang_atau_bukan_angka_mengembalikan_null(): void
     {
         foreach ([[], ['level' => 8], ['shuttle' => 6], ['level' => 'x', 'shuttle' => 6], ['level' => 8, 'shuttle' => null]] as $masukan) {
@@ -204,6 +263,21 @@ class CalculatorTest extends TestCase
         $this->assertEqualsWithDelta(82.664, $hasil['value'], 1e-9);
         $this->assertEqualsWithDelta(82.66, $hasil['value'], 0.005);
         $this->assertGreaterThan(80.0, $hasil['value']);
+    }
+
+    public function test_epley_repetisi_nol_sah_dan_hasilnya_bebannya(): void
+    {
+        $hasil = $this->hitung(CalcType::Epley, ['load' => 80, 'reps' => 0]);
+
+        $this->assertSame(80.0, $hasil['value']);
+    }
+
+    public function test_epley_nilai_ekstrem_mengembalikan_null_bukan_inf(): void
+    {
+        $hasil = $this->hitung(CalcType::Epley, ['load' => 1.7e308, 'reps' => 2]);
+
+        $this->assertNull($hasil['value']);
+        $this->assertSame('masukan_tidak_sah', $hasil['extra']['alasan']);
     }
 
     public function test_epley_menolak_beban_nol_negatif_dan_repetisi_negatif(): void

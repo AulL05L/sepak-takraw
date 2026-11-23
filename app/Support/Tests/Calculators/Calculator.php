@@ -21,13 +21,22 @@ namespace App\Support\Tests\Calculators;
  * - Bleep     : 'level' (angka, wajib), 'shuttle' (angka, wajib)
  * - Epley     : 'load' (angka, kg, wajib), 'reps' (angka, wajib)
  *
+ * Kunci extra saat value terisi:
+ * - Rast : 'powers' (array<int, float>, enam daya sprint dalam watt, urutan sprint),
+ *          'max' (float, daya tertinggi), 'min' (float, daya terendah),
+ *          'fatigue_index' (float, watt per detik)
+ * - Single, Bilateral, Bleep, Epley: extra kosong ([])
+ *
+ * Kalkulator hanya memeriksa kesahihan masukan, bukan kewajarannya (reps 500
+ * dihitung apa adanya); batas kewajaran adalah urusan validasi formulir.
+ *
  * Kode extra['alasan'] saat value null (satu-satunya kode yang boleh muncul):
  * - berat_belum_diisi    : RAST, berat badan null
- * - berat_tidak_sah      : RAST, berat nol, negatif, atau tak berhingga
+ * - berat_tidak_sah      : RAST, berat nol, negatif, NAN, tak berhingga, atau daya meluap
  * - waktu_tidak_lengkap  : RAST, 'times' hilang, bukan array, bukan tepat enam, atau ada yang bukan angka
- * - waktu_tidak_sah      : RAST, ada waktu nol atau negatif (atau daya meluap)
- * - level_tidak_sah      : Bleep, level nol atau negatif, atau shuttle negatif
- * - masukan_tidak_sah    : Epley, beban nol atau negatif, atau repetisi negatif
+ * - waktu_tidak_sah      : RAST, ada waktu di bawah 1 detik (termasuk nol dan negatif)
+ * - level_tidak_sah      : Bleep, level nol atau negatif, shuttle negatif, atau hasil meluap
+ * - masukan_tidak_sah    : Epley, beban nol atau negatif, repetisi negatif, atau hasil meluap
  * - masukan_tidak_lengkap: Single, Bilateral, Bleep, Epley, kunci hilang atau bukan angka
  */
 interface Calculator

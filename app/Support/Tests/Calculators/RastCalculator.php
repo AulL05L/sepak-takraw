@@ -21,14 +21,27 @@ namespace App\Support\Tests\Calculators;
  * - berat null                       -> 'berat_belum_diisi'
  * - berat nol atau negatif           -> 'berat_tidak_sah'
  * - waktu bukan tepat enam angka     -> 'waktu_tidak_lengkap'
- * - ada waktu nol atau negatif       -> 'waktu_tidak_sah'
- * Waktu nol membagi dengan nol; waktu negatif menghasilkan daya negatif yang
- * tampak seperti data sungguhan, maka keduanya ditolak.
+ * - ada waktu di bawah 1 detik       -> 'waktu_tidak_sah' (termasuk nol dan negatif)
+ * - daya meluap menjadi INF          -> 'berat_tidak_sah' (hanya akibat berat ekstrem)
+ * Waktu nol membuat penyebut t^3 nol, sehingga pembagian berat dengannya
+ * melempar DivisionByZeroError; waktu negatif menghasilkan daya negatif yang
+ * tampak seperti data sungguhan, maka keduanya ditolak. Kalkulator hanya
+ * memeriksa kesahihan, bukan kewajaran (berat 500 kg lolos); kewajaran adalah
+ * urusan validasi formulir.
  */
 class RastCalculator implements Calculator
 {
     /** Jarak tiap sprint, meter. */
     private const JARAK = 35;
+
+    /**
+     * Waktu sprint terkecil yang diterima, detik. 35 m dalam 1 detik berarti
+     * 126 km/jam, mustahil bagi manusia (rekor dunia 100 m sekitar 9,6 detik),
+     * jadi yang lebih kecil pasti salah ketik. Batas ini sekaligus menutup
+     * waktu nol, negatif, dan sangat kecil: PHP 8 melempar DivisionByZeroError
+     * pada x / 0.0, dan t^3 menjadi 0.0 (underflow) untuk t di bawah sekitar 1e-103.
+     */
+    private const WAKTU_MINIMUM = 1.0;
 
     /** Jumlah sprint yang disyaratkan. */
     private const JUMLAH_SPRINT = 6;
@@ -56,7 +69,7 @@ class RastCalculator implements Calculator
         }
 
         foreach ($waktu as $detik) {
-            if ($detik <= 0) {
+            if ($detik < self::WAKTU_MINIMUM) {
                 return Masukan::gagal('waktu_tidak_sah');
             }
         }
@@ -66,10 +79,10 @@ class RastCalculator implements Calculator
             $waktu,
         );
 
-        // Waktu sangat kecil (mis. 1e-200) menghasilkan INF: bukan data lapangan.
+        // Berat sangat besar bisa meluapkan daya menjadi INF: bukan data lapangan.
         foreach ($daya as $nilai) {
             if (! is_finite($nilai)) {
-                return Masukan::gagal('waktu_tidak_sah');
+                return Masukan::gagal('berat_tidak_sah');
             }
         }
 

@@ -38,9 +38,14 @@ class EpleyCalculator implements Calculator
             return Masukan::gagal('masukan_tidak_sah');
         }
 
-        return [
-            'value' => $beban * (1 + self::KONSTANTA * $repetisi),
-            'extra' => [],
-        ];
+        $satuRm = $beban * (1 + self::KONSTANTA * $repetisi);
+
+        // Beban atau repetisi ekstrem meluap menjadi INF; INF tidak boleh
+        // tampak sebagai hasil hitungan. Kewajaran (reps 500) bukan urusan sini.
+        if (! is_finite($satuRm)) {
+            return Masukan::gagal('masukan_tidak_sah');
+        }
+
+        return ['value' => $satuRm, 'extra' => []];
     }
 }

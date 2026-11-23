@@ -31,9 +31,14 @@ class BleepCalculator implements Calculator
             return Masukan::gagal('level_tidak_sah');
         }
 
-        return [
-            'value' => 3.46 * ($level + $shuttle / ($level * 0.4325 + 7.0048)) + 12.2,
-            'extra' => [],
-        ];
+        $vo2max = 3.46 * ($level + $shuttle / ($level * 0.4325 + 7.0048)) + 12.2;
+
+        // Level atau shuttle ekstrem (mis. 1e308) meluap menjadi INF; INF tidak
+        // boleh tampil sebagai hasil hitungan.
+        if (! is_finite($vo2max)) {
+            return Masukan::gagal('level_tidak_sah');
+        }
+
+        return ['value' => $vo2max, 'extra' => []];
     }
 }
