@@ -32,7 +32,7 @@ class AnthropometricController extends Controller
         } catch (UniqueConstraintViolationException) {
             return back()->withInput()->withErrors([
                 'athlete_id' => 'Atlet ini sudah punya data antropometri pada sesi tes ini. Ubah barisnya, jangan buat yang kedua.',
-            ]);
+            ], 'antropometri');
         }
 
         // Audit mencatat siapa mengisi untuk siapa, tanpa angka ukuran tubuh.

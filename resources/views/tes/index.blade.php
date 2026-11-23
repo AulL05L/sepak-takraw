@@ -20,7 +20,9 @@
                 <tr>
                     <th>Tanggal</th>
                     <th>Nama</th>
-                    <th>Atlet terukur</th>
+                    @foreach ($kolom as $k)
+                        <th>{{ $k['judul'] }}</th>
+                    @endforeach
                 </tr>
             </thead>
             <tbody>
@@ -30,11 +32,13 @@
                             <a href="/tes/{{ $item->id }}">{{ $item->test_date->translatedFormat('D, j M Y') }}</a>
                         </td>
                         <td>{{ $item->label }}</td>
-                        <td>{{ $item->anthropometrics_count }}</td>
+                        @foreach ($kolom as $k)
+                            <td>{{ $k['jumlah'][$item->id] ?? 0 }}</td>
+                        @endforeach
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="3" class="text-center text-redup">Belum ada sesi tes.</td>
+                        <td colspan="{{ 2 + count($kolom) }}" class="text-center text-redup">Belum ada sesi tes.</td>
                     </tr>
                 @endforelse
             </tbody>

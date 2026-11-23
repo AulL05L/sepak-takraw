@@ -6,6 +6,7 @@ use App\Http\Requests\StoreTestSessionRequest;
 use App\Models\AuditLog;
 use App\Models\TestSession;
 use App\Support\Tests\Items\AnthropometricItem;
+use App\Support\Tests\Items\ItemButirTes;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 
@@ -19,9 +20,9 @@ class TestSessionController extends Controller
      * Butir tes yang tampil di layar sesi, berurutan. Menambah butir baru berarti
      * menambah satu kelas Items\*, satu partial di tes/butir, dan satu baris di sini.
      *
-     * @var list<class-string<AnthropometricItem>>
+     * @var list<class-string<ItemButirTes>>
      */
-    private const BUTIR = [
+    public const BUTIR = [
         AnthropometricItem::class,
     ];
 
@@ -29,13 +30,19 @@ class TestSessionController extends Controller
     {
         $this->authorize('viewAny', TestSession::class);
 
-        return view('tes.index', [
-            'sesi' => TestSession::query()
-                ->withCount('anthropometrics')
-                ->orderByDesc('test_date')
-                ->orderByDesc('id')
-                ->paginate(20),
-        ]);
+        $sesi = TestSession::query()
+            ->orderByDesc('test_date')
+            ->orderByDesc('id')
+            ->paginate(20);
+
+        // Satu kolom hitungan per butir, masing-masing satu kueri untuk halaman ini.
+        $ids = $sesi->pluck('id')->all();
+        $kolom = array_map(fn (string $item) => [
+            'judul' => $item::label(),
+            'jumlah' => $item::countsFor($ids),
+        ], self::BUTIR);
+
+        return view('tes.index', ['sesi' => $sesi, 'kolom' => $kolom]);
     }
 
     public function create(): View

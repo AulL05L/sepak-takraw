@@ -1,6 +1,19 @@
-{{-- Butir tes: antropometri. Menerima $sesi, $baris, dan $belumDiukur dari AnthropometricItem. --}}
+{{-- Butir tes: antropometri. Menerima $sesi, $baris, dan $belumDiukur dari AnthropometricItem.
+     Pola untuk butir lain: id bidang diberi awalan butir, galat dibaca dari error bag butir
+     itu, dan old() hanya dipakai bila bag-nya sendiri yang berisi galat. --}}
+@php
+    $bag = $errors->getBag('antropometri');
+    $lama = fn (string $kunci) => $bag->any() ? old($kunci) : null;
+@endphp
 <section class="sp-kartu sp-gulung mt-6">
     <h2 class="sp-kepala-bagian">Antropometri</h2>
+    @if ($bag->any())
+        <div class="sp-pesan sp-pesan-galat mt-3">
+            @foreach ($bag->all() as $galat)
+                <p>{{ $galat }}</p>
+            @endforeach
+        </div>
+    @endif
     <table class="sp-tabel">
         <thead>
             <tr>
@@ -53,23 +66,23 @@
             <form method="POST" action="/tes/{{ $sesi->id }}/antropometri" class="mt-3 grid gap-4 sm:grid-cols-3">
                 @csrf
                 <div>
-                    <label for="athlete_id" class="sp-label-isian">Atlet</label>
-                    <select id="athlete_id" name="athlete_id" required>
+                    <label for="antropometri-athlete_id" class="sp-label-isian">Atlet</label>
+                    <select id="antropometri-athlete_id" name="athlete_id" required>
                         <option value="">Pilih atlet</option>
                         @foreach ($belumDiukur as $atlet)
-                            <option value="{{ $atlet->id }}" @selected((string) old('athlete_id') === (string) $atlet->id)>{{ $atlet->code }}</option>
+                            <option value="{{ $atlet->id }}" @selected((string) $lama('athlete_id') === (string) $atlet->id)>{{ $atlet->code }}</option>
                         @endforeach
                     </select>
                 </div>
                 <div>
-                    <label for="height_cm" class="sp-label-isian">Tinggi (cm)</label>
-                    <input type="number" id="height_cm" name="height_cm" required inputmode="numeric"
-                           min="120" max="230" step="1" value="{{ old('height_cm') }}">
+                    <label for="antropometri-height_cm" class="sp-label-isian">Tinggi (cm)</label>
+                    <input type="number" id="antropometri-height_cm" name="height_cm" required inputmode="numeric"
+                           min="120" max="230" step="1" value="{{ $lama('height_cm') }}">
                 </div>
                 <div>
-                    <label for="weight_kg" class="sp-label-isian">Berat (kg)</label>
-                    <input type="number" id="weight_kg" name="weight_kg" required inputmode="decimal"
-                           min="30" max="200" step="0.1" value="{{ old('weight_kg') }}">
+                    <label for="antropometri-weight_kg" class="sp-label-isian">Berat (kg)</label>
+                    <input type="number" id="antropometri-weight_kg" name="weight_kg" required inputmode="decimal"
+                           min="30" max="200" step="0.1" value="{{ $lama('weight_kg') }}">
                 </div>
                 <div class="sm:col-span-3">
                     <button type="submit" class="sp-tombol sp-tombol-utama sp-tombol-blok">Simpan antropometri</button>

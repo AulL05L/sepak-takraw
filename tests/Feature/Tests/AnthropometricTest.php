@@ -3,10 +3,12 @@
 namespace Tests\Feature\Tests;
 
 use App\Enums\Role;
+use App\Http\Controllers\TestSessionController;
 use App\Models\Anthropometric;
 use App\Models\Athlete;
 use App\Models\TestSession;
 use App\Models\User;
+use App\Support\Tests\Items\ItemButirTes;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -93,7 +95,7 @@ class AnthropometricTest extends TestCase
             ->post("/tes/{$this->sesi->id}/antropometri", [
                 'athlete_id' => $atlet->id, 'height_cm' => 180, 'weight_kg' => '90.0',
             ])
-            ->assertSessionHasErrors('athlete_id');
+            ->assertSessionHasErrors('athlete_id', null, 'antropometri');
 
         $this->assertSame(1, Anthropometric::query()->count());
         $this->assertSame(170, Anthropometric::query()->sole()->height_cm);
@@ -197,7 +199,7 @@ class AnthropometricTest extends TestCase
 
             $this->actingAs($this->pelatih)
                 ->post($url, ['athlete_id' => $atlet->id, ...$buruk])
-                ->assertSessionHasErrors($kolom);
+                ->assertSessionHasErrors($kolom, null, 'antropometri');
         }
 
         $this->assertSame(0, Anthropometric::query()->count());
@@ -212,7 +214,7 @@ class AnthropometricTest extends TestCase
             ->put("/tes/{$this->sesi->id}/antropometri/{$baris->id}", [
                 'athlete_id' => $lain->id, 'height_cm' => 170, 'weight_kg' => '67.8',
             ])
-            ->assertSessionHasErrors('athlete_id');
+            ->assertSessionHasErrors('athlete_id', null, 'antropometri');
 
         $this->assertNotSame($lain->id, $baris->fresh()->athlete_id);
     }
@@ -241,7 +243,7 @@ class AnthropometricTest extends TestCase
             ->post("/tes/{$this->sesi->id}/antropometri", [
                 'athlete_id' => $nonaktif->id, 'height_cm' => 170, 'weight_kg' => '67.8',
             ])
-            ->assertSessionHasErrors(['athlete_id' => 'Atlet ini nonaktif, jadi tidak bisa diukur pada sesi tes baru.']);
+            ->assertSessionHasErrors(['athlete_id' => 'Atlet ini nonaktif, jadi tidak bisa diukur pada sesi tes baru.'], null, 'antropometri');
 
         $this->assertSame(0, Anthropometric::query()->count());
     }
@@ -277,7 +279,7 @@ class AnthropometricTest extends TestCase
 
         $this->actingAs($this->pelatih)
             ->post("/tes/{$this->sesi->id}/antropometri", ['athlete_id' => $atlet->id, 'height_cm' => 50, 'weight_kg' => '67.8'])
-            ->assertSessionHasErrors(['height_cm' => 'Tinggi badan harus antara 120 dan 230 cm.']);
+            ->assertSessionHasErrors(['height_cm' => 'Tinggi badan harus antara 120 dan 230 cm.'], null, 'antropometri');
     }
 
     public function test_pelatih_fisik_membuat_sesi_tes(): void
@@ -318,5 +320,51 @@ class AnthropometricTest extends TestCase
     public function test_daftar_sesi_tes_terbuka_untuk_pelatih_fisik(): void
     {
         $this->actingAs($this->pelatih)->get('/tes')->assertOk()->assertSee('Tes awal');
+    }
+
+    public function test_galat_antropometri_masuk_error_bag_sendiri(): void
+    {
+        $atlet = Athlete::factory()->create();
+
+        $this->actingAs($this->pelatih)
+            ->post("/tes/{$this->sesi->id}/antropometri", ['athlete_id' => $atlet->id, 'height_cm' => 50, 'weight_kg' => '67.8'])
+            ->assertSessionHasErrors('height_cm', null, 'antropometri')
+            ->assertSessionDoesntHaveErrors('height_cm');
+    }
+
+    public function test_layar_sesi_menampilkan_galat_sekali_di_bagian_butirnya(): void
+    {
+        $atlet = Athlete::factory()->create();
+
+        $halaman = $this->actingAs($this->pelatih)
+            ->from("/tes/{$this->sesi->id}")
+            ->followingRedirects()
+            ->post("/tes/{$this->sesi->id}/antropometri", ['athlete_id' => $atlet->id, 'height_cm' => 50, 'weight_kg' => '67.8'])
+            ->assertOk();
+
+        // Tidak ada banner bersama di show.blade.php: galat hanya muncul di dalam partial butir.
+        $this->assertSame(1, substr_count($halaman->getContent(), 'Tinggi badan harus antara 120 dan 230 cm.'));
+    }
+
+    public function test_kontrak_setiap_butir_tes_di_layar_sesi(): void
+    {
+        $this->assertNotEmpty(TestSessionController::BUTIR);
+
+        foreach (TestSessionController::BUTIR as $butir) {
+            $this->assertContains(ItemButirTes::class, class_implements($butir), "{$butir} harus mengimplementasikan ItemButirTes.");
+            $this->assertTrue(view()->exists($butir::partial()), "Partial {$butir::partial()} tidak ada.");
+            $this->assertIsString($butir::label());
+            $this->assertIsArray($butir::data($this->sesi, $this->pelatih));
+            $this->assertIsArray($butir::countsFor([$this->sesi->id]));
+        }
+    }
+
+    public function test_daftar_sesi_menyebut_butir_yang_dihitung(): void
+    {
+        Anthropometric::factory()->for($this->sesi, 'testSession')->count(2)->create();
+
+        $this->actingAs($this->pelatih)->get('/tes')
+            ->assertOk()
+            ->assertSee('Antropometri (atlet terukur)');
     }
 }

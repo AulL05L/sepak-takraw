@@ -14,11 +14,27 @@ use Illuminate\Support\Collection;
  * Mendaftarkan butir baru = satu kelas seperti ini, satu partial di
  * resources/views/tes/butir, dan satu baris di TestSessionController::BUTIR.
  */
-class AnthropometricItem
+class AnthropometricItem implements ItemButirTes
 {
     public static function partial(): string
     {
         return 'tes.butir.antropometri';
+    }
+
+    public static function label(): string
+    {
+        return 'Antropometri (atlet terukur)';
+    }
+
+    public static function countsFor(array $sesiIds): array
+    {
+        return Anthropometric::query()
+            ->whereIn('test_session_id', $sesiIds)
+            ->selectRaw('test_session_id, count(*) as jumlah')
+            ->groupBy('test_session_id')
+            ->pluck('jumlah', 'test_session_id')
+            ->map(fn ($n) => (int) $n)
+            ->all();
     }
 
     /**

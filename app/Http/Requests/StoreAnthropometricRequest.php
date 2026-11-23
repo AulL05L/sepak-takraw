@@ -19,6 +19,9 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class StoreAnthropometricRequest extends FormRequest
 {
+    /** Galat antropometri hanya tampil di bagian antropometri (lihat ItemButirTes). */
+    protected $errorBag = 'antropometri';
+
     /**
      * Otorisasi di sini supaya peran yang tidak berhak mendapat 403 sebelum
      * validasi berjalan; tanpa ini mereka menerima 422 dan membaca aturannya.

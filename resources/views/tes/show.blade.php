@@ -15,14 +15,6 @@
         @endcan
     </div>
 
-    @if ($errors->any())
-        <div class="sp-pesan sp-pesan-galat mt-4">
-            @foreach ($errors->all() as $error)
-                <p>{{ $error }}</p>
-            @endforeach
-        </div>
-    @endif
-
     @foreach ($butir as $item)
         @include($item['partial'], $item['data'])
     @endforeach

@@ -6,9 +6,9 @@
     <span class="sp-kicker">Antropometri &middot; {{ $sesi->label }}</span>
     <h1 class="sp-judul mt-1">Ubah {{ $baris->athlete->code }}</h1>
 
-    @if ($errors->any())
+    @if ($errors->antropometri->any())
         <div class="sp-pesan sp-pesan-galat mt-4">
-            @foreach ($errors->all() as $error)
+            @foreach ($errors->antropometri->all() as $error)
                 <p>{{ $error }}</p>
             @endforeach
         </div>
