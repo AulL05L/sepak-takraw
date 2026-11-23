@@ -6,9 +6,16 @@ namespace App\Support\Tests\Calculators;
  * Estimasi 1RM dari beban dan repetisi (Epley).
  *
  * Rumus (spec bagian 9): 1RM = beban x (1 + 0.0333 x repetisi).
- * Konstanta 0.0333 dipakai persis seperti di spec dan Excel klien, BUKAN 1/30
- * (0.03333...). Contoh: 80 kg x 2 = 80 x 1.0666 = 85.328; 80 kg x 1 = 82.664.
+ * Contoh: 80 kg x 2 = 80 x 1.0666 = 85.328; 80 kg x 1 = 82.664.
  * Tidak ada kasus khusus satu repetisi.
+ *
+ * JANGAN "membetulkan" 0.0333 menjadi 1/30. Rumus Epley kanonik adalah
+ * beban x (1 + repetisi/30), tetapi sistem ini sengaja memakai 0.0333 karena
+ * itulah yang dipakai Excel klien dan spec bagian 9; angka yang keluar harus
+ * cocok dengan Excel yang sudah dipakai klien. Selisihnya muncul di desimal
+ * kedua mulai sekitar satu repetisi (80 kg x 1: 82.664 vs 82.667) dan membesar
+ * bersama repetisi. Mengubahnya cukup lewat konstanta KONSTANTA. Pilihan ini
+ * masih menunggu konfirmasi klien.
  *
  * Masukan: ['load' => kg, 'reps' => repetisi].
  * - hilang atau bukan angka              -> 'masukan_tidak_lengkap'
