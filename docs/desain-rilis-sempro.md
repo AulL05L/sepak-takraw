@@ -282,6 +282,14 @@ Rumus di atas tidak menentukan sendiri apa yang terjadi pada hari tanpa latihan.
 
 Kelimanya keputusan saya, bukan dari klien. Angka monotony masuk naskah tesis, jadi ini ditanyakan ke klien sebagai T-6 — tapi tidak memblokir pembangunan, karena mengubahnya nanti hanya menyentuh satu kelas perhitungan.
 
+Tambahan dari pembangunan Task 10, melengkapi lima kesepakatan di atas:
+
+6. **Monotony tidak terdefinisi saat σ nol.** `monotony()` mengembalikan `null` saat simpangan baku populasi nol, dan pemanggil menampilkan "tidak terdefinisi", bukan angka. Beban yang sama persis setiap hari, termasuk tujuh hari istirahat penuh, membuat monotony tidak terdefinisi secara matematis; menampilkan INF atau angka pengganti akan dibaca sebagai temuan.
+7. **Strain ikut `null`** karena mengalikan monotony.
+8. **ACWR `null`** bila riwayat atlet kurang dari 28 hari atau rerata kronis nol. "28 hari data" berarti baris keikutsertaan tertua atlet, berstatus apa pun, jatuh pada D−27 atau lebih awal: yang ditanyakan adalah adanya jendela pengamatan 28 hari, bukan apakah atletnya berlatih, sehingga atlet yang sakit tetap punya data bernilai nol.
+9. **Batas jendela beban** inklusif di kedua ujung dan **memasukkan** hari D: akut [D−6, D], kronis [D−27, D]. Ini berbeda dari baseline readiness yang membuang D, dan memang disengaja: beban hari ini sudah selesai terjadi dan diketahui, sedangkan baseline readiness membandingkan pengisian hari ini terhadap riwayat sebelumnya sehingga tidak boleh memuat dirinya sendiri.
+10. **RPE kosong pada baris `hadir` dihitung beban 0.** Sakit, izin, dan alfa selalu 0 walau RPE terisi, karena penyaringan dilakukan pada `countsAsPresent()`, bukan pada ada-tidaknya RPE.
+
 ### Angka pembanding untuk unit test
 
 Gerbang hari 5–6 menuntut rumus cocok dengan Excel, sementara aturan privasi melarang berkas klien masuk repo. Dua lapis:
