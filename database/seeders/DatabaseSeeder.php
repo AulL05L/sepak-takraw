@@ -48,6 +48,7 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->call(ReadinessSettingsSeeder::class);
+        $this->call(TestItemSeeder::class);
 
         $password = (string) env('SEED_PASSWORD', 'ubah-sandi-ini');
 
