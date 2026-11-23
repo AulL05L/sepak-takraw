@@ -46,8 +46,8 @@ class AnthropometricController extends Controller
 
     public function show(TestSession $tes, Anthropometric $antropometri): View
     {
-        $this->cocokkan($tes, $antropometri);
         $this->authorize('view', $antropometri);
+        $this->cocokkan($tes, $antropometri);
 
         return view('tes.antropometri', [
             'sesi' => $tes,
@@ -57,8 +57,8 @@ class AnthropometricController extends Controller
 
     public function edit(TestSession $tes, Anthropometric $antropometri): View
     {
-        $this->cocokkan($tes, $antropometri);
         $this->authorize('update', $antropometri);
+        $this->cocokkan($tes, $antropometri);
 
         return view('tes.antropometri-edit', [
             'sesi' => $tes,
@@ -68,8 +68,8 @@ class AnthropometricController extends Controller
 
     public function update(StoreAnthropometricRequest $request, TestSession $tes, Anthropometric $antropometri): RedirectResponse
     {
-        $this->cocokkan($tes, $antropometri);
         $this->authorize('update', $antropometri);
+        $this->cocokkan($tes, $antropometri);
 
         $antropometri->update($request->safe()->only(['height_cm', 'weight_kg']));
 
@@ -81,9 +81,13 @@ class AnthropometricController extends Controller
         return redirect("/tes/{$tes->id}")->with('status', 'Antropometri diperbarui.');
     }
 
-    /** Baris milik sesi tes lain tidak cocok dengan alamatnya. */
+    /**
+     * Baris milik sesi tes lain tidak cocok dengan alamatnya. Selalu dipanggil
+     * SETELAH authorize(), supaya peran yang tidak berhak mendapat 403 dan tidak
+     * bisa membedakan 404 dari 403.
+     */
     private function cocokkan(TestSession $tes, Anthropometric $antropometri): void
     {
-        abort_unless($antropometri->test_session_id === $tes->id, 404);
+        abort_unless($antropometri->isOfTestSession($tes), 404);
     }
 }

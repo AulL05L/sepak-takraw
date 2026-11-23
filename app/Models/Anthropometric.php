@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTestSession;
 use App\Support\Tests\Bmi;
 use Database\Factories\AnthropometricFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -22,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Anthropometric extends Model
 {
     /** @use HasFactory<AnthropometricFactory> */
-    use HasFactory;
+    use BelongsToTestSession, HasFactory;
 
     /**
      * @return array<string, string>

@@ -183,21 +183,92 @@ class AnthropometricTest extends TestCase
         $url = "/tes/{$this->sesi->id}/antropometri";
 
         foreach ([
-            ['height_cm' => 50, 'weight_kg' => '67.8'],
-            ['height_cm' => 300, 'weight_kg' => '67.8'],
-            ['height_cm' => '170.5', 'weight_kg' => '67.8'],
-            ['height_cm' => 170, 'weight_kg' => '5'],
-            ['height_cm' => 170, 'weight_kg' => '400'],
-            ['height_cm' => 170, 'weight_kg' => '67.84'],
-            ['height_cm' => 170, 'weight_kg' => 'abc'],
-            ['height_cm' => 170, 'weight_kg' => ''],
+            ['height_cm' => 50, 'weight_kg' => '67.8', 'galat' => 'height_cm'],
+            ['height_cm' => 300, 'weight_kg' => '67.8', 'galat' => 'height_cm'],
+            ['height_cm' => '170.5', 'weight_kg' => '67.8', 'galat' => 'height_cm'],
+            ['height_cm' => 170, 'weight_kg' => '5', 'galat' => 'weight_kg'],
+            ['height_cm' => 170, 'weight_kg' => '400', 'galat' => 'weight_kg'],
+            ['height_cm' => 170, 'weight_kg' => '67.84', 'galat' => 'weight_kg'],
+            ['height_cm' => 170, 'weight_kg' => 'abc', 'galat' => 'weight_kg'],
+            ['height_cm' => 170, 'weight_kg' => '', 'galat' => 'weight_kg'],
         ] as $buruk) {
+            $kolom = $buruk['galat'];
+            unset($buruk['galat']);
+
             $this->actingAs($this->pelatih)
                 ->post($url, ['athlete_id' => $atlet->id, ...$buruk])
-                ->assertSessionHasErrors();
+                ->assertSessionHasErrors($kolom);
         }
 
         $this->assertSame(0, Anthropometric::query()->count());
+    }
+
+    public function test_athlete_id_dilarang_saat_mengubah_baris(): void
+    {
+        $baris = Anthropometric::factory()->for($this->sesi, 'testSession')->create();
+        $lain = Athlete::factory()->create();
+
+        $this->actingAs($this->pelatih)
+            ->put("/tes/{$this->sesi->id}/antropometri/{$baris->id}", [
+                'athlete_id' => $lain->id, 'height_cm' => 170, 'weight_kg' => '67.8',
+            ])
+            ->assertSessionHasErrors('athlete_id');
+
+        $this->assertNotSame($lain->id, $baris->fresh()->athlete_id);
+    }
+
+    public function test_bmi_tersimpan_dibulatkan_dan_kategori_mengikuti_angka_tersimpan(): void
+    {
+        $atlet = Athlete::factory()->create();
+
+        // 91.8 / 1.96^2 = 23.8963 mentah, di bawah 23.9. Tersimpan 23.90, jadi TINGGI.
+        $this->actingAs($this->pelatih)
+            ->post("/tes/{$this->sesi->id}/antropometri", [
+                'athlete_id' => $atlet->id, 'height_cm' => 196, 'weight_kg' => '91.8',
+            ])
+            ->assertRedirect();
+
+        $baris = Anthropometric::query()->sole();
+        $this->assertSame('23.90', $baris->bmi);
+        $this->assertSame('TINGGI', $baris->bmiCategory());
+    }
+
+    public function test_atlet_nonaktif_tidak_bisa_diukur_baru(): void
+    {
+        $nonaktif = Athlete::factory()->inactive()->create();
+
+        $this->actingAs($this->pelatih)
+            ->post("/tes/{$this->sesi->id}/antropometri", [
+                'athlete_id' => $nonaktif->id, 'height_cm' => 170, 'weight_kg' => '67.8',
+            ])
+            ->assertSessionHasErrors(['athlete_id' => 'Atlet ini nonaktif, jadi tidak bisa diukur pada sesi tes baru.']);
+
+        $this->assertSame(0, Anthropometric::query()->count());
+    }
+
+    public function test_baris_atlet_yang_kemudian_dinonaktifkan_tetap_bisa_disunting(): void
+    {
+        $baris = Anthropometric::factory()->for($this->sesi, 'testSession')
+            ->create(['height_cm' => 170, 'weight_kg' => 67.8]);
+        $baris->athlete->update(['is_active' => false]);
+
+        $this->actingAs($this->pelatih)
+            ->put("/tes/{$this->sesi->id}/antropometri/{$baris->id}", ['height_cm' => 171, 'weight_kg' => '68.0'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect("/tes/{$this->sesi->id}");
+
+        $this->assertSame(171, $baris->fresh()->height_cm);
+    }
+
+    public function test_peran_tidak_berhak_mendapat_403_bukan_404_pada_baris_sesi_lain(): void
+    {
+        $lain = TestSession::factory()->create();
+        $baris = Anthropometric::factory()->for($lain, 'testSession')->create();
+        $manajemen = User::factory()->role(Role::Manajemen)->create();
+
+        $this->actingAs($manajemen)
+            ->get("/tes/{$this->sesi->id}/antropometri/{$baris->id}")
+            ->assertForbidden();
     }
 
     public function test_pesan_validasi_berbahasa_indonesia(): void

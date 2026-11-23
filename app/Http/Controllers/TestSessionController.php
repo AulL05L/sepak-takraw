@@ -3,10 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreTestSessionRequest;
-use App\Models\Anthropometric;
-use App\Models\Athlete;
 use App\Models\AuditLog;
 use App\Models\TestSession;
+use App\Support\Tests\Items\AnthropometricItem;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 
@@ -16,6 +15,16 @@ use Illuminate\Http\RedirectResponse;
  */
 class TestSessionController extends Controller
 {
+    /**
+     * Butir tes yang tampil di layar sesi, berurutan. Menambah butir baru berarti
+     * menambah satu kelas Items\*, satu partial di tes/butir, dan satu baris di sini.
+     *
+     * @var list<class-string<AnthropometricItem>>
+     */
+    private const BUTIR = [
+        AnthropometricItem::class,
+    ];
+
     public function index(): View
     {
         $this->authorize('viewAny', TestSession::class);
@@ -58,27 +67,13 @@ class TestSessionController extends Controller
 
         $pengguna = auth()->user();
 
-        $baris = $tes->anthropometrics()
-            ->with('athlete:id,code')
-            ->when($pengguna->role->isAtlet(), fn ($q) => $q->where('athlete_id', $pengguna->athlete_id))
-            ->get()
-            ->sortBy(fn (Anthropometric $b) => $b->athlete->code)
-            ->values();
+        // Satu entri per butir tes; layar sesi tidak menyebut butir mana pun.
+        $butir = array_map(fn (string $item) => [
+            'partial' => $item::partial(),
+            'data' => $item::data($tes, $pengguna),
+        ], self::BUTIR);
 
-        // Atlet yang belum diukur pada sesi ini, untuk formulir pengisian.
-        $belumDiukur = $pengguna->can('create', [Anthropometric::class, $tes])
-            ? Athlete::query()
-                ->where('is_active', true)
-                ->whereNotIn('id', $tes->anthropometrics()->select('athlete_id'))
-                ->orderBy('code')
-                ->get(['id', 'code'])
-            : collect();
-
-        return view('tes.show', [
-            'sesi' => $tes,
-            'baris' => $baris,
-            'belumDiukur' => $belumDiukur,
-        ]);
+        return view('tes.show', ['sesi' => $tes, 'butir' => $butir]);
     }
 
     public function edit(TestSession $tes): View
