@@ -121,13 +121,13 @@ class TestItemSeederTest extends TestCase
         // DatabaseSeeder menolak data contoh di produksi, tetapi master item
         // harus sudah terisi sebelum penolakan itu.
         try {
-            $this->seed(DatabaseSeeder::class);
+            $this->app->make(DatabaseSeeder::class)->run();
         } catch (\RuntimeException) {
         }
         $this->assertSame(18, TestItem::count());
 
-        $this->seedItems();
-        $this->seedItems();
+        $this->app->make(TestItemSeeder::class)->run();
+        $this->app->make(TestItemSeeder::class)->run();
 
         $this->assertSame(18, TestItem::count());
     }
