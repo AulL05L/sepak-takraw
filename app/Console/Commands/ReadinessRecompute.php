@@ -34,6 +34,10 @@ use Throwable;
  * jawaban dan ditulis berurutan, jadi entri yang lebih baru selalu membaca skor
  * entri sebelumnya yang sudah final untuk run ini.
  *
+ * Rentang ditentukan pengguna; konsistensi entri di luar rentang (misalnya baseline
+ * entri sesudah --to yang jendelanya memuat skor yang baru dikoreksi) bukan tanggung
+ * jawab perintah ini.
+ *
  * Tidak ada keluhan atau catatan keluhan yang dicetak atau masuk audit log.
  */
 class ReadinessRecompute extends Command
@@ -72,9 +76,12 @@ class ReadinessRecompute extends Command
             ->orderBy('id')
             ->get();
 
-        $hasil = $this->proses($entri, $dryRun, $dari, $sampai);
-
-        Setting::flushMemo();
+        try {
+            $hasil = $this->proses($entri, $dryRun, $dari, $sampai);
+        } finally {
+            // Memo harus dibuang juga saat gagal: DB di-rollback, memo tidak.
+            Setting::flushMemo();
+        }
 
         $this->line('');
         $this->line("Diperiksa : {$hasil['diperiksa']}");

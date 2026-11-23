@@ -97,6 +97,7 @@ class RecomputeTest extends TestCase
         $entri = $this->siapkanRiwayat();
         $sebelum = ReadinessEntry::query()->orderBy('id')->get()->map->getAttributes()->all();
 
+        Setting::put('readiness.rule_version', 1);
         Setting::put('readiness.z_red', -0.5);
         $versiAwal = RuleVersion::current()->version;
 
@@ -108,6 +109,8 @@ class RecomputeTest extends TestCase
         $this->assertSame(1, $entri[3]->fresh()->rule_version);
         $this->assertSame(1, RuleVersion::query()->count());
         $this->assertSame($versiAwal, RuleVersion::current()->version);
+        Setting::flushMemo();
+        $this->assertSame(1, Setting::get('readiness.rule_version'));
         $this->assertSame(0, AuditLog::query()->count());
     }
 
@@ -132,6 +135,10 @@ class RecomputeTest extends TestCase
         // Skor 1 terhadap baseline 4,4,4 (sd dilantai 0,1) jauh di bawah ambang merah.
         $this->assertSame(ReadinessStatus::Merah, $segar->status);
         $this->assertSame(3, $segar->baseline_n);
+        // Baseline 4,4,4: mean 4, sd sebenarnya 0 (lantai 0,1 hanya dipakai saat membagi): z = (1-4)/0,1.
+        $this->assertEqualsWithDelta(4.0, (float) $segar->baseline_mean, 0.001);
+        $this->assertEqualsWithDelta(0.0, (float) $segar->baseline_sd, 0.001);
+        $this->assertEqualsWithDelta(-30.0, (float) $segar->z_score, 0.001);
         // Baris versi lama tetap ada, tidak ditimpa.
         $this->assertSame(2, RuleVersion::query()->count());
     }
@@ -149,6 +156,24 @@ class RecomputeTest extends TestCase
         $this->assertSame(ReadinessStatus::BelumAdaBaseline, $entri[0]->fresh()->status);
         $this->assertSame(1, $luar->fresh()->rule_version);
         $this->assertSame(ReadinessStatus::BelumAdaBaseline, $luar->fresh()->status);
+    }
+
+    public function test_baseline_dihitung_dari_skor_yang_sudah_dikoreksi_run_ini(): void
+    {
+        // Skor tersimpan sengaja salah (2,00) padahal jawabannya bernilai 4: perintah harus
+        // memperbaikinya lebih dulu, baru entri berikutnya memakainya sebagai baseline.
+        foreach (['2026-11-01', '2026-11-02', '2026-11-03'] as $tanggal) {
+            $this->buatEntri($tanggal, 4, ['score' => 2.00]);
+        }
+        $hariIni = $this->buatEntri('2026-11-04', 1);
+
+        $this->artisan('readiness:recompute', ['--from' => '2026-11-01', '--to' => '2026-11-30'])
+            ->assertExitCode(0);
+
+        $segar = $hariIni->fresh();
+        $this->assertEqualsWithDelta(4.0, (float) $segar->baseline_mean, 0.001);
+        $this->assertEqualsWithDelta(-30.0, (float) $segar->z_score, 0.001);
+        $this->assertEquals(4.0, (float) ReadinessEntry::query()->whereDate('entry_date', '2026-11-01')->value('score'));
     }
 
     public function test_tercatat_di_audit_log(): void
