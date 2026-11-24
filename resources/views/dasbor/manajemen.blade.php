@@ -12,7 +12,7 @@
         fn ($h) => $h['label'].': '.($h['rerata'] === null ? $tutup : $f($h['rerata']).' ('.$h['n'].' atlet)'),
         $tren['hari'],
     );
-    $ringkasanGrafik = $tren === null ? '' : 'Rerata skor readiness skuad 14 hari terakhir, makin tinggi makin baik. '.implode('; ', $rincian).'.';
+    $ringkasanGrafik = $tren === null ? '' : 'Rerata skor readiness skuad 14 hari sampai kemarin, makin tinggi makin baik. '.implode('; ', $rincian).'.';
 @endphp
 
 @section('content')
@@ -29,7 +29,7 @@
 
     <h2 class="sp-label mt-6">Status hari ini</h2>
     @if ($total === null)
-        <p class="sp-pesan mt-2">Skuad aktif {{ $aktif }} atlet: {{ $tutup }} (minimal {{ $ambang }} atlet).</p>
+        <p class="sp-pesan mt-2">Skuad aktif {{ $aktif }} atlet: hitungan status {{ $tutup }} sampai minimal {{ $ambang }} atlet sudah mengisi hari ini.</p>
     @else
         <div class="mt-2 grid grid-cols-2 gap-3 md:grid-cols-5">
             <div class="sp-kartu-angka" data-keadaan="perhatian">
@@ -70,7 +70,7 @@
         </div>
     </div>
 
-    <h2 class="sp-label mt-6">Tren rerata skor, 14 hari</h2>
+    <h2 class="sp-label mt-6">Tren rerata skor, 14 hari sampai kemarin</h2>
     <div class="sp-kartu mt-2">
         @if ($tren === null)
             <p class="sp-redup">{{ ucfirst($tutup) }} (minimal {{ $ambang }} atlet aktif).</p>
@@ -88,7 +88,7 @@
                     @endif
                 @endforeach
             </svg>
-            <p class="sp-bantuan">Titik lebih tinggi berarti skor lebih baik. Hari tanpa titik: {{ $tutup }}.</p>
+            <p class="sp-bantuan">Titik lebih tinggi berarti skor lebih baik. Hari tanpa titik: {{ $tutup }}. Hari ini tidak ikut, karena masih diisi.</p>
 
             <details class="sp-kartu-biomotor-rinci">
                 <summary>Nilai per hari</summary>

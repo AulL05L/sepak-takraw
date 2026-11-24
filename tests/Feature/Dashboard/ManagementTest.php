@@ -59,6 +59,14 @@ class ManagementTest extends TestCase
         return $this->actingAs(User::factory()->role($peran)->create())->get($url);
     }
 
+    /** Token CSRF acak bisa kebetulan memuat pola A01..A24; buang sebelum memindai kode. */
+    private function tanpaToken(string $html): string
+    {
+        $html = preg_replace('/<meta[^>]*csrf-token[^>]*>/i', '', $html);
+
+        return preg_replace('/<input[^>]*name="_token"[^>]*>/i', '', $html);
+    }
+
     public function test_manajemen_melihat_hitungan_tim(): void
     {
         $this->entri($this->atlet('A01'), ReadinessStatus::Merah);
@@ -108,7 +116,7 @@ class ManagementTest extends TestCase
         }
 
         foreach ([Role::Manajemen, Role::PelatihFisik] as $peran) {
-            $isi = $this->buka($peran)->assertOk()->getContent();
+            $isi = $this->tanpaToken($this->buka($peran)->assertOk()->getContent());
 
             foreach (range(1, 24) as $n) {
                 $this->assertStringNotContainsString(sprintf('A%02d', $n), $isi, "Kode atlet bocor untuk {$peran->value}");
@@ -229,6 +237,41 @@ class ManagementTest extends TestCase
         $this->assertNull($hari['2026-11-20']['rerata']);
         $respons->assertDontSee('1,12')->assertDontSee('1,11');
         $this->assertStringContainsString('role="img"', $respons->getContent());
+    }
+
+    public function test_rerata_skuad_hari_ini_tidak_diterbitkan_sehingga_posisi_tertutup_tak_bisa_dipulihkan(): void
+    {
+        // Smash: satu atlet (ditutup). Umpan dan tekong: tiga atlet (tampil).
+        $this->entri($this->atlet('A01', 'smash'), ReadinessStatus::Hijau, '4.77');
+        foreach (['A02', 'A03', 'A04'] as $kode) {
+            $this->entri($this->atlet($kode, 'umpan'), ReadinessStatus::Hijau, '3.00');
+        }
+        foreach (['A05', 'A06', 'A07'] as $kode) {
+            $this->entri($this->atlet($kode, 'tekong'), ReadinessStatus::Hijau, '2.00');
+        }
+        // Rerata skuad hari ini = (4,77 + 9 + 6) / 7 = 2,81. Tidak boleh ada di respons.
+
+        $respons = $this->buka(Role::Manajemen)->assertOk();
+        $hari = $respons->viewData('tren')['hari'];
+
+        $this->assertSame('2026-11-22', end($hari)['tanggal']);
+        $this->assertNotContains('2026-11-23', array_column($hari, 'tanggal'));
+        $respons->assertDontSee('2,81')->assertDontSee('4,77');
+    }
+
+    public function test_hitungan_status_tertutup_bila_yang_mengisi_kurang_dari_tiga(): void
+    {
+        foreach (range(1, 6) as $n) {
+            $atlet = $this->atlet(sprintf('A%02d', $n));
+            if ($n <= 2) {
+                $this->entri($atlet, $n === 1 ? ReadinessStatus::Merah : ReadinessStatus::Hijau);
+            }
+        }
+
+        $respons = $this->buka(Role::Manajemen)->assertOk();
+
+        $this->assertNull($respons->viewData('total'));
+        $respons->assertSee('terlalu sedikit untuk ditampilkan');
     }
 
     public function test_pelatih_fisik_boleh_membuka_ringkasan(): void

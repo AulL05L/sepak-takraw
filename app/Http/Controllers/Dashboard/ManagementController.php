@@ -27,6 +27,11 @@ use Illuminate\Support\Facades\DB;
  * - D-1: hanya status_tanpa_keluhan yang dibaca. Kolom complaint, complaint_note,
  *   dan status lengkap tidak pernah di-select, jadi tak ada turunan keluhan
  *   (hitungan, laju, catatan) yang mungkin sampai ke respons.
+ * - Anti-pengurangan. Tren hanya memuat hari yang sudah selesai (berakhir
+ *   kemarin). Rerata skuad hari ini tidak pernah diterbitkan: bila terbit
+ *   bersama rerata per posisi hari ini, satu posisi yang tertutup dapat
+ *   dipulihkan dengan rerata_skuad x n - jumlah(rerata_posisi x n_posisi).
+ *   Gerbang hitungan status memakai jumlah yang mengisi, bukan yang terdaftar.
  * - Tidak ada kode, nama, id, atau tautan atlet: query hanya mengambil posisi,
  *   tanggal, skor, dan status. Data atlet tidak pernah dimuat sebagai model.
  * - Hanya atlet aktif. Tiap entri punya skor, dan hari atau posisi tanpa cukup
@@ -49,7 +54,8 @@ class ManagementController extends Controller
         $this->authorize('viewSummary', ReadinessEntry::class);
 
         $hariIni = RecordReadinessEntry::hariIni();
-        $awal = $hariIni->copy()->subDays(self::JENDELA_HARI - 1);
+        // Tren berakhir kemarin: rerata hari ini yang masih diisi tidak diterbitkan (lihat docblock).
+        $awal = $hariIni->copy()->subDays(self::JENDELA_HARI);
 
         // Hanya posisi: tidak ada kolom yang mengenali satu atlet. Atlet tanpa posisi (null) menjadi kunci ''.
         $perPosisiAktif = [];
@@ -79,12 +85,14 @@ class ManagementController extends Controller
 
         $entriHariIni = array_values(array_filter($entri, fn (array $e) => $e['tanggal'] === $hariIni->toDateString()));
         $cukup = $aktif >= self::AMBANG_KELOMPOK;
+        // Hitungan status dijaga oleh jumlah yang MENGISI: satu pengisi dari 24 terdaftar tetap distribusi satu orang.
+        $cukupMengisi = count($entriHariIni) >= self::AMBANG_KELOMPOK;
 
         return view('dasbor.manajemen', [
             'tanggal' => $hariIni,
             'ambang' => self::AMBANG_KELOMPOK,
             'aktif' => $aktif,
-            'total' => $cukup ? $this->hitungan($aktif, $entriHariIni) : null,
+            'total' => $cukupMengisi ? $this->hitungan($aktif, $entriHariIni) : null,
             'posisi' => $this->posisi($perPosisiAktif, $entriHariIni),
             'tren' => $cukup ? $this->tren($entri, $awal) : null,
             'ambangBerujukan' => (bool) Setting::get('readiness.ambang_berujukan', false),
@@ -165,6 +173,7 @@ class ManagementController extends Controller
         }
 
         $hari = [];
+        // $awal adalah hari pertama; hari terakhir adalah kemarin, hari ini sengaja tidak ikut.
         for ($i = 0; $i < self::JENDELA_HARI; $i++) {
             $tanggal = $awal->copy()->addDays($i);
             $skor = $perHari[$tanggal->toDateString()] ?? [];
