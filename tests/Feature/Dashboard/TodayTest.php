@@ -104,9 +104,12 @@ class TodayTest extends TestCase
 
         $respons = $this->buka(Role::PelatihFisik)->assertOk();
 
-        $respons->assertSee('Belum ada baseline');
+        // Teks harus ada di dalam baris atletnya, bukan di kartu ringkasan yang selalu memuatnya.
+        $this->assertMatchesRegularExpression(
+            '/<li[^>]*data-status="belum_ada_baseline".*?A07.*?Belum ada baseline.*?<\/li>/s',
+            $respons->getContent()
+        );
         $respons->assertDontSee('data-status="hijau"', false);
-        $respons->assertSee('data-status="belum_ada_baseline"', false);
         // Bukan "belum isi": ia sudah mengisi, baselinenya saja yang belum cukup.
         $respons->assertDontSee('data-status="belum_isi"', false);
     }
@@ -118,10 +121,30 @@ class TodayTest extends TestCase
 
         $respons = $this->buka(Role::PelatihFisik)->assertOk();
 
-        $respons->assertSee('Belum mengisi');
-        $respons->assertSee('Belum ada baseline');
-        $respons->assertSee('data-status="belum_isi"', false);
-        $respons->assertSee('data-status="belum_ada_baseline"', false);
+        $html = $respons->getContent();
+        $this->assertMatchesRegularExpression('/<li[^>]*data-status="belum_isi".*?A01.*?Belum mengisi.*?<\/li>/s', $html);
+        $this->assertMatchesRegularExpression('/<li[^>]*data-status="belum_ada_baseline".*?A02.*?Belum ada baseline.*?<\/li>/s', $html);
+        $this->assertSame(
+            ['A01' => 'Belum mengisi', 'A02' => 'Belum ada baseline'],
+            collect($respons->viewData('baris'))->pluck('label', 'kode')->sortKeys()->all()
+        );
+    }
+
+    public function test_urutan_lengkap_lima_kelompok(): void
+    {
+        // Kode sengaja dibalik terhadap urutan yang benar.
+        $this->entri($this->atlet('A01'), ReadinessStatus::Hijau);
+        $this->entri($this->atlet('A02'), ReadinessStatus::BelumAdaBaseline, null, ['baseline_n' => 5]);
+        $this->atlet('A03'); // belum isi
+        $this->entri($this->atlet('A04'), ReadinessStatus::Kuning);
+        $this->entri($this->atlet('A05'), ReadinessStatus::Merah);
+
+        $respons = $this->buka(Role::PelatihFisik)->assertOk();
+
+        $this->assertSame(
+            ['A05:merah', 'A04:kuning', 'A03:belum_isi', 'A02:belum_ada_baseline', 'A01:hijau'],
+            collect($respons->viewData('baris'))->map(fn ($b) => $b['kode'].':'.$b['status'])->all()
+        );
     }
 
     public function test_atlet_nonaktif_tidak_muncul_dan_tidak_ikut_hitungan(): void
@@ -286,27 +309,62 @@ class TodayTest extends TestCase
         $this->buka(Role::PelatihFisik)->assertOk()->assertDontSee('Ambang warna masih sementara');
     }
 
+    /**
+     * Skuad dengan beban latihan dan keluhan, supaya N+1 pada beban (sesi),
+     * pada entri, atau pada pengecekan hak keluhan per atlet ikut terhitung.
+     */
+    private function isiSkuad(int $jumlah): void
+    {
+        Athlete::query()->delete();
+        TrainingSession::query()->delete();
+
+        $sesi = [
+            TrainingSession::factory()->create(['session_date' => '2026-11-23']),
+            TrainingSession::factory()->create(['session_date' => '2026-11-21']),
+            TrainingSession::factory()->create(['session_date' => '2026-11-18']),
+        ];
+
+        foreach (range(1, $jumlah) as $i) {
+            $atlet = $this->atlet(sprintf('B%02d', $i));
+            $this->entri($atlet, ReadinessStatus::Merah, ReadinessStatus::Hijau, [
+                'complaint' => $i % 2 === 0,
+                'complaint_note' => $i % 2 === 0 ? self::CATATAN : null,
+            ]);
+            foreach ($sesi as $s) {
+                SessionParticipation::factory()->create([
+                    'training_session_id' => $s->id,
+                    'athlete_id' => $atlet->id,
+                    'rpe' => 6,
+                ]);
+            }
+        }
+    }
+
+    private function hitungQuery(Role $peran): int
+    {
+        $user = User::factory()->role($peran)->create();
+
+        // Memo Setting hidup antar permintaan; tanpa ini hitungan pertama ikut membayar query-nya.
+        Setting::flushMemo();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->actingAs($user)->get('/dasbor')->assertOk();
+        $n = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        return $n;
+    }
+
     public function test_jumlah_query_tidak_tumbuh_bersama_jumlah_atlet(): void
     {
-        $user = User::factory()->role(Role::PelatihFisik)->create();
+        foreach ([Role::PelatihFisik, Role::PelatihTeknik] as $peran) {
+            $this->isiSkuad(3);
+            $kecil = $this->hitungQuery($peran);
 
-        $hitung = function (int $jumlah) use ($user): int {
-            Athlete::query()->delete();
-            foreach (range(1, $jumlah) as $i) {
-                $this->entri($this->atlet(sprintf('B%02d', $i)), ReadinessStatus::Hijau);
-            }
+            $this->isiSkuad(24);
+            $besar = $this->hitungQuery($peran);
 
-            // Memo Setting hidup antar permintaan; tanpa ini hitungan pertama ikut membayar query-nya.
-            Setting::flushMemo();
-            DB::flushQueryLog();
-            DB::enableQueryLog();
-            $this->actingAs($user)->get('/dasbor')->assertOk();
-            $n = count(DB::getQueryLog());
-            DB::disableQueryLog();
-
-            return $n;
-        };
-
-        $this->assertSame($hitung(3), $hitung(24));
+            $this->assertSame($kecil, $besar, "Query tumbuh bersama jumlah atlet untuk {$peran->value}.");
+        }
     }
 }
