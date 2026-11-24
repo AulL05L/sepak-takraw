@@ -66,6 +66,16 @@ class ReadinessEntryPolicy
     }
 
     /**
+     * Ringkasan manajemen: hitungan dan rerata tingkat skuad, tanpa data per
+     * atlet. Ability tersendiri, bukan viewTeam, karena himpunan perannya lain:
+     * manajemen termasuk (dan tetap tanpa akses roster), pelatih teknik tidak.
+     */
+    public function viewSummary(User $user): bool
+    {
+        return $user->role->viewsSquadSummary();
+    }
+
+    /**
      * D-1: boleh melihat keluhan (data kesehatan) atlet ini? Pelatih fisik dan
      * atlet pemilik, ya. Pelatih teknik tidak, sehingga ia hanya menerima
      * status_tanpa_keluhan.

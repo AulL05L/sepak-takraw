@@ -43,4 +43,13 @@ enum Role: string
     {
         return in_array($this, [self::PelatihFisik, self::PelatihTeknik], true);
     }
+
+    /**
+     * Ringkasan tingkat skuad: pelatih fisik dan manajemen. Pelatih teknik tidak
+     * (ketentuan brief Task 20). Manajemen melihatnya tanpa akses roster.
+     */
+    public function viewsSquadSummary(): bool
+    {
+        return $this === self::Manajemen || $this === self::PelatihFisik;
+    }
 }

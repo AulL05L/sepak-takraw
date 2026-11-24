@@ -48,6 +48,11 @@
                    @if (request()->is('dasbor/biomotor')) aria-current="page" @endif>Biomotor</a>
             @endcan
 
+            @can('viewSummary', App\Models\ReadinessEntry::class)
+                <a href="/ringkasan" class="sp-nav-item"
+                   @if (request()->is('ringkasan')) aria-current="page" @endif>Ringkasan</a>
+            @endcan
+
             @can('viewAny', App\Models\Athlete::class)
                 <a href="/atlet" class="sp-nav-item"
                    @if (request()->is('atlet*')) aria-current="page" @endif>Atlet</a>
