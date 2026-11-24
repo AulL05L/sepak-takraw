@@ -90,10 +90,6 @@ class DatabaseSeeder extends Seeder
             $user->must_change_password = self::forcePasswordChange();
             $user->save();
         }
-
-        // Empat minggu data contoh untuk demo. Di bawah penjagaan produksi, dan
-        // idempoten: dijalankan ulang tidak menggandakan apa pun.
-        $this->call(DemoDataSeeder::class);
     }
 
     private function staff(string $email, string $name, Role $role, string $password): void

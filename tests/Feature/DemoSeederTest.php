@@ -74,7 +74,8 @@ class DemoSeederTest extends TestCase
             ->groupBy('athlete_id')
             ->pluck('jumlah', 'athlete_id');
 
-        $this->assertCount(20, $perAtlet->filter(fn ($n) => (int) $n === 28));
+        // 22 atlet aktif punya 28 entri penuh; yang bergabung baru (9) dan atlet nonaktif (25) berbeda.
+        $this->assertCount(22, $perAtlet->filter(fn ($n) => (int) $n === 28));
 
         // Hari-harinya berurutan tanpa lubang: 28 tanggal berbeda, rentang 28 hari.
         $penuh = $perAtlet->filter(fn ($n) => (int) $n === 28)->keys();
@@ -121,10 +122,16 @@ class DemoSeederTest extends TestCase
 
         $sudah = ReadinessEntry::whereDate('entry_date', $this->hariIni())->pluck('athlete_id');
 
-        $belum = Athlete::query()->where('is_active', true)->whereNotIn('id', $sudah)->count();
+        $belum = Athlete::query()->where('is_active', true)->whereNotIn('id', $sudah)->pluck('id');
 
-        $this->assertSame(2, $belum);
-        $this->assertSame(22, Athlete::where('is_active', true)->count());
+        $this->assertCount(2, $belum);
+
+        // Keduanya punya riwayat lengkap, bukan atlet tanpa data.
+        foreach ($belum as $id) {
+            $this->assertSame(28, ReadinessEntry::where('athlete_id', $id)->count());
+        }
+        $this->assertSame(24, Athlete::where('is_active', true)->count());
+        $this->assertSame(1, Athlete::where('is_active', false)->count());
     }
 
     public function test_lima_sesi_tes_dengan_hasil(): void
@@ -142,7 +149,9 @@ class DemoSeederTest extends TestCase
 
         $this->assertSame(
             21,
-            TestResult::where('test_session_id', $terakhir->id)->distinct()->count('athlete_id')
+            TestResult::where('test_session_id', $terakhir->id)
+                ->whereIn('athlete_id', $this->atletAktif())
+                ->distinct()->count('athlete_id')
         );
 
         // Tiap sesi punya hasil, supaya tren punya titik di setiap sesi.
@@ -201,7 +210,7 @@ class DemoSeederTest extends TestCase
         }
 
         $akunAtlet = User::whereNotNull('athlete_id')->get();
-        $this->assertCount(22, $akunAtlet);
+        $this->assertCount(24, $akunAtlet);
 
         foreach ($akunAtlet as $akun) {
             $this->assertMatchesRegularExpression('/^A\d{2}$/', $akun->name);
@@ -261,7 +270,7 @@ class DemoSeederTest extends TestCase
         $entri = ReadinessEntry::with(['athlete', 'questionnaire.questions'])->get();
         $jawaban = ReadinessAnswer::get()->groupBy('entry_id');
 
-        $this->assertCount(20 * 28 + 2 * 9, $entri);
+        $this->assertCount(22 * 28 + 2 * 9 + 25, $entri);
 
         foreach ($entri as $e) {
             $pasangan = $e->questionnaire->questions->map(
@@ -342,5 +351,36 @@ class DemoSeederTest extends TestCase
 
         $this->assertSame(0, ReadinessEntry::count());
         $this->assertSame(0, DB::table('test_items')->count());
+    }
+
+    public function test_atlet_nonaktif_punya_data_tetapi_tidak_ikut_hitungan(): void
+    {
+        $this->isiData();
+
+        $a25 = Athlete::where('code', 'A25')->firstOrFail();
+        $this->assertFalse($a25->is_active);
+        $this->assertGreaterThan(0, ReadinessEntry::where('athlete_id', $a25->id)->count());
+        $this->assertSame(5, TestResult::where('athlete_id', $a25->id)->distinct()->count('test_session_id'));
+        $this->assertGreaterThan(0, SessionParticipation::where('athlete_id', $a25->id)->count());
+        $this->assertSame(0, User::where('athlete_id', $a25->id)->count());
+
+        User::query()->update(['must_change_password' => false]);
+
+        $fisik = User::where('email', 'pelatih.fisik@pplm.test')->firstOrFail();
+        $manajemen = User::where('email', 'manajemen@pplm.test')->firstOrFail();
+
+        $hariIni = $this->actingAs($fisik)->get('/dasbor')->assertOk();
+        $hariIni->assertSee('dari 24 atlet aktif')->assertDontSee('A25');
+
+        $biomotor = $this->actingAs($fisik)->get('/dasbor/biomotor')->assertOk();
+        $biomotor->assertSee('24 atlet aktif')
+            ->assertSee('(21 atlet)')
+            ->assertDontSee('(22 atlet)')
+            ->assertDontSee('A25');
+
+        $ringkasan = $this->actingAs($manajemen)->get('/ringkasan')->assertOk();
+        $ringkasan->assertSee('dari 24 atlet aktif')->assertDontSee('(25 atlet)')->assertDontSee('A25');
+
+        $this->actingAs($fisik)->get("/atlet/{$a25->id}/detail")->assertOk();
     }
 }

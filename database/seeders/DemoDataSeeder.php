@@ -30,8 +30,16 @@ use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 
 /**
- * Data contoh empat minggu untuk demo sempro: skuad 22 atlet (A01 sampai A22),
- * entri readiness, sesi latihan dengan RPE, lima sesi tes, dan akun contoh.
+ * Data contoh empat minggu untuk demo sempro: skuad 24 atlet aktif (A01 sampai
+ * A24) ditambah satu atlet nonaktif berdata (A25), entri readiness, sesi latihan
+ * dengan RPE, lima sesi tes, dan akun contoh.
+ *
+ * Cara menjalankan, SENGAJA eksplisit dan tidak ikut `php artisan db:seed`:
+ *
+ *     php artisan db:seed --class=DemoDataSeeder
+ *
+ * Alasannya: db:seed dijalankan tanpa banyak berpikir, dan basis data kosong yang
+ * dimaksudkan untuk data atlet sungguhan tidak boleh terisi atlet palsu.
  *
  * Bukan data sungguhan. Tidak ada nama asli: atlet hanya berkode A01 dan
  * seterusnya, dan seluruh angka dibuat dengan fake() dalam rentang yang masuk
@@ -72,8 +80,21 @@ class DemoDataSeeder extends Seeder
 
     private const BENIH = 2611;
 
-    /** Jumlah atlet skuad demo: A01 sampai A22. */
-    private const JUMLAH_ATLET = 22;
+    /** Jumlah atlet aktif skuad demo: A01 sampai A24. */
+    private const JUMLAH_ATLET = 24;
+
+    /**
+     * Atlet nonaktif yang tetap punya data: riwayat readiness, latihan, dan lima
+     * sesi tes. Ia berhenti beberapa hari lalu; tugasnya melatih aturan bahwa atlet
+     * nonaktif tidak ikut hitungan dan rerata dasbor mana pun.
+     */
+    private const ATLET_NONAKTIF = 'A25';
+
+    /** Hari terakhir atlet nonaktif masih mengisi dan berlatih (selisih dari hari ini). */
+    private const NONAKTIF_BERHENTI = 3;
+
+    /** Tidak ikut sesi tes sama sekali: baru bergabung atau belum terjadwal. */
+    private const BELUM_TES = ['A22', 'A23', 'A24'];
 
     /** Atlet baru bergabung: hanya sembilan entri, belum cukup untuk baseline. */
     private const ATLET_BARU = ['A21', 'A22'];
@@ -83,9 +104,6 @@ class DemoDataSeeder extends Seeder
 
     /** Berat badannya sengaja kosong pada sesi tes terakhir: RAST tertunda. */
     private const RAST_TERTUNDA = 'A15';
-
-    /** Belum pernah ikut sesi tes sama sekali. */
-    private const BELUM_TES = 'A22';
 
     /** Diisikan pelatih fisik karena tidak memegang ponsel. */
     private const DIISI_PELATIH = ['A17'];
@@ -215,30 +233,27 @@ class DemoDataSeeder extends Seeder
     {
         $skuad = collect();
 
-        foreach (range(1, self::JUMLAH_ATLET) as $nomor) {
+        foreach (range(1, self::JUMLAH_ATLET + 1) as $nomor) {
             $kode = $this->kode($nomor);
+            $aktif = $kode !== self::ATLET_NONAKTIF;
 
-            $atlet = Athlete::query()->firstOrCreate(['code' => $kode], ['is_active' => true]);
+            $atlet = Athlete::query()->firstOrCreate(['code' => $kode], ['is_active' => $aktif]);
 
             // Profil yang belum diisi dilengkapi dengan angka buatan; profil
             // yang sudah ada tidak diubah.
             if ($atlet->gender === null) {
-                $putra = $nomor <= 8 || ($nomor >= 14 && $nomor <= 18);
+                $putra = $nomor <= 8 || ($nomor >= 14 && $nomor <= 18) || $nomor === 25;
                 $atlet->gender = $putra ? 'L' : 'P';
                 $atlet->birth_date = Carbon::instance(fake()->dateTimeBetween('2003-01-01', '2008-06-30'))->toDateString();
                 $atlet->position = fake()->randomElement(Athlete::POSITIONS);
                 $atlet->height_cm = $putra ? fake()->numberBetween(165, 182) : fake()->numberBetween(155, 172);
             }
 
-            $atlet->is_active = true;
+            $atlet->is_active = $aktif;
             $atlet->save();
 
             $skuad->put($kode, $atlet);
         }
-
-        // A23 dan A24 dari DatabaseSeeder bukan bagian skuad demo; dinonaktifkan
-        // supaya hitungan "belum isi" di dasbor tepat dua.
-        Athlete::query()->whereIn('code', ['A23', 'A24'])->update(['is_active' => false]);
 
         return $skuad;
     }
@@ -274,6 +289,11 @@ class DemoDataSeeder extends Seeder
 
         $akunAtlet = [];
         foreach ($atlet as $kode => $a) {
+            // Atlet nonaktif tidak punya akun.
+            if ($kode === self::ATLET_NONAKTIF) {
+                continue;
+            }
+
             $user = $a->user()->first();
 
             if ($user === null) {
@@ -316,12 +336,15 @@ class DemoDataSeeder extends Seeder
             [$mulai, $akhir] = match (true) {
                 in_array($kode, self::ATLET_BARU, true) => [8, 0],
                 in_array($kode, self::BELUM_ISI_HARI_INI, true) => [28, 1],
+                $kode === self::ATLET_NONAKTIF => [27, self::NONAKTIF_BERHENTI],
                 default => [27, 0],
             };
 
             $dasar = fake()->randomFloat(3, 0.62, 0.82);
             $w = $dasar;
-            $pengisi = in_array($kode, self::DIISI_PELATIH, true) ? $akun['pelatihFisik'] : $akun['atlet'][$kode];
+            $pengisi = in_array($kode, self::DIISI_PELATIH, true) || ! isset($akun['atlet'][$kode])
+                ? $akun['pelatihFisik']
+                : $akun['atlet'][$kode];
 
             for ($selisih = $mulai; $selisih >= $akhir; $selisih--) {
                 $tanggal = $hariIni->copy()->subDays($selisih);
@@ -519,6 +542,10 @@ class DemoDataSeeder extends Seeder
                     continue;
                 }
 
+                if ($kode === self::ATLET_NONAKTIF && $selisih < self::NONAKTIF_BERHENTI) {
+                    continue;
+                }
+
                 $acak = fake()->randomFloat(3, 0, 1);
                 $kehadiran = match (true) {
                     $acak < 0.90 => Attendance::Hadir,
@@ -579,7 +606,7 @@ class DemoDataSeeder extends Seeder
             $terakhir = $nomor === count(self::SESI_TES) - 1;
 
             foreach ($atlet as $kode => $a) {
-                $ikut = ! ($kode === self::BELUM_TES)
+                $ikut = ! in_array($kode, self::BELUM_TES, true)
                     && ! ($kode === 'A21' && ! $terakhir);
 
                 if (! $ikut) {
