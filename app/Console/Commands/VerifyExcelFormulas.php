@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\CalcType;
 use App\Models\TestItem;
 use App\Support\Tests\Bmi;
 use App\Support\Tests\CalculatorFactory;
@@ -56,6 +57,10 @@ use Illuminate\Support\Collection;
  *
  * Tidak mencakup beban latihan (LoadCalculator) dan skor readiness
  * (ReadinessScorer): keduanya butuh baris basis data, bukan masukan polos.
+ * Juga tidak: kategori BMI, extra RAST (max, min, fatigue index), dan bukti konstanta
+ * Epley. Baris Single/Bilateral dilaporkan sebagai "identitas" (hanya pembacaan kolom).
+ * Gagal (kode 1) bila tak ada perbandingan atau dilewati lebih dari separuh baris sah.
+ * Berkas harus CSV UTF-8.
  *
  * Tidak ada nama yang dicetak: baris dirujuk dengan nomor baris dan kode.
  * Isi sel yang tidak dikenal tidak pernah ikut dicetak di pesan galat.
@@ -66,7 +71,11 @@ class VerifyExcelFormulas extends Command
 
     private const ITEM_BMI = 'BMI';
 
-    private const ITEM_BALANCE = '1 Leg Balance';
+    /** Item balance dikenali dari kelompok biomotor master (bukan nama) plus sifat bilateral. */
+    private const BIOMOTOR_BALANCE = 'Balance';
+
+    /** Bila dilewati lebih dari pecahan ini dari baris sah, verifikasi dianggap gagal. */
+    private const BATAS_DILEWATI = 0.5;
 
     private const MENIT_KE_DETIK = 60;
 
@@ -95,7 +104,11 @@ Kolom lain (mis. nama) diabaikan dan tidak pernah dicetak.
 
 1 Leg Balance: isi apa adanya dari Excel (menit); perintah mengalikan 60 sendiri.
 Toleransi default 0,01 (mutlak); atur dengan --toleransi.
-Tidak mencakup beban latihan dan skor readiness (butuh data basis data).
+Tidak mencakup: beban latihan, skor readiness (butuh data basis data), kategori BMI, extra RAST
+(max, min, fatigue index). Bukan bukti konstanta Epley (selisih 0,0333 vs r/30 di bawah toleransi).
+Baris Single/Bilateral dilaporkan terpisah sebagai identitas (hanya pembacaan kolom, bukan rumus).
+Berkas harus CSV UTF-8 (cp1252 merusak karakter × pada nama RAST). Gagal (kode 1) bila tak ada
+perbandingan atau lebih dari separuh baris dilewati.
 TEXT;
 
     /** @var array<string, array{dibandingkan: int, cocok: int, beda: int, tidak_dihitung: int, dilewati: int}> */
@@ -115,9 +128,19 @@ TEXT;
 
     private string $pemisah = ',';
 
+    /** @var array<string, true> item yang kalkulatornya identitas (Single/Bilateral) */
+    private array $itemIdentitas = [];
+
+    private bool $adaBalance = false;
+
+    private int $barisSah = 0;
+
     public function handle(): int
     {
         // Objek perintah bisa dipakai ulang dalam satu proses; mulai dari nol.
+        $this->itemIdentitas = [];
+        $this->adaBalance = false;
+        $this->barisSah = 0;
         $this->statistik = [];
         $this->barisBeda = [];
         $this->barisTidakDihitung = [];
@@ -193,9 +216,9 @@ TEXT;
             return self::FAILURE;
         }
 
-        $this->laporkan($toleransi, $master);
+        $gagalCakupan = $this->laporkan($toleransi);
 
-        return $this->barisDitolak === [] ? self::SUCCESS : self::FAILURE;
+        return $this->barisDitolak === [] && ! $gagalCakupan ? self::SUCCESS : self::FAILURE;
     }
 
     /**
@@ -215,13 +238,31 @@ TEXT;
         $namaItem = $sel('item');
         $kunci = mb_strtolower($namaItem);
 
-        $adalahBmi = $kunci === mb_strtolower(self::ITEM_BMI);
-        $item = $master->get($kunci);
-        if (! $adalahBmi && $item === null) {
-            $this->barisDitolak[] = "baris {$nomor}: nama item tidak ada di daftar master (isinya tidak dicetak). Item yang dikenal: ".$master->pluck('name')->push(self::ITEM_BMI)->implode(', ');
+        if ($this->pemisah === ',') {
+            foreach (['berat_kg', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'nilai_excel'] as $kolom) {
+                if (preg_match('/^-?\d+,\d+$/', $sel($kolom)) === 1) {
+                    $this->barisDitolak[] = "baris {$nomor}: kolom {$kolom} berdesimal koma pada berkas berpemisah koma. Kemungkinan format angka regional Excel; ekspor ulang dengan titik desimal atau pemisah titik koma (isinya tidak dicetak)";
+
+                    return;
+                }
+            }
+        }
+
+        if (! mb_check_encoding($namaItem, 'UTF-8')) {
+            $this->barisDitolak[] = "baris {$nomor}: nama item bukan UTF-8 (biasanya ekspor cp1252, mis. karakter × pada RAST). Ekspor ulang sebagai CSV UTF-8 (isinya tidak dicetak)";
 
             return;
         }
+
+        $adalahBmi = $kunci === mb_strtolower(self::ITEM_BMI);
+        $item = $master->get($kunci);
+        if (! $adalahBmi && $item === null) {
+            $this->barisDitolak[] = "baris {$nomor}: nama item tidak ada di daftar master (isinya tidak dicetak; pastikan CSV UTF-8 bila nama memuat karakter khusus). Item yang dikenal: ".$master->pluck('name')->push(self::ITEM_BMI)->implode(', ');
+
+            return;
+        }
+
+        $this->barisSah++;
 
         $label = $adalahBmi ? self::ITEM_BMI : $item->name;
         $m = [];
@@ -231,8 +272,13 @@ TEXT;
         $berat = Masukan::angka($this->angkaMentah($sel('berat_kg')));
         $excel = Masukan::angka($this->angkaMentah($sel('nilai_excel')));
 
-        $menit = ! $adalahBmi && $item->name === self::ITEM_BALANCE;
+        if (! $adalahBmi && in_array($item->calc_type, [CalcType::Single, CalcType::Bilateral], true)) {
+            $this->itemIdentitas[$label] = true;
+        }
+
+        $menit = ! $adalahBmi && $item->biomotor === self::BIOMOTOR_BALANCE && $item->isBilateral();
         if ($menit) {
+            $this->adaBalance = true;
             $m[1] = Masukan::angka($m[1]) === null ? $m[1] : Masukan::angka($m[1]) * self::MENIT_KE_DETIK;
             $excel = $excel === null ? null : $excel * self::MENIT_KE_DETIK;
         }
@@ -328,19 +374,34 @@ TEXT;
         return $teks === '' || $teks === '-0' ? '0' : $teks;
     }
 
-    /** @param  Collection<string, TestItem>  $master */
-    private function laporkan(float $toleransi, $master): void
+    /** @return bool true bila verifikasi dianggap gagal (tak ada perbandingan, atau dilewati mendominasi) */
+    private function laporkan(float $toleransi): bool
     {
         $this->info('Hasil verifikasi (toleransi mutlak '.$this->angka($toleransi).')');
 
-        $total = ['dibandingkan' => 0, 'cocok' => 0, 'beda' => 0, 'tidak_dihitung' => 0, 'dilewati' => 0];
+        $kosong = ['dibandingkan' => 0, 'cocok' => 0, 'beda' => 0, 'tidak_dihitung' => 0, 'dilewati' => 0];
+        $total = $kosong;
+        $rumus = $kosong;
+        $identitas = $kosong;
+
         foreach ($this->statistik as $nama => $s) {
-            $this->line("{$nama}: dibandingkan {$s['dibandingkan']}, cocok {$s['cocok']}, beda {$s['beda']}, tidak dihitung {$s['tidak_dihitung']}, dilewati {$s['dilewati']}");
-            foreach ($total as $k => $_) {
+            $adalahIdentitas = isset($this->itemIdentitas[$nama]);
+            $this->line("{$nama}: dibandingkan {$s['dibandingkan']}, cocok {$s['cocok']}, beda {$s['beda']}, tidak dihitung {$s['tidak_dihitung']}, dilewati {$s['dilewati']}".($adalahIdentitas ? ' (identitas)' : ''));
+            foreach ($kosong as $k => $_) {
                 $total[$k] += $s[$k];
+                if ($adalahIdentitas) {
+                    $identitas[$k] += $s[$k];
+                } else {
+                    $rumus[$k] += $s[$k];
+                }
             }
         }
+
         $this->line("Total: dibandingkan {$total['dibandingkan']}, cocok {$total['cocok']}, beda {$total['beda']}, tidak dihitung {$total['tidak_dihitung']}, dilewati {$total['dilewati']}");
+        $this->line("  Rumus nyata (RAST, Bleep, Epley, BMI): dibandingkan {$rumus['dibandingkan']}, cocok {$rumus['cocok']}, beda {$rumus['beda']}");
+        $this->line("  Identitas (Single/Bilateral): dibandingkan {$identitas['dibandingkan']}, cocok {$identitas['cocok']}, beda {$identitas['beda']}");
+        $this->line('  Baris identitas hanya memastikan pembacaan kolom, bukan rumus: kalkulatornya mengembalikan masukan apa adanya.');
+        $this->line('  Hanya baris "rumus nyata" yang menjadi bukti kesesuaian rumus; jangan kutip Total gabungan tanpa pecahan ini.');
 
         if ($this->barisBeda !== []) {
             $this->newLine();
@@ -372,8 +433,25 @@ TEXT;
             }
         }
 
+        $gagal = false;
+        if ($total['dibandingkan'] === 0) {
+            $this->newLine();
+            $this->error('GAGAL: tidak ada satu pun nilai yang dibandingkan. Verifikasi yang tidak membandingkan apa pun bukan keberhasilan; periksa format angka dan kolom nilai_excel.');
+            $gagal = true;
+        } elseif ($this->barisSah > 0 && $total['dilewati'] / $this->barisSah > self::BATAS_DILEWATI) {
+            $this->newLine();
+            $this->error("GAGAL: lebih dari separuh baris sah dilewati ({$total['dilewati']} dari {$this->barisSah}) karena nilai Excel kosong atau bukan angka; hasil tidak bisa dipercaya.");
+            $gagal = true;
+        }
+
         $this->newLine();
-        $this->line('Catatan: '.self::ITEM_BALANCE.' dibaca sebagai menit dan dikali '.self::MENIT_KE_DETIK.' ke detik (angka di atas dalam detik).');
-        $this->line('Tidak diverifikasi: beban latihan (LoadCalculator) dan skor readiness (ReadinessScorer) butuh data basis data, bukan masukan polos.');
+        if ($this->adaBalance) {
+            $this->line('Catatan: item balance dibaca sebagai menit dan dikali '.self::MENIT_KE_DETIK.' ke detik. Karena masukan dan nilai Excel sama-sama dikali '.self::MENIT_KE_DETIK.', perintah ini tidak memverifikasi satuan sistem; faktor yang salah pun tidak muncul sebagai beda.');
+        }
+        $this->line('Tidak diverifikasi: beban latihan (LoadCalculator) dan skor readiness (ReadinessScorer) butuh data basis data, bukan masukan polos;');
+        $this->line('kategori BMI dan extra RAST (max, min, fatigue index) juga tidak dibandingkan, hanya nilai BMI dan rerata daya RAST.');
+        $this->line('Perintah ini bukan bukti soal konstanta Epley: selisih 0,0333 dan r/30 hanya sekitar 0,0027 pada 80 kg x 1 repetisi, di bawah toleransi, jadi keduanya selalu dilaporkan cocok.');
+
+        return $gagal;
     }
 }

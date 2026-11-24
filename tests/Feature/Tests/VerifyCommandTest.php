@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Tests;
 
+use App\Models\TestItem;
 use Database\Seeders\TestItemSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -249,5 +250,91 @@ class VerifyCommandTest extends TestCase
 
         $this->assertStringContainsString('beban latihan', $keluaran);
         $this->assertStringContainsString('readiness', $keluaran);
+    }
+
+    public function test_keluaran_memisahkan_rumus_nyata_dari_identitas(): void
+    {
+        [, $keluaran] = $this->jalankan($this->contoh());
+
+        // Contoh: 6 baris identitas (Vertical x2, Balance, Y-Shaped, Sit and reach) dan rumus nyata RAST x2, Bleep, Epley, BMI.
+        $this->assertStringContainsString('Rumus nyata (RAST, Bleep, Epley, BMI): dibandingkan 5, cocok 5, beda 0', $keluaran);
+        $this->assertStringContainsString('Identitas (Single/Bilateral): dibandingkan 5, cocok 4, beda 1', $keluaran);
+        $this->assertStringContainsString('hanya memastikan pembacaan kolom, bukan rumus', $keluaran);
+        $this->assertStringContainsString('Vertical jump: dibandingkan 2, cocok 1, beda 1, tidak dihitung 0, dilewati 0 (identitas)', $keluaran);
+    }
+
+    public function test_tanpa_satu_pun_perbandingan_adalah_kegagalan(): void
+    {
+        $jalur = $this->csv(['A01,1,Vertical jump,,50,,,,,,abc', 'A01,1,Sit and reach,,25,,,,,,']);
+
+        [$kode, $keluaran] = $this->jalankan($jalur);
+
+        $this->assertSame(1, $kode);
+        $this->assertStringContainsString('tidak ada satu pun nilai yang dibandingkan', $keluaran);
+    }
+
+    public function test_dilewati_lebih_dari_separuh_adalah_kegagalan(): void
+    {
+        $jalur = $this->csv([
+            'A01,1,Vertical jump,,50,,,,,,50',
+            'A01,1,Sit and reach,,25,,,,,,',
+            'A02,1,Sit and reach,,26,,,,,,',
+        ]);
+
+        [$kode, $keluaran] = $this->jalankan($jalur);
+
+        $this->assertSame(1, $kode);
+        $this->assertStringContainsString('lebih dari separuh', $keluaran);
+    }
+
+    public function test_desimal_koma_pada_berkas_berpemisah_koma_ditolak_bukan_dilewati(): void
+    {
+        $jalur = $this->csv(['A01,1,Sit and reach,,"25,5",,,,,,"25,5"']);
+
+        [$kode, $keluaran] = $this->jalankan($jalur);
+
+        $this->assertSame(1, $kode);
+        $this->assertStringContainsString('baris 2', $keluaran);
+        $this->assertStringContainsString('format angka regional', $keluaran);
+        $this->assertStringNotContainsString('25,5', $keluaran);
+    }
+
+    public function test_konversi_balance_tetap_jalan_setelah_item_diganti_nama(): void
+    {
+        TestItem::where('name', '1 Leg Balance')->update(['name' => 'Keseimbangan Satu Kaki']);
+        $jalur = $this->csv(['A01,1,Keseimbangan Satu Kaki,,0.5,,,,,,0.6']);
+
+        [, $keluaran] = $this->jalankan($jalur);
+
+        $this->assertStringContainsString('kita 30', $keluaran);
+        $this->assertStringContainsString('Excel 36', $keluaran);
+    }
+
+    public function test_catatan_balance_hanya_muncul_bila_ada_baris_balance(): void
+    {
+        [, $tanpa] = $this->jalankan($this->csv(['A01,1,Sit and reach,,25,,,,,,25']));
+        [, $dengan] = $this->jalankan($this->contoh());
+
+        $this->assertStringNotContainsString('menit', $tanpa);
+        $this->assertStringContainsString('tidak memverifikasi satuan sistem', $dengan);
+    }
+
+    public function test_nama_item_bukan_utf8_disarankan_ekspor_utf8(): void
+    {
+        $jalur = $this->berkasSementara("kode_atlet,sesi,item,berat_kg,m1,m2,m3,m4,m5,m6,nilai_excel\nA01,1,RAST 6 \xD7 35 m,60,5.2,5.3,5.4,5.5,5.6,5.7,456.73\n");
+
+        [$kode, $keluaran] = $this->jalankan($jalur);
+
+        $this->assertSame(1, $kode);
+        $this->assertStringContainsString('CSV UTF-8', $keluaran);
+    }
+
+    public function test_pernyataan_cakupan_lengkap(): void
+    {
+        [, $keluaran] = $this->jalankan($this->contoh());
+
+        $this->assertStringContainsString('kategori BMI', $keluaran);
+        $this->assertStringContainsString('max, min, fatigue index', $keluaran);
+        $this->assertStringContainsString('konstanta Epley', $keluaran);
     }
 }
