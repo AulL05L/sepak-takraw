@@ -391,9 +391,12 @@ class AthleteDetailTest extends TestCase
     public function test_jumlah_query_tetap_berapa_pun_data(): void
     {
         $hitung = function (Athlete $atlet): int {
+            // Setting memoises per proses; kosongkan supaya kedua pengukuran sama-sama membaca settings.
+            Setting::flushMemo();
+            $akun = User::factory()->role(Role::PelatihFisik)->create();
             DB::flushQueryLog();
             DB::enableQueryLog();
-            $this->buka($atlet)->assertOk();
+            $this->buka($atlet, $akun)->assertOk();
             $n = count(DB::getQueryLog());
             DB::disableQueryLog();
 
