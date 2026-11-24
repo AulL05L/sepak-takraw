@@ -1,0 +1,260 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Actions\Readiness\RecordReadinessEntry;
+use App\Enums\ReadinessStatus;
+use App\Models\Athlete;
+use App\Models\ReadinessEntry;
+use App\Models\Setting;
+use App\Support\Biomotor\Sparkline;
+use App\Support\Load\LoadCalculator;
+use Carbon\Carbon;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Detail satu atlet: readiness 14 hari terakhir, beban latihan 7 hari, dan hasil
+ * tes dari waktu ke waktu. Halaman yang dibuka pelatih sebelum bicara dengan
+ * atlet, dan oleh atlet untuk melihat datanya sendiri.
+ *
+ * D-1: halaman ini memuat SELURUH riwayat satu atlet, jadi kebocoran lebih
+ * mudah daripada di dasbor. Kolom status yang menggerakkan grafik dipilih lewat
+ * Policy (viewComplaints), bukan peran. Pembaca tanpa hak itu menerima
+ * status_tanpa_keluhan untuk batang, label aria, dan teks; kalau grafiknya
+ * digambar dari status penuh, ia bisa membandingkannya dengan skor di sebelahnya
+ * dan menebak hari mana yang membawa keluhan. Teks dan tanda keluhan tidak
+ * pernah dimasukkan ke data tampilan mereka.
+ *
+ * Jumlah query tetap, berapa pun banyaknya hari, sesi, dan item: atlet, entri
+ * readiness, beban 7 hari (2), ACWR (3), dan hasil tes bergabung dengan item dan
+ * sesinya (1).
+ */
+class AthleteDetailController extends Controller
+{
+    private const HARI_READINESS = 14;
+
+    private const HARI_BEBAN = 7;
+
+    private const SISI_KAKI = ['kanan', 'kiri'];
+
+    /** Skala skor kuesioner readiness: 1 sampai 5. Batang diukur dari nol, supaya skor 1 tetap terlihat. */
+    private const SKOR_MAKS = 5;
+
+    /** Geometri grafik batang readiness (satuan viewBox). */
+    public const BATANG_SLOT = 22;
+
+    public const BATANG_LEBAR = 16;
+
+    public const PETAK_ATAS = 4;
+
+    public const PETAK_TINGGI = 60;
+
+    public function __invoke(Athlete $athlete): View
+    {
+        // Otorisasi sebelum satu baris pun dimuat.
+        $this->authorize('view', $athlete);
+
+        $hariIni = RecordReadinessEntry::hariIni();
+        $pengguna = request()->user();
+        $bolehKeluhan = $pengguna->can('viewComplaints', [ReadinessEntry::class, $athlete]);
+
+        $beban = LoadCalculator::dailyLoads($athlete, $hariIni->copy()->subDays(self::HARI_BEBAN - 1), $hariIni);
+
+        return view('atlet.detail', [
+            'athlete' => $athlete,
+            'tanggal' => $hariIni,
+            'bolehKeluhan' => $bolehKeluhan,
+            'readiness' => $this->readiness($athlete, $hariIni, $bolehKeluhan),
+            'beban' => [
+                'total' => array_sum($beban),
+                'monotony' => LoadCalculator::monotony($beban),
+                'strain' => LoadCalculator::strain($beban),
+                'acwr' => LoadCalculator::acwr($athlete, $hariIni),
+            ],
+            'kartu' => $this->hasilTes($athlete),
+            'ambangBerujukan' => (bool) Setting::get('readiness.ambang_berujukan', false),
+        ]);
+    }
+
+    /**
+     * Empat belas hari berakhir hari ini (WIB), SELALU empat belas baris: hari
+     * tanpa entri adalah celah dengan status 'belum_isi', bukan baris yang hilang.
+     *
+     * @return array{hari: list<array<string, mixed>>, terisi: int}
+     */
+    private function readiness(Athlete $athlete, Carbon $hariIni, bool $bolehKeluhan): array
+    {
+        $awal = $hariIni->copy()->subDays(self::HARI_READINESS - 1);
+
+        $entri = ReadinessEntry::query()
+            ->where('athlete_id', $athlete->id)
+            ->whereDate('entry_date', '>=', $awal->toDateString())
+            ->whereDate('entry_date', '<=', $hariIni->toDateString())
+            ->get()
+            ->keyBy(fn (ReadinessEntry $e) => $e->entry_date->toDateString());
+
+        $hari = [];
+        for ($n = 0; $n < self::HARI_READINESS; $n++) {
+            $tanggal = $awal->copy()->addDays($n);
+            $e = $entri->get($tanggal->toDateString());
+
+            // Kolom ditentukan Policy: pembaca tanpa hak keluhan tidak pernah memegang status penuh.
+            $status = $e === null ? null : ($bolehKeluhan ? $e->status : $e->status_tanpa_keluhan);
+            $skor = $e === null ? null : (float) $e->score;
+            $tinggi = $skor === null
+                ? self::PETAK_TINGGI
+                : round(max(0.0, min(1.0, $skor / self::SKOR_MAKS)) * self::PETAK_TINGGI, 1);
+
+            $baris = [
+                'tanggal' => $tanggal,
+                'kunci' => $status?->value ?? 'belum_isi',
+                'label' => $status?->label() ?? 'Belum mengisi',
+                'huruf' => $this->huruf($status),
+                'skor' => $skor,
+                'x' => 3 + $n * self::BATANG_SLOT,
+                'y' => self::PETAK_ATAS + self::PETAK_TINGGI - $tinggi,
+                'tinggi' => $tinggi,
+            ];
+
+            // Kunci keluhan hanya ada bila pembaca berhak; bagi yang lain ia tidak ada sama sekali.
+            if ($bolehKeluhan && $e?->complaint) {
+                $baris['keluhan'] = $e->complaint_note ?: 'Melapor keluhan fisik';
+            }
+
+            $hari[] = $baris;
+        }
+
+        return ['hari' => $hari, 'terisi' => $entri->count()];
+    }
+
+    private function huruf(?ReadinessStatus $status): string
+    {
+        return match ($status) {
+            ReadinessStatus::Hijau => 'H',
+            ReadinessStatus::Kuning => 'K',
+            ReadinessStatus::Merah => 'M',
+            ReadinessStatus::BelumAdaBaseline => 'B',
+            null => '–',
+        };
+    }
+
+    /**
+     * Satu kartu per item yang pernah diuji atlet ini (K-18: satu item satu
+     * grafik). Nilai kosong (kalkulator mengembalikan null) adalah celah,
+     * bukan nol. Item bilateral membawa dua seri, kanan dan kiri, tidak dirata-rata.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function hasilTes(Athlete $athlete): array
+    {
+        $baris = DB::table('test_results as r')
+            ->join('test_sessions as s', 's.id', '=', 'r.test_session_id')
+            ->join('test_items as i', 'i.id', '=', 'r.test_item_id')
+            ->where('r.athlete_id', $athlete->id)
+            ->orderByDesc('i.is_active')
+            ->orderBy('i.order')
+            ->orderBy('s.test_date')
+            ->orderBy('s.id')
+            ->get([
+                'i.id as item_id', 'i.name', 'i.biomotor', 'i.unit', 'i.higher_is_better',
+                'i.is_bilateral', 'i.calc_type', 'i.is_active',
+                'r.side', 'r.value', 'r.extra', 's.id as sesi_id', 's.test_date', 's.label',
+            ]);
+
+        $kartu = [];
+        foreach ($baris->groupBy('item_id') as $data) {
+            $kartu[] = $this->kartu($data->all());
+        }
+
+        return $kartu;
+    }
+
+    /**
+     * @param  list<object>  $data  baris satu item, urut menurut sesi
+     * @return array<string, mixed>
+     */
+    private function kartu(array $data): array
+    {
+        $i = $data[0];
+        $tinggiBaik = (bool) $i->higher_is_better;
+        $bilateral = (bool) $i->is_bilateral || $i->calc_type === 'bilateral';
+        $sisi = $bilateral ? self::SISI_KAKI : [''];
+        $desimal = $i->unit === 'detik' ? 2 : 1;
+
+        $sesi = [];
+        $nilai = [];
+        $alasan = [];
+        foreach ($data as $d) {
+            if (! in_array($d->side, $sisi, true)) {
+                continue;
+            }
+            $sesi[$d->sesi_id] ??= ['id' => (int) $d->sesi_id, 'tanggal' => Carbon::parse($d->test_date), 'label' => $d->label];
+            $nilai[$d->side][$d->sesi_id] = $d->value === null ? null : (float) $d->value;
+            if ($d->value === null) {
+                $kode = json_decode((string) $d->extra, true)['alasan'] ?? null;
+                $alasan[$d->side][$d->sesi_id] = $kode;
+            }
+        }
+        $sesi = array_values($sesi);
+
+        // Skala satu item, dipakai bersama kanan dan kiri supaya selisihnya terbaca.
+        $nyata = [];
+        foreach ($nilai as $perSesi) {
+            foreach ($perSesi as $v) {
+                if ($v !== null) {
+                    $nyata[] = $v;
+                }
+            }
+        }
+        $min = $nyata === [] ? 0.0 : min($nyata);
+        $maks = $nyata === [] ? 0.0 : max($nyata);
+
+        $seri = [];
+        $ruas = [];
+        foreach ($sisi as $k) {
+            $seri[$k] = [];
+            $ruas[$k] = [];
+            $jalan = [];
+
+            foreach ($sesi as $n => $s) {
+                $v = $nilai[$k][$s['id']] ?? null;
+                $x = Sparkline::x($n, count($sesi));
+                $ada = array_key_exists($s['id'], $nilai[$k] ?? []);
+
+                if ($v === null) {
+                    $seri[$k][] = ['sesi' => $s, 'nilai' => null, 'x' => $x, 'y' => null, 'ada_baris' => $ada, 'alasan' => $alasan[$k][$s['id']] ?? null];
+                    if (count($jalan) >= 2) {
+                        $ruas[$k][] = implode(' ', $jalan);
+                    }
+                    $jalan = [];
+
+                    continue;
+                }
+
+                $y = Sparkline::y(Sparkline::baik($v, $min, $maks, $tinggiBaik));
+                $seri[$k][] = ['sesi' => $s, 'nilai' => $v, 'x' => $x, 'y' => $y, 'ada_baris' => true, 'alasan' => null];
+                $jalan[] = $x.','.$y;
+            }
+
+            if (count($jalan) >= 2) {
+                $ruas[$k][] = implode(' ', $jalan);
+            }
+        }
+
+        return [
+            'id' => (int) $i->item_id,
+            'nama' => $i->name,
+            'biomotor' => $i->biomotor,
+            'satuan' => $i->unit,
+            'aktif' => (bool) $i->is_active,
+            'tinggi_baik' => $tinggiBaik,
+            'bilateral' => $bilateral,
+            'sisi' => $sisi,
+            'desimal' => $desimal,
+            'sesi' => $sesi,
+            'seri' => $seri,
+            'ruas' => $ruas,
+        ];
+    }
+}

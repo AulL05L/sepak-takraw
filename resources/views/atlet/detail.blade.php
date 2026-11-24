@@ -1,0 +1,236 @@
+@extends('layouts.app')
+
+@section('title', 'Detail '.$athlete->code.' · AMS Sepaktakraw')
+
+@php
+    use App\Http\Controllers\AthleteDetailController as Detail;
+    use App\Support\Biomotor\Sparkline;
+    use App\Support\Tests\AlasanHasil;
+
+    // Pembulatan hanya terjadi di sini, saat tampil.
+    $f = fn (float $v, int $d): string => number_format($v, $d, ',', '.');
+    // Tanggal selalu berbahasa Indonesia, apa pun locale aplikasi.
+    $tgl = fn ($t, string $format): string => $t->copy()->locale('id')->translatedFormat($format);
+    $tidakTerdefinisi = 'tidak terdefinisi';
+    $namaSisi = ['' => '', 'kanan' => 'Kanan', 'kiri' => 'Kiri'];
+
+    // Pasangan warna dan teks: warna tidak pernah menjadi satu-satunya isyarat.
+    $lencana = [
+        'merah' => 'sp-lencana-galat',
+        'kuning' => 'sp-lencana-aksen',
+        'hijau' => 'sp-lencana-sukses',
+        'belum_isi' => '',
+        'belum_ada_baseline' => '',
+    ];
+
+    $hari = $readiness['hari'];
+    $awal = $hari[0]['tanggal'];
+    $akhir = $hari[count($hari) - 1]['tanggal'];
+    $lebar = count($hari) * Detail::BATANG_SLOT;
+    $dasar = Detail::PETAK_ATAS + Detail::PETAK_TINGGI;
+
+    $ringkasanReadiness = 'Readiness 14 hari terakhir, '.$tgl($awal, 'j M').' sampai '.$tgl($akhir, 'j M Y').'. '
+        .implode('; ', array_map(function (array $h) use ($f, $tgl): string {
+            $isi = $h['skor'] === null ? 'belum mengisi' : $h['label'].', skor '.$f($h['skor'], 2);
+            if (isset($h['keluhan'])) {
+                $isi .= ', melapor keluhan';
+            }
+
+            return $tgl($h['tanggal'], 'j M').': '.$isi;
+        }, $hari)).'.';
+
+@endphp
+
+@section('content')
+    <div class="flex flex-wrap items-start gap-4">
+        <div class="min-w-0">
+            <span class="sp-kicker">Detail atlet</span>
+            <h1 class="sp-judul mt-1">{{ $athlete->code }}</h1>
+            <p class="sp-redup mt-1">
+                {{ $athlete->is_active ? 'Aktif' : 'Nonaktif' }}
+                @if ($athlete->position) &middot; {{ ucfirst($athlete->position) }} @endif
+                &middot; per {{ $tgl($tanggal, 'j F Y') }}
+            </p>
+        </div>
+
+        <a href="/atlet/{{ $athlete->id }}" class="sp-tombol sp-tombol-kedua ml-auto">Profil</a>
+    </div>
+
+    @include('readiness._ambang-sementara')
+
+    {{-- Readiness 14 hari --}}
+    <section class="sp-kartu mt-6" data-bagian="readiness">
+        <h2 class="sp-kepala-bagian">Readiness 14 hari terakhir</h2>
+        <p class="sp-bantuan">
+            Terisi {{ $readiness['terisi'] }} dari 14 hari.
+            Batang penuh bergaris putus-putus berarti hari itu belum mengisi, bukan skor rendah.
+        </p>
+
+        <svg class="sp-grafik sp-grafik-readiness" data-grafik="readiness" viewBox="0 0 {{ $lebar }} 94"
+             role="img" aria-label="{{ $ringkasanReadiness }}" focusable="false">
+            <line class="sp-grafik-dasar" x1="0" y1="{{ $dasar }}" x2="{{ $lebar }}" y2="{{ $dasar }}" />
+            @foreach ($hari as $h)
+                @if ($h['skor'] === null)
+                    <rect class="sp-batang-kosong" data-tanggal="{{ $h['tanggal']->toDateString() }}" data-status="belum_isi"
+                          x="{{ $h['x'] }}" y="{{ Detail::PETAK_ATAS }}" width="{{ Detail::BATANG_LEBAR }}" height="{{ Detail::PETAK_TINGGI }}" rx="2" />
+                @else
+                    <rect class="sp-batang" data-tanggal="{{ $h['tanggal']->toDateString() }}" data-status="{{ $h['kunci'] }}"
+                          x="{{ $h['x'] }}" y="{{ $h['y'] }}" width="{{ Detail::BATANG_LEBAR }}" height="{{ $h['tinggi'] }}" rx="2" />
+                @endif
+                <text class="sp-grafik-teks" x="{{ $h['x'] + Detail::BATANG_LEBAR / 2 }}" y="{{ $dasar + 12 }}" text-anchor="middle">{{ $h['tanggal']->format('j') }}</text>
+                <text class="sp-grafik-teks sp-grafik-huruf" x="{{ $h['x'] + Detail::BATANG_LEBAR / 2 }}" y="{{ $dasar + 25 }}" text-anchor="middle">{{ $h['huruf'] }}</text>
+            @endforeach
+        </svg>
+
+        <p class="sp-kartu-biomotor-legenda mt-2">
+            <span>H Hijau</span>
+            <span>K Kuning</span>
+            <span>M Merah</span>
+            <span>B Belum ada baseline</span>
+            <span>– Belum mengisi</span>
+        </p>
+
+        <details class="sp-kartu-biomotor-rinci" open>
+            <summary>Skor dan status per hari</summary>
+            <ul class="sp-rinci-harian">
+                @foreach (array_reverse($hari) as $h)
+                    <li data-status="{{ $h['kunci'] }}">
+                        <span class="sp-rinci-tanggal">{{ $tgl($h['tanggal'], 'D, j M') }}</span>
+                        <span class="sp-lencana {{ $lencana[$h['kunci']] }}">{{ $h['label'] }}</span>
+                        <span class="sp-rinci-skor">{{ $h['skor'] === null ? 'tanpa skor' : 'skor '.$f($h['skor'], 2) }}</span>
+                        @if (isset($h['keluhan']))
+                            <span class="sp-baris-atlet-keluhan"><strong>Keluhan:</strong> {{ $h['keluhan'] }}</span>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+        </details>
+    </section>
+
+    {{-- Beban latihan 7 hari --}}
+    <h2 class="sp-kepala-bagian mt-8">Beban latihan 7 hari terakhir</h2>
+    <div class="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div class="sp-kartu-angka">
+            <span class="sp-label">Total beban</span>
+            <span class="sp-nilai">{{ number_format($beban['total'], 0, ',', '.') }}</span>
+            <span class="sp-sub">AU (RPE x menit)</span>
+        </div>
+        <div class="sp-kartu-angka">
+            <span class="sp-label">Monotony</span>
+            <span class="sp-nilai">{{ $beban['monotony'] === null ? $tidakTerdefinisi : $f($beban['monotony'], 2) }}</span>
+            <span class="sp-sub">{{ $beban['monotony'] === null ? 'beban sama tiap hari' : 'rerata / simpangan baku' }}</span>
+        </div>
+        <div class="sp-kartu-angka">
+            <span class="sp-label">Strain</span>
+            <span class="sp-nilai">{{ $beban['strain'] === null ? $tidakTerdefinisi : $f($beban['strain'], 0) }}</span>
+            <span class="sp-sub">{{ $beban['strain'] === null ? 'butuh monotony' : 'total x monotony' }}</span>
+        </div>
+        <div class="sp-kartu-angka">
+            <span class="sp-label">ACWR</span>
+            <span class="sp-nilai">{{ $beban['acwr'] === null ? $tidakTerdefinisi : $f($beban['acwr'], 2) }}</span>
+            <span class="sp-sub">{{ $beban['acwr'] === null ? 'riwayat kurang dari 28 hari atau tanpa beban' : 'akut 7 hari / kronis 28 hari' }}</span>
+        </div>
+    </div>
+
+    {{-- Hasil tes: satu item, satu grafik --}}
+    <h2 class="sp-kepala-bagian mt-8">Hasil tes</h2>
+    @if ($kartu === [])
+        <p class="sp-pesan mt-3">Belum ada hasil tes untuk atlet ini.</p>
+    @else
+        <p class="sp-bantuan">Tiap item punya grafiknya sendiri. Makin tinggi titik, makin baik, untuk setiap item.</p>
+        <div class="sp-grid-biomotor mt-3">
+            @foreach ($kartu as $k)
+                @php
+                    $d = $k['desimal'];
+                    $arah = $k['tinggi_baik'] ? 'makin besar makin baik' : 'makin kecil makin baik';
+
+                    // Teks pengganti grafik: seluruh nilai, per sisi, berurutan, termasuk yang tidak terhitung.
+                    $bagianSisi = [];
+                    foreach ($k['sisi'] as $sisi) {
+                        $titik = array_map(function (array $t) use ($f, $d, $k, $tgl): string {
+                            $teksTanggal = $tgl($t['sesi']['tanggal'], 'j M Y');
+                            if ($t['nilai'] !== null) {
+                                return $teksTanggal.' '.$f($t['nilai'], $d).' '.$k['satuan'];
+                            }
+
+                            return $teksTanggal.($t['ada_baris'] ? ' tidak terhitung' : ' tidak diuji');
+                        }, $k['seri'][$sisi]);
+                        $bagianSisi[] = ($namaSisi[$sisi] !== '' ? $namaSisi[$sisi].': ' : '').implode('; ', $titik);
+                    }
+                    $ringkasan = $k['nama'].' ('.$k['satuan'].'), '.$arah.'. '.implode('. ', $bagianSisi).'.';
+                @endphp
+
+                <article class="sp-kartu sp-kartu-biomotor" data-item="{{ $k['id'] }}" @unless ($k['aktif']) data-nonaktif @endunless>
+                    <header>
+                        <h3 class="sp-kartu-biomotor-nama">{{ $k['nama'] }}</h3>
+                        <p class="sp-kartu-biomotor-meta">
+                            {{ $k['biomotor'] }} · {{ $k['satuan'] }} · {{ ucfirst($arah) }}
+                            @unless ($k['aktif']) · item lama @endunless
+                        </p>
+                    </header>
+
+                    <svg class="sp-grafik" data-grafik="tes" viewBox="0 0 {{ Sparkline::LEBAR }} {{ Sparkline::TINGGI }}"
+                         role="img" aria-label="{{ $ringkasan }}" focusable="false">
+                        <line class="sp-grafik-dasar" x1="0" y1="{{ Sparkline::TINGGI - 1 }}" x2="{{ Sparkline::LEBAR }}" y2="{{ Sparkline::TINGGI - 1 }}" />
+                        @foreach ($k['sisi'] as $sisi)
+                            @foreach ($k['ruas'][$sisi] as $ruas)
+                                <polyline data-sisi="{{ $sisi }}" class="sp-grafik-garis" points="{{ $ruas }}" />
+                            @endforeach
+                            @foreach ($k['seri'][$sisi] as $t)
+                                @if ($t['y'] !== null)
+                                    <circle data-sisi="{{ $sisi }}" class="sp-grafik-titik" cx="{{ $t['x'] }}" cy="{{ $t['y'] }}" r="3" />
+                                @endif
+                            @endforeach
+                        @endforeach
+                    </svg>
+
+                    @if ($k['bilateral'])
+                        <p class="sp-kartu-biomotor-legenda">
+                            <span class="sp-legenda-kanan">Kanan (garis penuh)</span>
+                            <span class="sp-legenda-kiri">Kiri (garis putus-putus)</span>
+                        </p>
+                    @endif
+
+                    <div class="sp-kartu-biomotor-angka">
+                        @foreach ($k['sisi'] as $sisi)
+                            @php $terakhir = collect($k['seri'][$sisi])->last(fn ($t) => $t['nilai'] !== null); @endphp
+                            <div>
+                                <span class="sp-nilai">{{ $terakhir === null ? '-' : $f($terakhir['nilai'], $d) }}</span>
+                                <span class="sp-label">
+                                    Terakhir{{ $namaSisi[$sisi] !== '' ? ' '.strtolower($namaSisi[$sisi]) : '' }} · {{ $k['satuan'] }}
+                                </span>
+                                @if ($terakhir !== null)
+                                    <span class="sp-kartu-biomotor-meta">{{ $tgl($terakhir['sesi']['tanggal'], 'j M Y') }}</span>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <details class="sp-kartu-biomotor-rinci">
+                        <summary>Nilai per sesi</summary>
+                        <dl>
+                            @foreach ($k['sesi'] as $n => $s)
+                                <div>
+                                    <dt>{{ $tgl($s['tanggal'], 'j M Y') }}</dt>
+                                    <dd>
+                                        @foreach ($k['sisi'] as $sisi)
+                                            @php $t = $k['seri'][$sisi][$n]; @endphp
+                                            @php
+                                                $teks = match (true) {
+                                                    $t['nilai'] !== null => $f($t['nilai'], $d).' '.$k['satuan'],
+                                                    $t['ada_baris'] => 'tidak terhitung: '.AlasanHasil::kalimat($t['alasan']),
+                                                    default => 'tidak diuji',
+                                                };
+                                            @endphp
+                                            <span class="sp-rinci-sisi">{{ $namaSisi[$sisi] !== '' ? $namaSisi[$sisi].' ' : '' }}{{ $teks }}{{ $loop->last ? '' : ' · ' }}</span>
+                                        @endforeach
+                                    </dd>
+                                </div>
+                            @endforeach
+                        </dl>
+                    </details>
+                </article>
+            @endforeach
+        </div>
+    @endif
+@endsection

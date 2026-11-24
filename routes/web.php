@@ -4,6 +4,7 @@ use App\Http\Controllers\AnthropometricController;
 use App\Http\Controllers\Api\ReadinessSeriesController;
 use App\Http\Controllers\AthleteAccountController;
 use App\Http\Controllers\AthleteController;
+use App\Http\Controllers\AthleteDetailController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Dashboard\BiomotorController;
@@ -60,6 +61,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/atlet/create', [AthleteController::class, 'create'])->name('athletes.create');
         Route::post('/atlet', [AthleteController::class, 'store'])->name('athletes.store');
         Route::get('/atlet/{athlete}', [AthleteController::class, 'show'])->name('athletes.show');
+        // Detail: readiness 14 hari, beban, dan grafik tes. Dua segmen, jadi tidak bentrok dengan /atlet/{athlete}.
+        Route::get('/atlet/{athlete}/detail', AthleteDetailController::class)->name('athletes.detail');
         Route::get('/atlet/{athlete}/edit', [AthleteController::class, 'edit'])->name('athletes.edit');
         Route::put('/atlet/{athlete}', [AthleteController::class, 'update'])->name('athletes.update');
         Route::delete('/atlet/{athlete}', [AthleteController::class, 'destroy'])->name('athletes.destroy');
