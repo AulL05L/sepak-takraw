@@ -56,10 +56,19 @@
             Sesi {{ $k['terakhir']['tanggal']->translatedFormat('j M Y') }}, dari {{ $k['jumlah'] }} atlet.
             @if ($k['satu_sesi'])
                 <strong>baru satu sesi</strong>, belum ada pembanding.
-            @elseif ($k['perubahan'] === null)
-                Tidak ada pembanding pada sesi sebelumnya.
             @else
-                Dibanding {{ $k['sebelumnya']['tanggal']->translatedFormat('j M Y') }}.
+                @php
+                    $pasang = min($k['pasang']);
+                    $tglLalu = $k['sebelumnya']['tanggal']->translatedFormat('j M Y');
+                @endphp
+                @if ($k['perubahan'] === null)
+                    Tanpa perubahan: hanya {{ $pasang }} atlet yang ikut kedua sesi ({{ $tglLalu }} dan sesi terakhir), minimal 2.
+                @else
+                    Perubahan dibanding {{ $tglLalu }}, dihitung dari {{ $pasang }} atlet yang ikut kedua sesi.
+                    @if ($pasang !== $k['jumlah'])
+                        Perubahan dihitung hanya dari atlet yang mengikuti kedua sesi.
+                    @endif
+                @endif
             @endif
         </p>
 

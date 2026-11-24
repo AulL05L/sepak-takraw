@@ -102,6 +102,11 @@ class BiomotorTest extends TestCase
         $this->hasil($akhir, $a, $sprint, 3.27);
         $this->hasil($awal, $a, $lompat, 70);
         $this->hasil($akhir, $a, $lompat, 66);
+        $b = $this->atlet('A02');
+        $this->hasil($awal, $b, $sprint, 3.30);
+        $this->hasil($akhir, $b, $sprint, 3.27);
+        $this->hasil($awal, $b, $lompat, 70);
+        $this->hasil($akhir, $b, $lompat, 66);
 
         $respons = $this->buka()->assertOk();
 
@@ -112,12 +117,87 @@ class BiomotorTest extends TestCase
         $respons->assertSee('3,27', false)->assertSee('−0,03', false);
     }
 
+    public function test_perubahan_dihitung_berpasangan_bukan_dari_komposisi_atlet(): void
+    {
+        $sprint = $this->item('Sprint 20 m', false, ['unit' => 'detik']);
+        $awal = $this->sesi('2026-09-01');
+        $akhir = $this->sesi('2026-10-01');
+        $a = $this->atlet('A01');
+        $b = $this->atlet('A02');
+        $c = $this->atlet('A03');
+        foreach ([[$a, 3.30], [$b, 3.40], [$c, 3.50]] as [$atlet, $nilai]) {
+            $this->hasil($awal, $atlet, $sprint, $nilai);
+        }
+        // Atlet paling lambat absen; dua yang tersisa persis sama seperti sebelumnya.
+        $this->hasil($akhir, $a, $sprint, 3.30);
+        $this->hasil($akhir, $b, $sprint, 3.40);
+
+        $respons = $this->buka()->assertOk();
+        $kartu = $this->kartu($respons, 'Sprint 20 m');
+
+        // Rerata tim turun dari 3,40 ke 3,35 hanya karena komposisi, dan itu tetap angka yang tampil.
+        $this->assertEqualsWithDelta(3.35, $kartu['rerata'][''], 0.0001);
+        $this->assertSame(2, $kartu['jumlah']);
+        $this->assertSame('tetap', $kartu['perubahan']['']['arah']);
+        $this->assertSame(0.0, $kartu['perubahan']['']['selisih']);
+        $this->assertSame(2, $kartu['pasang']['']);
+        $respons->assertDontSee('membaik');
+    }
+
+    public function test_jumlah_orang_rerata_dan_perbandingan_tampil_berbeda(): void
+    {
+        $lompat = $this->item('Vertical jump');
+        $awal = $this->sesi('2026-09-01');
+        $akhir = $this->sesi('2026-10-01');
+        $atlet = [$this->atlet('A01'), $this->atlet('A02'), $this->atlet('A03')];
+        foreach ($atlet as $a) {
+            $this->hasil($awal, $a, $lompat, 60);
+        }
+        $this->hasil($akhir, $atlet[0], $lompat, 62);
+        $this->hasil($akhir, $atlet[1], $lompat, 64);
+        $this->hasil($akhir, $this->atlet('A04'), $lompat, 80); // baru ikut, tidak punya pembanding
+
+        $respons = $this->buka()->assertOk();
+
+        $this->assertSame(3, $respons->viewData('kartu')[0]['jumlah']);
+        $this->assertSame(2, $respons->viewData('kartu')[0]['pasang']['']);
+        $this->assertSame(3.0, $respons->viewData('kartu')[0]['perubahan']['']['selisih']);
+        $respons->assertSee('dari 3 atlet')
+            ->assertSee('dihitung dari 2 atlet yang ikut kedua sesi')
+            ->assertSee('hanya dari atlet yang mengikuti kedua sesi');
+    }
+
+    public function test_pasangan_kurang_dari_dua_tidak_memunculkan_chip(): void
+    {
+        $lompat = $this->item('Vertical jump');
+        $awal = $this->sesi('2026-09-01');
+        $akhir = $this->sesi('2026-10-01');
+        $a = $this->atlet('A01');
+        $b = $this->atlet('A02');
+        $this->hasil($awal, $a, $lompat, 60);
+        $this->hasil($akhir, $a, $lompat, 70);
+        $this->hasil($akhir, $b, $lompat, 72); // tidak ikut sesi awal
+
+        $respons = $this->buka()->assertOk();
+        $kartu = $this->kartu($respons, 'Vertical jump');
+
+        $this->assertNull($kartu['perubahan']);
+        $this->assertSame(1, $kartu['pasang']['']);
+        $respons->assertDontSee('data-perubahan=', false)
+            ->assertDontSee('membaik')->assertDontSee('memburuk')
+            ->assertSee('hanya 1 atlet yang ikut kedua sesi');
+    }
+
     public function test_hanya_sprint_membaik_tidak_memunculkan_kata_memburuk(): void
     {
         $sprint = $this->item('Sprint 20 m', false, ['unit' => 'detik']);
-        $a = $this->atlet('A01');
-        $this->hasil($this->sesi('2026-09-01'), $a, $sprint, 3.30);
-        $this->hasil($this->sesi('2026-10-01'), $a, $sprint, 3.27);
+        $awal = $this->sesi('2026-09-01');
+        $akhir = $this->sesi('2026-10-01');
+        foreach (['A01', 'A02'] as $kode) {
+            $a = $this->atlet($kode);
+            $this->hasil($awal, $a, $sprint, 3.30);
+            $this->hasil($akhir, $a, $sprint, 3.27);
+        }
 
         $this->buka()->assertOk()->assertSee('membaik')->assertDontSee('memburuk');
     }
@@ -125,9 +205,13 @@ class BiomotorTest extends TestCase
     public function test_tidak_berubah_berarti_tetap_bukan_membaik(): void
     {
         $lompat = $this->item('Vertical jump');
-        $a = $this->atlet('A01');
-        $this->hasil($this->sesi('2026-09-01'), $a, $lompat, 70);
-        $this->hasil($this->sesi('2026-10-01'), $a, $lompat, 70);
+        $awal = $this->sesi('2026-09-01');
+        $akhir = $this->sesi('2026-10-01');
+        foreach (['A01', 'A02'] as $kode) {
+            $a = $this->atlet($kode);
+            $this->hasil($awal, $a, $lompat, 70);
+            $this->hasil($akhir, $a, $lompat, 70);
+        }
 
         $respons = $this->buka()->assertOk()->assertDontSee('memburuk')->assertDontSee('membaik');
         $this->assertSame('tetap', $this->kartu($respons, 'Vertical jump')['perubahan']['']['arah']);
@@ -166,13 +250,17 @@ class BiomotorTest extends TestCase
         $this->hasil($akhir, $aktif, $item, 70);
         $this->hasil($awal, $keluar, $item, 20);
         $this->hasil($akhir, $keluar, $item, 10);
+        $aktif2 = $this->atlet('A03');
+        $this->hasil($awal, $aktif2, $item, 60);
+        $this->hasil($akhir, $aktif2, $item, 70);
 
         $respons = $this->buka()->assertOk();
         $kartu = $this->kartu($respons, 'Vertical jump');
 
         $this->assertSame(70.0, $kartu['rerata']['']);
-        $this->assertSame(1, $kartu['jumlah']);
-        $this->assertSame(1, $kartu['posisi'][0]['jumlah']);
+        $this->assertSame(2, $kartu['jumlah']);
+        $this->assertSame(2, $kartu['posisi'][0]['jumlah']);
+        $this->assertSame(2, $kartu['pasang']['']);
         $this->assertSame('membaik', $kartu['perubahan']['']['arah']);
         $this->assertSame(10.0, $kartu['perubahan']['']['selisih']);
         $respons->assertDontSee('A02');
@@ -187,6 +275,9 @@ class BiomotorTest extends TestCase
         $a = $this->atlet('A01');
         $this->hasil($awal, $a, $lompat, 60);
         $this->hasil($akhir, $a, $lompat, 61);
+        $b = $this->atlet('A02');
+        $this->hasil($awal, $b, $lompat, 62);
+        $this->hasil($akhir, $b, $lompat, 63);
         $this->hasil($akhir, $a, $tTest, 10.1);
 
         $respons = $this->buka()->assertOk();
@@ -244,14 +335,19 @@ class BiomotorTest extends TestCase
         $this->hasil($akhir, $a, $item, 66);
         $this->hasil($akhir, $b, $item, null);
         $this->hasil($akhir, $c, $item, 70);
+        $d = $this->atlet('A04');
+        $this->hasil($awal, $d, $item, 64);
+        $this->hasil($akhir, $d, $item, 68);
 
         $respons = $this->buka()->assertOk();
         $kartu = $this->kartu($respons, 'Vertical jump');
 
+        // Rerata: A01 66, A03 70, A04 68 (A02 null tidak dihitung nol). Pasangan: A01 dan A04 saja.
         $this->assertSame(68.0, $kartu['rerata']['']);
-        $this->assertSame(2, $kartu['jumlah']);
-        $this->assertSame(65.0, $kartu['perubahan']['']['sebelumnya']);
-        $this->assertSame(3.0, $kartu['perubahan']['']['selisih']);
+        $this->assertSame(3, $kartu['jumlah']);
+        $this->assertSame(2, $kartu['pasang']['']);
+        $this->assertSame(62.0, $kartu['perubahan']['']['sebelumnya']);
+        $this->assertSame(5.0, $kartu['perubahan']['']['selisih']);
     }
 
     public function test_sesi_tanpa_data_item_menjadi_jeda_di_grafik_bukan_nol(): void
@@ -278,11 +374,14 @@ class BiomotorTest extends TestCase
     public function test_item_bilateral_digambar_dua_garis_tidak_dirata_ratakan(): void
     {
         $item = $this->item('1 Leg Balance', true, ['unit' => 'detik', 'is_bilateral' => true]);
-        $a = $this->atlet('A01');
-        foreach (['2026-09-01' => [30, 40], '2026-10-01' => [32, 50]] as $tgl => [$kanan, $kiri]) {
-            $sesi = $this->sesi($tgl);
-            $this->hasil($sesi, $a, $item, $kanan, 'kanan');
-            $this->hasil($sesi, $a, $item, $kiri, 'kiri');
+        $sesiTes = ['2026-09-01' => $this->sesi('2026-09-01'), '2026-10-01' => $this->sesi('2026-10-01')];
+        foreach (['A01', 'A02'] as $kode) {
+            $a = $this->atlet($kode);
+            foreach (['2026-09-01' => [30, 40], '2026-10-01' => [32, 50]] as $tgl => [$kanan, $kiri]) {
+                $sesi = $sesiTes[$tgl];
+                $this->hasil($sesi, $a, $item, $kanan, 'kanan');
+                $this->hasil($sesi, $a, $item, $kiri, 'kiri');
+            }
         }
 
         $respons = $this->buka()->assertOk();

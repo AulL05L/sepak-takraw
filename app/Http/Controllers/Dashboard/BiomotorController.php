@@ -91,9 +91,11 @@ class BiomotorController extends Controller
 
         // [sisi][sesi] => daftar nilai; rerata dihitung dari nilai nyata saja.
         $nilai = [];
+        $perAtlet = [];
         foreach ($data as $d) {
             if (in_array($d->side, $sisi, true)) {
                 $nilai[$d->side][$d->test_session_id][] = (float) $d->value;
+                $perAtlet[$d->side][$d->test_session_id][$d->athlete_id] = (float) $d->value;
             }
         }
 
@@ -127,6 +129,7 @@ class BiomotorController extends Controller
             'jumlah' => 0,
             'terakhir' => null,
             'perubahan' => null,
+            'pasang' => array_fill_keys($sisi, 0),
             'posisi' => [],
             'grafik' => $this->grafik($item, $sisi, $sesi, $perSesi),
             'per_sesi' => $perSesi,
@@ -150,35 +153,54 @@ class BiomotorController extends Controller
         if (count($sesiItem) >= 2) {
             $sebelumnya = $sesiItem[count($sesiItem) - 2];
             $kartu['sebelumnya'] = $sebelumnya;
-            $kartu['perubahan'] = $this->perubahan($item, $sisi, $desimal, $perSesi[$sebelumnya['id']], $perSesi[$terakhir['id']]);
+            [$kartu['perubahan'], $kartu['pasang']] = $this->perubahan(
+                $item,
+                $sisi,
+                $desimal,
+                array_map(fn ($k) => $perAtlet[$k][$sebelumnya['id']] ?? [], array_combine($sisi, $sisi)),
+                array_map(fn ($k) => $perAtlet[$k][$terakhir['id']] ?? [], array_combine($sisi, $sisi)),
+            );
         }
 
         return $kartu;
     }
 
     /**
-     * Selisih rerata dua sesi, dihitung dari angka yang sama dengan yang tampil
-     * (dibulatkan ke presisi tampilan), supaya angka dan kata tidak saling
-     * bertentangan: selisih yang tampil 0,00 selalu berarti "tetap".
+     * Selisih BERPASANGAN: hanya atlet yang punya nilai di kedua sesi. Rerata tim
+     * pada dua sesi bisa berbeda semata karena siapa yang hadir; kalau dua atlet
+     * tercepat absen, rerata sprint naik padahal tak seorang pun melambat. Selisih
+     * berpasangan menjawab "atlet yang sama berubah berapa".
      *
-     * Arah dibaca dari higher_is_better item: turun bagi item rendah-baik adalah
+     * Kurang dari dua atlet berpasangan: tidak ada chip (satu orang bukan
+     * perubahan tim); jumlah pasangan tetap dikembalikan untuk penjelasan di layar.
+     *
+     * Selisih dihitung dari angka yang dibulatkan ke presisi tampilan, supaya
+     * angka dan kata tidak bertentangan: tampil 0,00 selalu berarti "tetap".
+     * Arah dibaca dari higher_is_better: turun bagi item rendah-baik adalah
      * membaik, turun bagi item tinggi-baik adalah memburuk.
      *
      * @param  list<string>  $sisi
-     * @param  array<string, float|null>  $sebelum
-     * @param  array<string, float|null>  $kini
-     * @return array<string, array<string, mixed>>|null
+     * @param  array<string, array<int, float>>  $sebelum  [sisi][atlet] => nilai
+     * @param  array<string, array<int, float>>  $kini
+     * @return array{0: array<string, array<string, mixed>>|null, 1: array<string, int>}
      */
-    private function perubahan(TestItem $item, array $sisi, int $desimal, array $sebelum, array $kini): ?array
+    private function perubahan(TestItem $item, array $sisi, int $desimal, array $sebelum, array $kini): array
     {
         $hasil = [];
+        $pasang = [];
         foreach ($sisi as $k) {
-            if ($sebelum[$k] === null || $kini[$k] === null) {
+            $sama = array_intersect_key($kini[$k], $sebelum[$k]);
+            $pasang[$k] = count($sama);
+
+            if ($pasang[$k] < 2) {
                 continue;
             }
 
-            $lalu = round($sebelum[$k], $desimal);
-            $selisih = round(round($kini[$k], $desimal) - $lalu, $desimal);
+            $nilaiKini = array_sum($sama) / count($sama);
+            $nilaiLalu = array_sum(array_intersect_key($sebelum[$k], $sama)) / count($sama);
+
+            $lalu = round($nilaiLalu, $desimal);
+            $selisih = round(round($nilaiKini, $desimal) - $lalu, $desimal);
 
             $arah = match (true) {
                 $selisih == 0.0 => 'tetap',
@@ -186,10 +208,10 @@ class BiomotorController extends Controller
                 default => 'memburuk',
             };
 
-            $hasil[$k] = ['sebelumnya' => $lalu, 'selisih' => $selisih, 'naik' => $selisih > 0, 'arah' => $arah];
+            $hasil[$k] = ['sebelumnya' => $lalu, 'selisih' => $selisih, 'naik' => $selisih > 0, 'arah' => $arah, 'pasang' => $pasang[$k]];
         }
 
-        return $hasil === [] ? null : $hasil;
+        return [$hasil === [] ? null : $hasil, $pasang];
     }
 
     /**
