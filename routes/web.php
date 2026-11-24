@@ -10,6 +10,7 @@ use App\Http\Controllers\Dev\QuickLoginController;
 use App\Http\Controllers\ReadinessController;
 use App\Http\Controllers\ReadinessOnBehalfController;
 use App\Http\Controllers\ReadinessQuestionnaireController;
+use App\Http\Controllers\TestResultController;
 use App\Http\Controllers\TestSessionController;
 use App\Http\Controllers\TrainingSessionController;
 use Illuminate\Support\Facades\Route;
@@ -113,6 +114,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/tes/{tes}/antropometri/{antropometri}', [AnthropometricController::class, 'show'])->name('tes.antropometri.show');
         Route::get('/tes/{tes}/antropometri/{antropometri}/edit', [AnthropometricController::class, 'edit'])->name('tes.antropometri.edit');
         Route::put('/tes/{tes}/antropometri/{antropometri}', [AnthropometricController::class, 'update'])->name('tes.antropometri.update');
+
+        // Hasil tes fisik per atlet pada satu sesi tes (P3).
+        Route::get('/tes/{tes}/atlet/{athlete}', [TestResultController::class, 'show'])->name('tes.hasil.show');
+        Route::post('/tes/{tes}/atlet/{athlete}', [TestResultController::class, 'store'])->name('tes.hasil.store');
 
         // Seri readiness satu atlet sebagai JSON; bentuknya mengikuti Policy (D-1).
         Route::get('/api/readiness/atlet/{athlete}/series', ReadinessSeriesController::class)

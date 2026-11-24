@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\TestSession;
 use App\Support\Tests\Items\AnthropometricItem;
 use App\Support\Tests\Items\ItemButirTes;
+use App\Support\Tests\Items\TestResultItem;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 
@@ -24,6 +25,7 @@ class TestSessionController extends Controller
      */
     public const BUTIR = [
         AnthropometricItem::class,
+        TestResultItem::class,
     ];
 
     public function index(): View

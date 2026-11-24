@@ -29,6 +29,12 @@ class TestSession extends Model
         ];
     }
 
+    /** @return HasMany<TestResult, $this> */
+    public function testResults(): HasMany
+    {
+        return $this->hasMany(TestResult::class);
+    }
+
     /** @return HasMany<Anthropometric, $this> */
     public function anthropometrics(): HasMany
     {
