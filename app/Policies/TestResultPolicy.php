@@ -27,6 +27,16 @@ class TestResultPolicy
             && $user->athlete_id === $athlete->id;
     }
 
+    /**
+     * Dasbor Biomotor: agregat skuad per item tes, tanpa data keluhan (D-1 tidak
+     * berlaku). Pelatih fisik dan pelatih teknik, sama seperti Dasbor Hari Ini;
+     * manajemen tidak punya akses roster dan atlet tidak melihat skuad.
+     */
+    public function viewTeam(User $user): bool
+    {
+        return $user->role->viewsAthleteRoster();
+    }
+
     /** Mencatat dan mengubah hasil (satu rute simpan untuk keduanya). */
     public function create(User $user, ?TestSession $session = null): bool
     {

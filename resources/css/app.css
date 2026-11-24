@@ -315,6 +315,162 @@
         overflow-wrap: anywhere;
     }
 
+    /*
+     * Dasbor Biomotor. Satu kartu per item; menumpuk satu kolom di layar sempit.
+     * Garis penuh dan putus-putus membedakan kanan dan kiri tanpa bergantung pada warna.
+     */
+    .sp-grid-biomotor {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    @media (min-width: 768px) {
+        .sp-grid-biomotor {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (min-width: 1100px) {
+        .sp-grid-biomotor {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+
+    .sp-kartu-biomotor {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .sp-kartu-biomotor-nama {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 800;
+    }
+
+    .sp-kartu-biomotor-meta,
+    .sp-kartu-biomotor-konteks,
+    .sp-kartu-biomotor-legenda {
+        margin: 0;
+        font-size: 12px;
+        color: var(--color-redup);
+    }
+
+    .sp-kartu-biomotor-angka {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 24px;
+    }
+
+    .sp-kartu-biomotor-angka .sp-nilai {
+        display: block;
+        font-size: 26px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+    }
+
+    .sp-kartu-biomotor-angka .sp-label,
+    .sp-kartu-biomotor-posisi .sp-label {
+        display: block;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--color-redup);
+        margin: 0 0 4px;
+    }
+
+    .sp-grafik {
+        width: 100%;
+        height: auto;
+        max-height: 96px;
+        display: block;
+    }
+
+    .sp-grafik-dasar {
+        stroke: var(--color-garis);
+        stroke-width: 1;
+    }
+
+    .sp-grafik-garis {
+        fill: none;
+        stroke: var(--color-seri-kini);
+        stroke-width: 2;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+    }
+
+    .sp-grafik-titik {
+        fill: var(--color-seri-kini);
+    }
+
+    .sp-grafik-garis[data-sisi='kiri'] {
+        stroke: var(--color-seri-lalu);
+        stroke-dasharray: 5 4;
+    }
+
+    .sp-grafik-titik[data-sisi='kiri'] {
+        fill: var(--color-kartu);
+        stroke: var(--color-seri-lalu);
+        stroke-width: 2;
+    }
+
+    .sp-kartu-biomotor-legenda {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 16px;
+    }
+
+    .sp-kartu-biomotor-rinci summary {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--color-aksen-tua);
+    }
+
+    .sp-kartu-biomotor-rinci dl {
+        margin: 0;
+        font-size: 13px;
+    }
+
+    .sp-kartu-biomotor-rinci dl > div {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 2px 12px;
+        padding: 4px 0;
+        border-bottom: 1px solid var(--color-garis-samar);
+    }
+
+    .sp-kartu-biomotor-rinci dt {
+        color: var(--color-redup);
+    }
+
+    .sp-kartu-biomotor-rinci dd {
+        margin: 0;
+        font-weight: 700;
+    }
+
+    .sp-kartu-biomotor-posisi ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        font-size: 13px;
+    }
+
+    .sp-kartu-biomotor-posisi li {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 2px 12px;
+        padding: 3px 0;
+    }
+
     /* ---- Lencana ---- */
     .sp-lencana {
         display: inline-block;

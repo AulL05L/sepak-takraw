@@ -40,7 +40,12 @@
         <nav class="sp-nav" aria-label="Navigasi utama">
             @can('viewTeam', App\Models\ReadinessEntry::class)
                 <a href="/dasbor" class="sp-nav-item"
-                   @if (request()->is('dasbor*')) aria-current="page" @endif>Hari ini</a>
+                   @if (request()->is('dasbor')) aria-current="page" @endif>Hari ini</a>
+            @endcan
+
+            @can('viewTeam', App\Models\TestResult::class)
+                <a href="/dasbor/biomotor" class="sp-nav-item"
+                   @if (request()->is('dasbor/biomotor')) aria-current="page" @endif>Biomotor</a>
             @endcan
 
             @can('viewAny', App\Models\Athlete::class)

@@ -6,6 +6,7 @@ use App\Http\Controllers\AthleteAccountController;
 use App\Http\Controllers\AthleteController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\Dashboard\BiomotorController;
 use App\Http\Controllers\Dashboard\TodayController;
 use App\Http\Controllers\Dev\QuickLoginController;
 use App\Http\Controllers\ReadinessController;
@@ -51,6 +52,9 @@ Route::middleware('auth')->group(function () {
 
         // Dasbor Hari Ini: kesiapan skuad, yang perlu perhatian di atas.
         Route::get('/dasbor', TodayController::class)->name('dasbor.hari-ini');
+
+        // Dasbor Biomotor: rerata tim per item tes dan trennya, tanpa peringkat dan skor gabungan.
+        Route::get('/dasbor/biomotor', BiomotorController::class)->name('dasbor.biomotor');
 
         Route::get('/atlet', [AthleteController::class, 'index'])->name('athletes.index');
         Route::get('/atlet/create', [AthleteController::class, 'create'])->name('athletes.create');

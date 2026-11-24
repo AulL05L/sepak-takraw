@@ -1,0 +1,289 @@
+<?php
+
+namespace App\Http\Controllers\Dashboard;
+
+use App\Http\Controllers\Controller;
+use App\Models\Athlete;
+use App\Models\TestItem;
+use App\Models\TestResult;
+use App\Support\Biomotor\Sparkline;
+use Carbon\Carbon;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Dasbor Biomotor: untuk tiap item tes, rerata tim pada sesi terakhir, selisihnya
+ * dari sesi sebelumnya, dan tren lintas sesi.
+ *
+ * Sengaja TIDAK ada di layar ini: peringkat atlet (kode atlet pun tidak muncul,
+ * hanya agregat), dan skor gabungan lintas item. Tiap item berdiri sendiri
+ * (K-18): squat dalam kilogram dan sprint dalam detik tidak berbagi sumbu.
+ *
+ * Nilai kosong adalah jeda, bukan nol. Hanya baris dengan value tidak null dari
+ * atlet aktif yang dibaca; atlet yang tidak ikut suatu sesi tidak punya baris,
+ * jadi ia tidak masuk rerata sesi itu. Seluruh data dimuat dalam dua query
+ * (item dan hasil), berapa pun jumlah atlet dan sesinya.
+ */
+class BiomotorController extends Controller
+{
+    private const SISI_KAKI = ['kanan', 'kiri'];
+
+    public function __invoke(): View
+    {
+        // Otorisasi sebelum satu baris pun dimuat.
+        $this->authorize('viewTeam', TestResult::class);
+
+        $item = TestItem::query()->orderByDesc('is_active')->orderBy('order')->get();
+
+        $baris = DB::table('test_results as r')
+            ->join('test_sessions as s', 's.id', '=', 'r.test_session_id')
+            ->join('athletes as a', 'a.id', '=', 'r.athlete_id')
+            ->where('a.is_active', true)
+            ->whereNotNull('r.value')
+            ->orderBy('s.test_date')
+            ->orderBy('s.id')
+            ->get([
+                'r.test_item_id', 'r.side', 'r.value', 'r.athlete_id', 'r.test_session_id',
+                's.test_date', 's.label', 'a.position',
+            ]);
+
+        // Sesi yang punya data atlet aktif, berurutan menurut tanggal.
+        $sesi = [];
+        foreach ($baris as $b) {
+            $sesi[$b->test_session_id] ??= [
+                'id' => (int) $b->test_session_id,
+                'tanggal' => Carbon::parse($b->test_date),
+                'label' => $b->label,
+            ];
+        }
+        $sesi = array_values($sesi);
+
+        $perItem = $baris->groupBy('test_item_id');
+
+        $kartu = [];
+        foreach ($item as $i) {
+            $data = $perItem->get($i->id);
+
+            // Item lama hanya tampil bila punya riwayat.
+            if (! $i->is_active && $data === null) {
+                continue;
+            }
+
+            $kartu[] = $this->kartu($i, $data?->all() ?? [], $sesi);
+        }
+
+        return view('dasbor.biomotor', [
+            'kartu' => $kartu,
+            'sesi' => $sesi,
+            'jumlahAtlet' => Athlete::query()->where('is_active', true)->count(),
+        ]);
+    }
+
+    /**
+     * @param  list<object>  $data  baris hasil item ini, urut menurut sesi
+     * @param  list<array{id: int, tanggal: Carbon, label: string}>  $sesi
+     * @return array<string, mixed>
+     */
+    private function kartu(TestItem $item, array $data, array $sesi): array
+    {
+        $sisi = $item->isBilateral() ? self::SISI_KAKI : [''];
+        $desimal = $item->unit === 'detik' ? 2 : 1;
+
+        // [sisi][sesi] => daftar nilai; rerata dihitung dari nilai nyata saja.
+        $nilai = [];
+        foreach ($data as $d) {
+            if (in_array($d->side, $sisi, true)) {
+                $nilai[$d->side][$d->test_session_id][] = (float) $d->value;
+            }
+        }
+
+        // Rerata per sesi per sisi: null berarti tidak ada pengukuran, bukan nol.
+        $perSesi = [];
+        foreach ($sesi as $s) {
+            foreach ($sisi as $k) {
+                $v = $nilai[$k][$s['id']] ?? [];
+                $perSesi[$s['id']][$k] = $v === [] ? null : array_sum($v) / count($v);
+            }
+        }
+
+        $sesiItem = array_values(array_filter(
+            $sesi,
+            fn (array $s) => count(array_filter($perSesi[$s['id']], fn ($v) => $v !== null)) > 0,
+        ));
+
+        $kartu = [
+            'id' => $item->id,
+            'nama' => $item->name,
+            'biomotor' => $item->biomotor,
+            'satuan' => $item->unit,
+            'aktif' => $item->is_active,
+            'tinggi_baik' => $item->higher_is_better,
+            'bilateral' => $item->isBilateral(),
+            'sisi' => $sisi,
+            'desimal' => $desimal,
+            'ada_data' => $sesiItem !== [],
+            'satu_sesi' => count($sesiItem) === 1,
+            'rerata' => array_fill_keys($sisi, null),
+            'jumlah' => 0,
+            'terakhir' => null,
+            'perubahan' => null,
+            'posisi' => [],
+            'grafik' => $this->grafik($item, $sisi, $sesi, $perSesi),
+            'per_sesi' => $perSesi,
+        ];
+
+        if ($sesiItem === []) {
+            return $kartu;
+        }
+
+        $terakhir = $sesiItem[count($sesiItem) - 1];
+        $kartu['terakhir'] = $terakhir;
+        $kartu['rerata'] = $perSesi[$terakhir['id']];
+
+        $nilaiTerakhir = array_values(array_filter(
+            $data,
+            fn ($d) => (int) $d->test_session_id === $terakhir['id'] && in_array($d->side, $sisi, true),
+        ));
+        $kartu['jumlah'] = count(array_unique(array_map(fn ($d) => $d->athlete_id, $nilaiTerakhir)));
+        $kartu['posisi'] = $this->perPosisi($nilaiTerakhir, $sisi);
+
+        if (count($sesiItem) >= 2) {
+            $sebelumnya = $sesiItem[count($sesiItem) - 2];
+            $kartu['sebelumnya'] = $sebelumnya;
+            $kartu['perubahan'] = $this->perubahan($item, $sisi, $desimal, $perSesi[$sebelumnya['id']], $perSesi[$terakhir['id']]);
+        }
+
+        return $kartu;
+    }
+
+    /**
+     * Selisih rerata dua sesi, dihitung dari angka yang sama dengan yang tampil
+     * (dibulatkan ke presisi tampilan), supaya angka dan kata tidak saling
+     * bertentangan: selisih yang tampil 0,00 selalu berarti "tetap".
+     *
+     * Arah dibaca dari higher_is_better item: turun bagi item rendah-baik adalah
+     * membaik, turun bagi item tinggi-baik adalah memburuk.
+     *
+     * @param  list<string>  $sisi
+     * @param  array<string, float|null>  $sebelum
+     * @param  array<string, float|null>  $kini
+     * @return array<string, array<string, mixed>>|null
+     */
+    private function perubahan(TestItem $item, array $sisi, int $desimal, array $sebelum, array $kini): ?array
+    {
+        $hasil = [];
+        foreach ($sisi as $k) {
+            if ($sebelum[$k] === null || $kini[$k] === null) {
+                continue;
+            }
+
+            $lalu = round($sebelum[$k], $desimal);
+            $selisih = round(round($kini[$k], $desimal) - $lalu, $desimal);
+
+            $arah = match (true) {
+                $selisih == 0.0 => 'tetap',
+                ($selisih > 0) === $item->higher_is_better => 'membaik',
+                default => 'memburuk',
+            };
+
+            $hasil[$k] = ['sebelumnya' => $lalu, 'selisih' => $selisih, 'naik' => $selisih > 0, 'arah' => $arah];
+        }
+
+        return $hasil === [] ? null : $hasil;
+    }
+
+    /**
+     * Rerata sesi terakhir per posisi, dengan jumlah atlet yang menyumbang nilai:
+     * rerata tiga orang bukan klaim yang sama dengan rerata dua belas orang.
+     *
+     * @param  list<object>  $data
+     * @param  list<string>  $sisi
+     * @return list<array<string, mixed>>
+     */
+    private function perPosisi(array $data, array $sisi): array
+    {
+        $urutan = array_flip(Athlete::POSITIONS);
+        $kelompok = [];
+        foreach ($data as $d) {
+            $kelompok[$d->position ?? ''][] = $d;
+        }
+        uksort($kelompok, fn ($a, $b) => ($urutan[$a] ?? 99) <=> ($urutan[$b] ?? 99) ?: strcmp((string) $a, (string) $b));
+
+        $hasil = [];
+        foreach ($kelompok as $posisi => $baris) {
+            $rerata = [];
+            foreach ($sisi as $k) {
+                $v = array_map(fn ($d) => (float) $d->value, array_filter($baris, fn ($d) => $d->side === $k));
+                $rerata[$k] = $v === [] ? null : array_sum($v) / count($v);
+            }
+
+            $hasil[] = [
+                'posisi' => (string) $posisi,
+                'label' => $posisi === '' ? 'Tanpa posisi' : ucfirst($posisi),
+                'jumlah' => count(array_unique(array_map(fn ($d) => $d->athlete_id, $baris))),
+                'rerata' => $rerata,
+            ];
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Titik grafik per sisi pada sumbu sesi yang dipakai bersama seluruh kartu.
+     * Sesi tanpa pengukuran menjadi titik kosong (nilai dan y null) yang memutus
+     * garis. Skala memakai rentang item itu sendiri; kanan dan kiri berbagi satu
+     * skala supaya selisihnya terbaca.
+     *
+     * @param  list<string>  $sisi
+     * @param  list<array{id: int, tanggal: Carbon, label: string}>  $sesi
+     * @param  array<int, array<string, float|null>>  $perSesi
+     * @return array{garis: array<string, list<array<string, mixed>>>, ruas: array<string, list<string>>}
+     */
+    private function grafik(TestItem $item, array $sisi, array $sesi, array $perSesi): array
+    {
+        $semua = [];
+        foreach ($perSesi as $perSisi) {
+            foreach ($perSisi as $v) {
+                if ($v !== null) {
+                    $semua[] = $v;
+                }
+            }
+        }
+        $min = $semua === [] ? 0.0 : min($semua);
+        $maks = $semua === [] ? 0.0 : max($semua);
+
+        $garis = [];
+        $ruas = [];
+        foreach ($sisi as $k) {
+            $garis[$k] = [];
+            $ruas[$k] = [];
+            $jalan = [];
+
+            foreach ($sesi as $n => $s) {
+                $v = $perSesi[$s['id']][$k] ?? null;
+                $x = Sparkline::x($n, count($sesi));
+
+                if ($v === null) {
+                    $garis[$k][] = ['sesi_id' => $s['id'], 'nilai' => null, 'baik' => null, 'x' => $x, 'y' => null];
+                    if (count($jalan) >= 2) {
+                        $ruas[$k][] = implode(' ', $jalan);
+                    }
+                    $jalan = [];
+
+                    continue;
+                }
+
+                $baik = Sparkline::baik($v, $min, $maks, $item->higher_is_better);
+                $y = Sparkline::y($baik);
+                $garis[$k][] = ['sesi_id' => $s['id'], 'nilai' => $v, 'baik' => $baik, 'x' => $x, 'y' => $y];
+                $jalan[] = $x.','.$y;
+            }
+
+            if (count($jalan) >= 2) {
+                $ruas[$k][] = implode(' ', $jalan);
+            }
+        }
+
+        return ['garis' => $garis, 'ruas' => $ruas];
+    }
+}
