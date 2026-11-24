@@ -39,6 +39,8 @@ Thumbs.db
 *.xlsm
 *.csv
 !database/factories/*.csv
+# Contoh buatan (kode dan angka karangan) untuk test perintah verifikasi
+!tests/fixtures/*.csv
 
 # Ruang kerja subagent-driven-development (scratch, jangan di-commit)
 /.superpowers/
