@@ -36,8 +36,8 @@
     @endif
 
         @foreach ($butir as $item)
-            <section class="sp-kartu" aria-labelledby="butir-{{ $item->id }}">
-                <h2 id="butir-{{ $item->id }}" class="sp-kepala-bagian">{{ $item->name }} <span class="sp-redup">({{ $item->unit }})</span></h2>
+            <section class="sp-kartu" aria-labelledby="hasil-butir-{{ $item->id }}">
+                <h2 id="hasil-butir-{{ $item->id }}" class="sp-kepala-bagian">{{ $item->name }} <span class="sp-redup">({{ $item->unit }})</span></h2>
                 @if ($item->isBilateral())
                     <div class="mt-3 grid gap-4 sm:grid-cols-2">
                         @foreach (['kanan' => 'Kanan', 'kiri' => 'Kiri'] as $sisi => $judul)

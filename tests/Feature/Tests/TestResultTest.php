@@ -11,6 +11,7 @@ use App\Models\TestItem;
 use App\Models\TestResult;
 use App\Models\TestSession;
 use App\Models\User;
+use App\Support\Tests\CalculatorFactory;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -223,7 +224,7 @@ class TestResultTest extends TestCase
 
     public function test_hasil_sesi_lain_tidak_tercampur(): void
     {
-        $lain = TestSession::factory()->create(['label' => 'Tes lain']);
+        $lain = TestSession::factory()->create(['test_date' => '2026-11-19', 'label' => 'Tes lain']);
         $this->beratMasuk(70.0, sesi: $lain);
 
         // Berat ada di sesi lain, jadi baris sesi ini tetap tertunda.
@@ -259,7 +260,8 @@ class TestResultTest extends TestCase
         foreach ([Role::Manajemen, Role::Atlet] as $peran) {
             $pengguna = User::factory()->role($peran)->create(['athlete_id' => $peran === Role::Atlet ? $this->atlet->id : null]);
 
-            $this->actingAs($pengguna)->post($this->alamat(), [])->assertForbidden();
+            // Badan tidak valid: bila authorize() FormRequest hilang, ini menjadi 422.
+            $this->actingAs($pengguna)->post($this->alamat(), ['hasil' => 'bukan-array'])->assertForbidden();
         }
     }
 
@@ -293,31 +295,105 @@ class TestResultTest extends TestCase
 
     // ---- Hitung ulang: idempoten, sempit, jujur saat gagal ----
 
-    public function test_menyimpan_berat_dua_kali_tidak_menggandakan_audit(): void
+    public function test_menyimpan_ulang_berat_tanpa_perubahan_tidak_menggandakan_audit(): void
     {
         $this->simpanRast();
         $berat = $this->beratMasuk(67.8);
-        $berat->update(['weight_kg' => 68.5]);
         $berat->save();
+        Anthropometric::query()->sole()->save();
 
         $this->assertSame(1, AuditLog::query()->where('action', 'tes.rast_dihitung_ulang')->count());
     }
 
-    public function test_hitung_ulang_tidak_menyentuh_baris_yang_sudah_punya_nilai(): void
+    public function test_hitung_ulang_saat_berat_baru_dibuat_tidak_menyentuh_baris_bernilai(): void
+    {
+        // Baris sudah bernilai (ditanam 999) sebelum antropometri ada: pembuatan
+        // berat hanya mengisi baris null, jadi baris ini tidak disentuh.
+        TestResult::factory()->create([
+            'test_session_id' => $this->sesi->id,
+            'athlete_id' => $this->atlet->id,
+            'test_item_id' => $this->rast->id,
+            'inputs' => ['times' => self::WAKTU],
+            'value' => 999,
+            'extra' => ['powers' => []],
+        ]);
+
+        $this->beratMasuk(67.8);
+
+        $this->assertSame('999.00', TestResult::query()->sole()->value);
+        $this->assertSame(0, AuditLog::query()->where('action', 'tes.rast_dihitung_ulang')->count());
+    }
+
+    public function test_berat_dikoreksi_menghitung_ulang_rast_yang_sudah_terisi(): void
+    {
+        $this->beratMasuk(67.8);
+        $this->simpanRast();
+        $sebelum = TestResult::query()->sole();
+        $this->assertEqualsWithDelta(622.448, $sebelum->extra['powers'][0], 0.001);
+
+        // Instans segar, seperti permintaan web: berat salah ketik dikoreksi.
+        Anthropometric::query()->sole()->update(['weight_kg' => 76.8]);
+
+        $sesudah = TestResult::query()->sole();
+        $diharapkan = CalculatorFactory::for(CalcType::Rast)->compute(['times' => self::WAKTU], 76.8);
+        $this->assertNotSame($sebelum->value, $sesudah->value);
+        $this->assertSame(number_format($diharapkan['value'], 2, '.', ''), $sesudah->value);
+        // 76,8 x 1225 / 5,11^3 = 705,07 (sebelumnya 622,45 dari 67,8 kg).
+        $this->assertEqualsWithDelta(705.07, $sesudah->extra['powers'][0], 0.01);
+
+        $log = AuditLog::query()->where('action', 'tes.rast_dihitung_ulang')->latest('id')->first();
+        $this->assertSame('berat_berubah', $log->context['sebab']);
+        $this->assertSame(1, $log->context['dihitung_ulang']);
+        $this->assertSame(0, $log->context['baru_terisi']);
+    }
+
+    public function test_audit_pembuatan_berat_membedakan_baris_baru_terisi(): void
+    {
+        $this->simpanRast();
+        $this->beratMasuk(67.8);
+
+        $log = AuditLog::query()->where('action', 'tes.rast_dihitung_ulang')->sole();
+        $this->assertSame('berat_baru', $log->context['sebab']);
+        $this->assertSame(1, $log->context['baru_terisi']);
+        $this->assertSame(0, $log->context['dihitung_ulang']);
+    }
+
+    public function test_mengubah_tinggi_saja_tidak_mengubah_apa_pun(): void
     {
         $this->beratMasuk(67.8);
         $this->simpanRast();
         $nilai = TestResult::query()->sole()->value;
+        $audit = AuditLog::query()->count();
 
-        Anthropometric::query()->sole()->update(['weight_kg' => 90.0]);
+        Anthropometric::query()->sole()->update(['height_cm' => 181]);
 
         $this->assertSame($nilai, TestResult::query()->sole()->value);
+        $this->assertSame($audit, AuditLog::query()->count());
+    }
+
+    public function test_gerbang_berat_berubah_baris_null_tidak_disentuh_saat_hanya_tinggi_berubah(): void
+    {
+        // Berat sudah ada; baris null ditanam kemudian. Hanya gerbang wasChanged
+        // yang mencegah observer mengisinya saat tinggi saja yang diubah.
+        $this->beratMasuk(67.8);
+        TestResult::factory()->create([
+            'test_session_id' => $this->sesi->id,
+            'athlete_id' => $this->atlet->id,
+            'test_item_id' => $this->rast->id,
+            'inputs' => ['times' => self::WAKTU],
+            'value' => null,
+            'extra' => ['alasan' => 'berat_belum_diisi'],
+        ]);
+
+        Anthropometric::query()->sole()->update(['height_cm' => 181]);
+
+        $this->assertNull(TestResult::query()->sole()->value);
         $this->assertSame(0, AuditLog::query()->where('action', 'tes.rast_dihitung_ulang')->count());
     }
 
     public function test_hitung_ulang_tidak_menyentuh_sesi_atau_atlet_lain(): void
     {
-        $lain = TestSession::factory()->create();
+        $lain = TestSession::factory()->create(['test_date' => '2026-11-18']);
         $atletLain = Athlete::factory()->create();
         $this->simpanRast(sesi: $lain);
         $this->simpanRast(atlet: $atletLain);
