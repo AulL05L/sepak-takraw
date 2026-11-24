@@ -21,8 +21,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Nilai kosong adalah jeda, bukan nol. Hanya baris dengan value tidak null dari
  * atlet aktif yang dibaca; atlet yang tidak ikut suatu sesi tidak punya baris,
- * jadi ia tidak masuk rerata sesi itu. Seluruh data dimuat dalam dua query
- * (item dan hasil), berapa pun jumlah atlet dan sesinya.
+ * jadi ia tidak masuk rerata sesi itu. Seluruh data dimuat dalam tiga query
+ * (item, hasil, dan jumlah atlet aktif), berapa pun jumlah atlet, sesi, dan item.
  */
 class BiomotorController extends Controller
 {
@@ -101,10 +101,12 @@ class BiomotorController extends Controller
 
         // Rerata per sesi per sisi: null berarti tidak ada pengukuran, bukan nol.
         $perSesi = [];
+        $nSesi = [];
         foreach ($sesi as $s) {
             foreach ($sisi as $k) {
                 $v = $nilai[$k][$s['id']] ?? [];
                 $perSesi[$s['id']][$k] = $v === [] ? null : array_sum($v) / count($v);
+                $nSesi[$s['id']][$k] = count($v);
             }
         }
 
@@ -133,6 +135,7 @@ class BiomotorController extends Controller
             'posisi' => [],
             'grafik' => $this->grafik($item, $sisi, $sesi, $perSesi),
             'per_sesi' => $perSesi,
+            'n_sesi' => $nSesi,
         ];
 
         if ($sesiItem === []) {

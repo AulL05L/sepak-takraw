@@ -10,7 +10,7 @@
         $bagian = [];
         foreach ($k['sisi'] as $sisi) {
             $v = $k['per_sesi'][$s['id']][$sisi] ?? null;
-            $teks = $v === null ? 'tidak diuji' : $f($v, $d).' '.$satuan;
+            $teks = $v === null ? 'tidak diuji' : $f($v, $d).' '.$satuan.' ('.$k['n_sesi'][$s['id']][$sisi].' atlet)';
             $bagian[] = ($namaSisi[$sisi] !== '' ? $namaSisi[$sisi].' ' : '').$teks;
         }
         $barisSesi[] = ['tanggal' => $s['tanggal']->translatedFormat('j M Y'), 'isi' => implode(' · ', $bagian)];
@@ -57,19 +57,27 @@
             @if ($k['satu_sesi'])
                 <strong>baru satu sesi</strong>, belum ada pembanding.
             @else
-                @php
-                    $pasang = min($k['pasang']);
-                    $tglLalu = $k['sebelumnya']['tanggal']->translatedFormat('j M Y');
-                @endphp
-                @if ($k['perubahan'] === null)
-                    Tanpa perubahan: hanya {{ $pasang }} atlet yang ikut kedua sesi ({{ $tglLalu }} dan sesi terakhir), minimal 2.
-                @else
-                    Perubahan dibanding {{ $tglLalu }}, dihitung dari {{ $pasang }} atlet yang ikut kedua sesi.
-                    @if ($pasang !== $k['jumlah'])
-                        Perubahan dihitung hanya dari atlet yang mengikuti kedua sesi.
+                @php $tglLalu = $k['sebelumnya']['tanggal']->translatedFormat('j M Y'); @endphp
+                @foreach ($k['sisi'] as $sisi)
+                    @php
+                        $pasang = $k['pasang'][$sisi];
+                        $label = $namaSisi[$sisi] !== '' ? $namaSisi[$sisi].': ' : '';
+                        $nSisi = $k['n_sesi'][$k['terakhir']['id']][$sisi];
+                    @endphp
+                    <br>
+                    @if (isset($k['perubahan'][$sisi]))
+                        {{ $label }}Perubahan dibanding {{ $tglLalu }}, dihitung dari {{ $pasang }} atlet yang ikut kedua sesi.
+                        @if ($pasang !== $nSisi)
+                            Perubahan dihitung hanya dari atlet yang mengikuti kedua sesi.
+                        @endif
+                    @elseif ($pasang === 0)
+                        {{ $label }}Tanpa perubahan: tidak ada atlet yang ikut kedua sesi ({{ $tglLalu }} dan sesi terakhir).
+                    @else
+                        {{ $label }}Tanpa perubahan: hanya {{ $pasang }} atlet yang ikut kedua sesi ({{ $tglLalu }} dan sesi terakhir), minimal 2.
                     @endif
-                @endif
+                @endforeach
             @endif
+            <br>Garis menggunakan semua atlet yang hadir di tiap sesi (jumlahnya di bawah); perubahan hanya memakai atlet yang ikut kedua sesi.
         </p>
 
         <svg class="sp-grafik" viewBox="0 0 {{ Sparkline::LEBAR }} {{ Sparkline::TINGGI }}" role="img"

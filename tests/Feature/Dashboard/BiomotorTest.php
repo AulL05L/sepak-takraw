@@ -471,33 +471,98 @@ class BiomotorTest extends TestCase
         $this->buka()->assertOk()->assertSee('Belum ada hasil tes');
     }
 
-    public function test_jumlah_query_tidak_tumbuh_bersama_jumlah_atlet_dan_sesi(): void
+    public function test_n_per_sesi_tampil_di_daftar_dan_di_judul_svg_dan_ikut_berubah(): void
     {
-        $items = collect(range(1, 3))->map(fn ($i) => $this->item('Item '.$i));
-        $sesi = collect(['2026-08-01', '2026-09-01'])->map(fn ($t) => $this->sesi($t));
-        $this->isi(2, $items, $sesi);
-        $kecil = $this->hitungQuery();
+        $sprint = $this->item('Sprint 20 m', false, ['unit' => 'detik']);
+        $awal = $this->sesi('2026-09-01');
+        $akhir = $this->sesi('2026-10-01');
+        $atlet = [$this->atlet('A01'), $this->atlet('A02'), $this->atlet('A03')];
+        foreach ([3.30, 3.40, 3.50] as $i => $nilai) {
+            $this->hasil($awal, $atlet[$i], $sprint, $nilai);
+        }
+        $this->hasil($akhir, $atlet[0], $sprint, 3.30);
+        $this->hasil($akhir, $atlet[1], $sprint, 3.40);
 
-        $sesi = $sesi->merge(collect(['2026-10-01', '2026-11-01'])->map(fn ($t) => $this->sesi($t)));
-        $this->isi(10, $items, $sesi);
-        $besar = $this->hitungQuery();
+        $isi = $this->buka()->assertOk()->getContent();
 
-        $this->assertSame($kecil, $besar);
+        // Muncul di daftar teks (3 atlet lalu 2 atlet) dan di judul SVG; dua kemunculan tiap angka.
+        $this->assertSame(2, substr_count($isi, '(3 atlet)'));
+        $this->assertSame(2, substr_count($isi, '(2 atlet)'));
+        $this->assertStringContainsString('menggunakan semua atlet yang hadir di tiap sesi', $isi);
+        $this->assertMatchesRegularExpression('/<title[^>]*>[^<]*\(3 atlet\)[^<]*\(2 atlet\)/', $isi);
     }
 
-    private function isi(int $jumlah, $items, $sesi): void
+    public function test_pasangan_bilateral_tampil_per_sisi_dan_sisi_asimetris_dijelaskan(): void
     {
-        for ($i = 0; $i < $jumlah; $i++) {
-            $atlet = Athlete::query()->where('code', 'Q'.$i)->first() ?? $this->atlet('Q'.$i, ['smash', 'umpan', 'tekong'][$i % 3]);
-            foreach ($sesi as $s) {
-                foreach ($items as $it) {
-                    TestResult::query()->firstOrCreate(
-                        ['test_session_id' => $s->id, 'athlete_id' => $atlet->id, 'test_item_id' => $it->id, 'side' => ''],
-                        ['value' => 50 + $i, 'inputs' => ['nilai' => 50 + $i]],
-                    );
+        $item = $this->item('1 Leg Balance', true, ['unit' => 'detik', 'is_bilateral' => true]);
+        $awal = $this->sesi('2026-09-01');
+        $akhir = $this->sesi('2026-10-01');
+        foreach (['A01' => 30, 'A02' => 34] as $kode => $kanan) {
+            $a = $this->atlet($kode);
+            // Kanan diukur di kedua sesi; kiri hanya di sesi terakhir.
+            $this->hasil($awal, $a, $item, $kanan, 'kanan');
+            $this->hasil($akhir, $a, $item, $kanan + 2, 'kanan');
+            $this->hasil($akhir, $a, $item, 40, 'kiri');
+        }
+
+        $respons = $this->buka()->assertOk();
+        $kartu = $this->kartu($respons, '1 Leg Balance');
+
+        $this->assertSame(['kanan' => 2, 'kiri' => 0], $kartu['pasang']);
+        $this->assertSame(['kanan'], array_keys($kartu['perubahan']));
+        $respons->assertSee('Kanan: Perubahan dibanding', false)
+            ->assertSee('dihitung dari 2 atlet yang ikut kedua sesi')
+            ->assertSee('Kiri: Tanpa perubahan: tidak ada atlet yang ikut kedua sesi')
+            ->assertDontSee('dari 0 atlet');
+        $this->assertSame(1, substr_count($respons->getContent(), 'data-perubahan='));
+    }
+
+    /**
+     * Mengisi satu item untuk sekumpulan atlet dan sesi. Atlet pertama selalu
+     * mendapat nilai null pada sesi pertama (jeda, bukan nol).
+     */
+    private function isiItem(TestItem $item, array $atlet, array $sesi): void
+    {
+        foreach ($sesi as $n => $s) {
+            foreach ($atlet as $i => $a) {
+                foreach ($item->isBilateral() ? ['kanan', 'kiri'] : [''] as $sisi) {
+                    $this->hasil($s, $a, $item, $n === 0 && $i === 0 ? null : 50 + $i + $n, $sisi);
                 }
             }
         }
+    }
+
+    public function test_jumlah_query_mutlak_tiga_dan_tidak_tumbuh_dengan_item_atlet_atau_sesi(): void
+    {
+        $biasa = $this->item('Item biasa');
+        $bilateral = $this->item('Item bilateral', true, ['is_bilateral' => true]);
+        $lama = $this->item('Item lama', false, ['is_active' => false]);
+        $atlet = [$this->atlet('Q1'), $this->atlet('Q2', 'tekong'), $this->atlet('Q3', 'umpan', ['is_active' => false])];
+        $sesi = [$this->sesi('2026-08-01'), $this->sesi('2026-09-01')];
+        foreach ([$biasa, $bilateral, $lama] as $i) {
+            $this->isiItem($i, $atlet, $sesi);
+        }
+
+        // Tiga query: item, hasil (digabung dengan sesi dan atlet aktif), dan jumlah atlet aktif.
+        $this->assertSame(3, $this->hitungQuery());
+
+        // Tambah item (biasa dan bilateral), atlet, dan sesi: tetap tiga.
+        $tambahan = [$this->item('Item biasa 2'), $this->item('Item bilateral 2', true, ['is_bilateral' => true]), $this->item('Item biasa 3')];
+        $atlet = array_merge($atlet, [$this->atlet('Q4'), $this->atlet('Q5', 'tekong'), $this->atlet('Q6', 'smash')]);
+        $sesi = array_merge($sesi, [$this->sesi('2026-10-01'), $this->sesi('2026-11-01')]);
+        foreach (array_merge([$biasa, $bilateral], $tambahan) as $i) {
+            foreach ($sesi as $n => $s) {
+                foreach ($atlet as $k => $a) {
+                    foreach ($i->isBilateral() ? ['kanan', 'kiri'] : [''] as $sisi) {
+                        TestResult::query()->firstOrCreate(
+                            ['test_session_id' => $s->id, 'athlete_id' => $a->id, 'test_item_id' => $i->id, 'side' => $sisi],
+                            ['value' => 50 + $k + $n, 'inputs' => ['nilai' => 1]],
+                        );
+                    }
+                }
+            }
+        }
+        $this->assertSame(3, $this->hitungQuery());
     }
 
     private function hitungQuery(): int

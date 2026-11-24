@@ -27,9 +27,9 @@
         <p class="sp-pesan mt-6">Belum ada hasil tes dari atlet aktif.</p>
     @else
         <p class="sp-bantuan mt-2">
-            Rerata dari {{ $jumlahAtlet }} atlet aktif, {{ count($sesi) }} sesi tes
+            Skuad punya {{ $jumlahAtlet }} atlet aktif dan {{ count($sesi) }} sesi tes
             (terakhir {{ end($sesi)['tanggal']->translatedFormat('j F Y') }}).
-            Atlet yang tidak ikut suatu sesi tidak dihitung pada sesi itu.
+            Tiap rerata hanya memakai atlet yang punya nilai pada sesi itu; jumlahnya tertulis di setiap kartu.
         </p>
 
         <div class="sp-grid-biomotor mt-6">
