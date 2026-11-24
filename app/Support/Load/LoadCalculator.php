@@ -52,6 +52,22 @@ class LoadCalculator
      */
     public static function dailyLoads(Athlete $athlete, CarbonInterface $from, CarbonInterface $to): array
     {
+        return self::dailyLoadsForMany([$athlete->id], $from, $to)[$athlete->id];
+    }
+
+    /**
+     * Sama dengan dailyLoads() untuk banyak atlet sekaligus, dengan jumlah query
+     * tetap (dua) berapa pun jumlah atlet: dasbor tim memanggilnya sekali, bukan
+     * sekali per atlet. Aturan hitungnya satu dan sama; dailyLoads() hanya
+     * membungkus method ini untuk satu atlet.
+     *
+     * @param  array<int, int>  $athleteIds
+     * @return array<int, array<string, int>> id atlet => beban harian (deret penuh, nol ikut)
+     *
+     * @throws InvalidArgumentException jika $from jatuh setelah $to.
+     */
+    public static function dailyLoadsForMany(array $athleteIds, CarbonInterface $from, CarbonInterface $to): array
+    {
         $awal = self::hariWib($from);
         $akhir = self::hariWib($to);
 
@@ -59,13 +75,22 @@ class LoadCalculator
             throw new InvalidArgumentException('Jendela beban terbalik: tanggal awal setelah tanggal akhir.');
         }
 
-        $beban = [];
+        $kosong = [];
         for ($hari = $awal->copy(); $hari->lte($akhir); $hari->addDay()) {
-            $beban[$hari->toDateString()] = 0;
+            $kosong[$hari->toDateString()] = 0;
+        }
+
+        $beban = [];
+        foreach ($athleteIds as $id) {
+            $beban[$id] = $kosong;
+        }
+
+        if ($athleteIds === []) {
+            return $beban;
         }
 
         $baris = SessionParticipation::query()
-            ->where('athlete_id', $athlete->id)
+            ->whereIn('athlete_id', $athleteIds)
             ->whereHas('session', function ($query) use ($awal, $akhir): void {
                 $query->whereDate('session_date', '>=', $awal->toDateString())
                     ->whereDate('session_date', '<=', $akhir->toDateString());
@@ -79,7 +104,7 @@ class LoadCalculator
             }
 
             $tanggal = $partisipasi->session->session_date->toDateString();
-            $beban[$tanggal] += self::sessionLoad($partisipasi->session->duration_minutes, $partisipasi->rpe);
+            $beban[$partisipasi->athlete_id][$tanggal] += self::sessionLoad($partisipasi->session->duration_minutes, $partisipasi->rpe);
         }
 
         return $beban;

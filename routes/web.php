@@ -6,6 +6,7 @@ use App\Http\Controllers\AthleteAccountController;
 use App\Http\Controllers\AthleteController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\Dashboard\TodayController;
 use App\Http\Controllers\Dev\QuickLoginController;
 use App\Http\Controllers\ReadinessController;
 use App\Http\Controllers\ReadinessOnBehalfController;
@@ -47,6 +48,9 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('password.changed')->group(function () {
         Route::view('/beranda', 'beranda')->name('beranda');
+
+        // Dasbor Hari Ini: kesiapan skuad, yang perlu perhatian di atas.
+        Route::get('/dasbor', TodayController::class)->name('dasbor.hari-ini');
 
         Route::get('/atlet', [AthleteController::class, 'index'])->name('athletes.index');
         Route::get('/atlet/create', [AthleteController::class, 'create'])->name('athletes.create');

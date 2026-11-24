@@ -12,12 +12,7 @@
         <p class="mt-1">Mengisi atas nama atlet <strong>{{ $untukAtlet->code }}</strong>.</p>
     @endif
 
-    @unless ($ambangBerujukan)
-        <p class="sp-pesan sp-pesan-ingat mt-4">
-            Ambang warna masih sementara: belum berujukan literatur dan belum dikonfirmasi pelatih.
-            Anggap warna hanya sebagai petunjuk awal.
-        </p>
-    @endunless
+    @include('readiness._ambang-sementara')
 
     @if ($errors->any())
         <div class="sp-pesan sp-pesan-galat mt-4">

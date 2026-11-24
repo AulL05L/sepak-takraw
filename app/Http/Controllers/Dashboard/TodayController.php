@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Http\Controllers\Dashboard;
+
+use App\Actions\Readiness\RecordReadinessEntry;
+use App\Enums\ReadinessStatus;
+use App\Http\Controllers\Controller;
+use App\Models\Athlete;
+use App\Models\ReadinessEntry;
+use App\Models\Setting;
+use App\Support\Load\LoadCalculator;
+use Illuminate\Contracts\View\View;
+
+/**
+ * Dasbor Hari Ini: kesiapan seluruh skuad pada hari WIB ini.
+ *
+ * Urutan baris: merah, kuning, belum isi, belum ada baseline, hijau. Yang belum
+ * mengisi adalah ketidaktahuan, dan ketidaktahuan layak mendapat perhatian lebih
+ * dulu daripada yang sudah diketahui aman. Dalam satu kelompok urutannya menurut
+ * kode atlet, supaya daftar tidak berganti susunan antar muat ulang.
+ *
+ * D-1: kolom status yang dipakai ditentukan Policy (viewComplaints), bukan
+ * peran. Pembaca tanpa hak itu menerima status_tanpa_keluhan untuk warna,
+ * hitungan, DAN urutan; selisihnya dengan status penuh akan membocorkan siapa
+ * yang melapor keluhan. Catatan keluhan tidak pernah dimasukkan ke data baris
+ * mereka.
+ */
+class TodayController extends Controller
+{
+    /** Atlet yang belum punya entri hari ini. Bukan nilai ReadinessStatus. */
+    private const BELUM_ISI = 'belum_isi';
+
+    /** Urutan kelompok, terkecil tampil paling atas. */
+    private const URUTAN = [
+        ReadinessStatus::Merah->value => 0,
+        ReadinessStatus::Kuning->value => 1,
+        self::BELUM_ISI => 2,
+        ReadinessStatus::BelumAdaBaseline->value => 3,
+        ReadinessStatus::Hijau->value => 4,
+    ];
+
+    private const JENDELA_BEBAN_HARI = 7;
+
+    public function __invoke(): View
+    {
+        // Otorisasi sebelum satu baris pun dimuat.
+        $this->authorize('viewTeam', ReadinessEntry::class);
+
+        $hariIni = RecordReadinessEntry::hariIni();
+        $pengguna = request()->user();
+
+        // Hanya atlet aktif: yang nonaktif tidak muncul dan tidak ikut hitungan apa pun.
+        $atlet = Athlete::query()->where('is_active', true)->orderBy('code')->get();
+
+        $entri = ReadinessEntry::query()
+            ->whereIn('athlete_id', $atlet->modelKeys())
+            ->whereDate('entry_date', $hariIni->toDateString())
+            ->get()
+            ->keyBy('athlete_id');
+
+        $beban = LoadCalculator::dailyLoadsForMany(
+            $atlet->modelKeys(),
+            $hariIni->copy()->subDays(self::JENDELA_BEBAN_HARI - 1),
+            $hariIni,
+        );
+
+        $baris = $atlet->map(function (Athlete $a) use ($entri, $beban, $pengguna): array {
+            $entriAtlet = $entri->get($a->id);
+            $bolehKeluhan = $pengguna->can('viewComplaints', [ReadinessEntry::class, $a]);
+
+            $status = match (true) {
+                $entriAtlet === null => null,
+                $bolehKeluhan => $entriAtlet->status,
+                default => $entriAtlet->status_tanpa_keluhan,
+            };
+
+            $kunci = $status?->value ?? self::BELUM_ISI;
+
+            $baris = [
+                'id' => $a->id,
+                'kode' => $a->code,
+                'status' => $kunci,
+                'label' => $status?->label() ?? 'Belum mengisi',
+                'skor' => $entriAtlet?->score,
+                'beban' => array_sum($beban[$a->id]),
+            ];
+
+            // Kunci keluhan hanya ada bila pembaca berhak; bagi yang lain ia tidak ada sama sekali.
+            if ($bolehKeluhan && $entriAtlet?->complaint) {
+                $baris['keluhan'] = $entriAtlet->complaint_note ?: 'Melapor keluhan fisik';
+            }
+
+            return $baris;
+        })
+            ->sortBy([
+                fn (array $a, array $b) => self::URUTAN[$a['status']] <=> self::URUTAN[$b['status']],
+                fn (array $a, array $b) => strcmp($a['kode'], $b['kode']),
+            ])
+            ->values()
+            ->all();
+
+        $total = array_fill_keys(array_keys(self::URUTAN), 0);
+        foreach ($baris as $b) {
+            $total[$b['status']]++;
+        }
+        $total['semua'] = count($baris);
+
+        return view('dasbor.hari-ini', [
+            'tanggal' => $hariIni,
+            'baris' => $baris,
+            'total' => $total,
+            'ambangBerujukan' => (bool) Setting::get('readiness.ambang_berujukan', false),
+        ]);
+    }
+}

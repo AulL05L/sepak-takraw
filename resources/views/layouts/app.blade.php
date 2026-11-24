@@ -38,6 +38,11 @@
 
     <div class="sp-badan">
         <nav class="sp-nav" aria-label="Navigasi utama">
+            @can('viewTeam', App\Models\ReadinessEntry::class)
+                <a href="/dasbor" class="sp-nav-item"
+                   @if (request()->is('dasbor*')) aria-current="page" @endif>Hari ini</a>
+            @endcan
+
             @can('viewAny', App\Models\Athlete::class)
                 <a href="/atlet" class="sp-nav-item"
                    @if (request()->is('atlet*')) aria-current="page" @endif>Atlet</a>

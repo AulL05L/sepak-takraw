@@ -56,6 +56,16 @@ class ReadinessEntryPolicy
     }
 
     /**
+     * Dasbor Hari Ini: kesiapan seluruh skuad per atlet. Pelatih fisik dan
+     * pelatih teknik, sama seperti daftar atlet. Manajemen tidak: dasbor ini
+     * per atlet, bukan agregat, dan manajemen tidak punya akses ke roster.
+     */
+    public function viewTeam(User $user): bool
+    {
+        return $user->role->viewsAthleteRoster();
+    }
+
+    /**
      * D-1: boleh melihat keluhan (data kesehatan) atlet ini? Pelatih fisik dan
      * atlet pemilik, ya. Pelatih teknik tidak, sehingga ia hanya menerima
      * status_tanpa_keluhan.
