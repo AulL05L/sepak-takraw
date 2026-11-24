@@ -403,6 +403,11 @@ class AthleteDetailTest extends TestCase
         $kecil = Athlete::factory()->create();
         $this->entri($kecil, '2026-11-23', ReadinessStatus::Hijau);
         $this->hasil($kecil, $this->item('Item kecil'), '2026-09-01', 10);
+        // Riwayat lebih dari 28 hari membuat ACWR menempuh jalur query penuh.
+        $lama = TrainingSession::factory()->create(['session_date' => '2026-09-01', 'duration_minutes' => 60]);
+        SessionParticipation::factory()->create(['training_session_id' => $lama->id, 'athlete_id' => $kecil->id, 'attendance' => Attendance::Hadir, 'rpe' => 6]);
+        $baru = TrainingSession::factory()->create(['session_date' => '2026-11-20', 'duration_minutes' => 60]);
+        SessionParticipation::factory()->create(['training_session_id' => $baru->id, 'athlete_id' => $kecil->id, 'attendance' => Attendance::Hadir, 'rpe' => 6]);
         $dasar = $hitung($kecil);
 
         $besar = Athlete::factory()->create();
@@ -417,10 +422,10 @@ class AthleteDetailTest extends TestCase
                 }
             }
         }
-        $sesi = TrainingSession::factory()->create(['session_date' => '2026-11-20', 'duration_minutes' => 60]);
-        SessionParticipation::factory()->create(['training_session_id' => $sesi->id, 'athlete_id' => $besar->id, 'attendance' => Attendance::Hadir, 'rpe' => 6]);
+        SessionParticipation::factory()->create(['training_session_id' => $lama->id, 'athlete_id' => $besar->id, 'attendance' => Attendance::Hadir, 'rpe' => 6]);
+        SessionParticipation::factory()->create(['training_session_id' => $baru->id, 'athlete_id' => $besar->id, 'attendance' => Attendance::Hadir, 'rpe' => 6]);
 
         $this->assertSame($dasar, $hitung($besar));
-        $this->assertLessThanOrEqual(7, $dasar);
+        $this->assertLessThanOrEqual(9, $dasar);
     }
 }
