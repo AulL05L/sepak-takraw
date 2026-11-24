@@ -90,6 +90,10 @@ class DatabaseSeeder extends Seeder
             $user->must_change_password = self::forcePasswordChange();
             $user->save();
         }
+
+        // Empat minggu data contoh untuk demo. Di bawah penjagaan produksi, dan
+        // idempoten: dijalankan ulang tidak menggandakan apa pun.
+        $this->call(DemoDataSeeder::class);
     }
 
     private function staff(string $email, string $name, Role $role, string $password): void
@@ -114,7 +118,7 @@ class DatabaseSeeder extends Seeder
      * menambah langkah tanpa menambah keamanan apa pun: sandinya ada di berkas
      * seeder ini juga. Di lingkungan lain nilainya tetap true.
      */
-    private static function forcePasswordChange(): bool
+    public static function forcePasswordChange(): bool
     {
         return ! app()->environment('local');
     }

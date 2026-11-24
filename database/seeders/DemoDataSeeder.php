@@ -1,0 +1,737 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Enums\Attendance;
+use App\Enums\CalcType;
+use App\Enums\ReadinessStatus;
+use App\Enums\Role;
+use App\Models\Anthropometric;
+use App\Models\Athlete;
+use App\Models\ReadinessAnswer;
+use App\Models\ReadinessEntry;
+use App\Models\ReadinessQuestion;
+use App\Models\ReadinessQuestionnaire;
+use App\Models\RuleVersion;
+use App\Models\SessionParticipation;
+use App\Models\Setting;
+use App\Models\TestItem;
+use App\Models\TestResult;
+use App\Models\TestSession;
+use App\Models\TrainingSession;
+use App\Models\User;
+use App\Support\Readiness\ReadinessScorer;
+use App\Support\Tests\CalculatorFactory;
+use Carbon\Carbon;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use RuntimeException;
+
+/**
+ * Data contoh empat minggu untuk demo sempro: skuad 22 atlet (A01 sampai A22),
+ * entri readiness, sesi latihan dengan RPE, lima sesi tes, dan akun contoh.
+ *
+ * Bukan data sungguhan. Tidak ada nama asli: atlet hanya berkode A01 dan
+ * seterusnya, dan seluruh angka dibuat dengan fake() dalam rentang yang masuk
+ * akal bagi tim sepak takraw remaja, bukan disalin dari workbook klien.
+ * Hasilnya deterministik (fake() diberi benih tetap), jadi demo hari ini dan
+ * demo besok memperlihatkan cerita yang sama; hanya tanggalnya yang bergeser
+ * mengikuti hari ini.
+ *
+ * Tiap keadaan yang tampak ganjil di bawah ini sengaja ada, untuk memperlihatkan
+ * satu perilaku sistem, dan jumlahnya dijaga persis oleh DemoSeederTest:
+ *
+ * - Dua atlet baru bergabung (9 entri): berstatus BelumAdaBaseline. Sistem
+ *   menolak mewarnai atlet yang belum dikenalnya.
+ * - Dua atlet belum mengisi hari ini: "belum isi" tampil di atas hijau.
+ * - Satu baris RAST bernilai null karena berat badannya sengaja tidak diisi:
+ *   jalur hitung ulang tertunda.
+ * - Sesi latihan kurang dari 28 hari: ACWR tidak terdefinisi.
+ * - Beberapa keluhan bercatatan yang membuat status lengkap merah sementara
+ *   status tanpa keluhan hijau (D-1).
+ *
+ * Dua urutan yang tidak boleh dibalik:
+ *
+ * 1. Atlet RAST tertunda tidak pernah diberi baris antropometri pada sesi tes
+ *    terakhir. AnthropometricObserver menghitung ulang RAST tiap kali berat
+ *    atlet pada sesi itu disimpan, sehingga satu-satunya cara menjaga barisnya
+ *    tertunda adalah tidak menyimpan berat itu sama sekali.
+ * 2. Beban latihan dan snapshot readiness disimpan lewat model, bukan insert
+ *    massal: load_au dihitung oleh event saving model, dan baseline entri
+ *    berikutnya dibaca dari entri yang baru disimpan.
+ *
+ * Idempoten lewat penanda Setting 'demo.data_contoh'. Menolak jalan di produksi,
+ * dan menolak bila basis data sudah berisi data bukan-demo, supaya data sungguhan
+ * tidak tercampur.
+ */
+class DemoDataSeeder extends Seeder
+{
+    private const PENANDA = 'demo.data_contoh';
+
+    private const BENIH = 2611;
+
+    /** Jumlah atlet skuad demo: A01 sampai A22. */
+    private const JUMLAH_ATLET = 22;
+
+    /** Atlet baru bergabung: hanya sembilan entri, belum cukup untuk baseline. */
+    private const ATLET_BARU = ['A21', 'A22'];
+
+    /** Belum mengisi hari ini: entrinya berhenti kemarin. */
+    private const BELUM_ISI_HARI_INI = ['A19', 'A20'];
+
+    /** Berat badannya sengaja kosong pada sesi tes terakhir: RAST tertunda. */
+    private const RAST_TERTUNDA = 'A15';
+
+    /** Belum pernah ikut sesi tes sama sekali. */
+    private const BELUM_TES = 'A22';
+
+    /** Diisikan pelatih fisik karena tidak memegang ponsel. */
+    private const DIISI_PELATIH = ['A17'];
+
+    /**
+     * Status tanpa keluhan yang dituju entri hari ini. Atlet yang tak disebut
+     * di sini dan bukan A19 sampai A22 berstatus hijau.
+     *
+     * @var array<string, ReadinessStatus>
+     */
+    private const TARGET_HARI_INI = [
+        'A04' => ReadinessStatus::Merah,
+        'A11' => ReadinessStatus::Merah,
+        'A07' => ReadinessStatus::Kuning,
+        'A13' => ReadinessStatus::Kuning,
+        'A16' => ReadinessStatus::Kuning,
+    ];
+
+    /**
+     * Keluhan hari ini: [ada catatan]. A02 dan A09 hijau bagi pelatih teknik
+     * tetapi merah bagi pelatih fisik; A06 dan A13 melapor tanpa catatan.
+     *
+     * @var array<string, bool>
+     */
+    private const KELUHAN_HARI_INI = [
+        'A02' => true,
+        'A09' => true,
+        'A04' => true,
+        'A06' => false,
+        'A13' => false,
+    ];
+
+    private const CATATAN_KELUHAN = [
+        'Nyeri otot paha belakang sisi kiri',
+        'Pergelangan kaki kanan kaku setelah latihan',
+        'Pegal di punggung bawah',
+        'Lutut kanan nyeri saat mendarat',
+        'Bahu kanan tegang saat servis',
+        'Betis kiri terasa tegang',
+        'Nyeri pangkal paha saat tendangan',
+    ];
+
+    private const BULAN = [
+        1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+    ];
+
+    /** Selisih hari sesi tes terhadap hari ini: lima sesi, jarak enam minggu, yang terakhir empat hari lalu. */
+    private const SESI_TES = [-168, -126, -84, -42, -4];
+
+    private const HARI_LATIHAN = 21;
+
+    /** Dasar tiap item tes: [putra, putri, simpangan antar atlet, perubahan per sesi]. */
+    private const DASAR = [
+        'Sit and reach' => [24.0, 28.0, 4.5, 0.8],
+        '1 Leg Balance' => [28.0, 30.0, 8.0, 2.5],
+        'Vertical jump' => [58.0, 46.0, 4.5, 1.2],
+        'Sprint 20 m' => [3.25, 3.5, 0.11, -0.03],
+        'T Test' => [10.4, 11.3, 0.45, -0.1],
+        'Push up 1 menit' => [42.0, 30.0, 6.0, 1.5],
+        'Sit up 2 menit' => [52.0, 45.0, 5.5, 1.5],
+        '1 Leg Squat 1 menit' => [24.0, 20.0, 4.5, 1.2],
+        'RAST 6 × 35 m' => [5.0, 5.5, 0.22, -0.04],
+        'Bleep test' => [10.5, 8.5, 1.1, 0.35],
+    ];
+
+    /** 1RM sebagai kelipatan berat badan: [putra, putri]. */
+    private const RELATIF_1RM = [
+        '1RM Squat' => [1.35, 0.95],
+        '1RM Deadlift' => [1.6, 1.15],
+        '1RM Hip Thrust' => [1.7, 1.3],
+        '1RM Leg Extension' => [0.65, 0.5],
+        '1RM Leg Curl' => [0.55, 0.4],
+        '1RM Bench Press' => [0.95, 0.55],
+        '1RM Lat Pull Down' => [0.85, 0.6],
+    ];
+
+    public function run(): void
+    {
+        if (app()->isProduction()) {
+            throw new RuntimeException('Seeder data contoh tidak boleh dijalankan di produksi.');
+        }
+
+        // Data acuan dan pengaturan, keduanya idempoten.
+        $this->call([TestItemSeeder::class, ReadinessSettingsSeeder::class]);
+
+        // Dibaca langsung dari tabel, bukan lewat memo Setting, supaya penanda
+        // dari proses lain atau test sebelumnya tidak terlewat.
+        if (Setting::query()->where('key', self::PENANDA)->exists()) {
+            $this->command?->info('Data contoh sudah ada, dilewati.');
+
+            return;
+        }
+
+        if (ReadinessEntry::query()->exists() || TestSession::query()->exists() || TrainingSession::query()->exists()) {
+            throw new RuntimeException('Basis data sudah berisi data latihan, tes, atau readiness yang bukan data contoh. Seeder demo menolak mencampurnya.');
+        }
+
+        fake()->seed(self::BENIH);
+
+        DB::transaction(function (): void {
+            $hariIni = Carbon::now(config('app.timezone'))->startOfDay();
+
+            $atlet = $this->skuad();
+            $akun = $this->akun($atlet);
+
+            $this->readiness($atlet, $akun, $hariIni);
+            $this->latihan($atlet, $hariIni);
+            $this->tes($atlet, $hariIni);
+
+            Setting::put(self::PENANDA, $hariIni->toDateString());
+        });
+
+        $this->command?->info('Data contoh empat minggu selesai: '.self::JUMLAH_ATLET.' atlet, '
+            .ReadinessEntry::count().' entri readiness, '
+            .TestResult::count().' hasil tes.');
+    }
+
+    // ------------------------------------------------------------------
+    // Skuad dan akun
+    // ------------------------------------------------------------------
+
+    /**
+     * @return Collection<string, Athlete> menurut kode
+     */
+    private function skuad(): Collection
+    {
+        $skuad = collect();
+
+        foreach (range(1, self::JUMLAH_ATLET) as $nomor) {
+            $kode = $this->kode($nomor);
+
+            $atlet = Athlete::query()->firstOrCreate(['code' => $kode], ['is_active' => true]);
+
+            // Profil yang belum diisi dilengkapi dengan angka buatan; profil
+            // yang sudah ada tidak diubah.
+            if ($atlet->gender === null) {
+                $putra = $nomor <= 8 || ($nomor >= 14 && $nomor <= 18);
+                $atlet->gender = $putra ? 'L' : 'P';
+                $atlet->birth_date = Carbon::instance(fake()->dateTimeBetween('2003-01-01', '2008-06-30'))->toDateString();
+                $atlet->position = fake()->randomElement(Athlete::POSITIONS);
+                $atlet->height_cm = $putra ? fake()->numberBetween(165, 182) : fake()->numberBetween(155, 172);
+            }
+
+            $atlet->is_active = true;
+            $atlet->save();
+
+            $skuad->put($kode, $atlet);
+        }
+
+        // A23 dan A24 dari DatabaseSeeder bukan bagian skuad demo; dinonaktifkan
+        // supaya hitungan "belum isi" di dasbor tepat dua.
+        Athlete::query()->whereIn('code', ['A23', 'A24'])->update(['is_active' => false]);
+
+        return $skuad;
+    }
+
+    /**
+     * @param  Collection<string, Athlete>  $atlet
+     * @return array{atlet: array<string, User>, pelatihFisik: User}
+     */
+    private function akun(Collection $atlet): array
+    {
+        $sandi = Hash::make((string) env('SEED_PASSWORD', 'ubah-sandi-ini'));
+        $paksaGanti = DatabaseSeeder::forcePasswordChange();
+
+        $staf = function (string $email, string $nama, Role $peran) use ($sandi, $paksaGanti): User {
+            $user = User::query()->where('email', $email)->first();
+
+            if ($user === null) {
+                $user = new User;
+                $user->name = $nama;
+                $user->email = $email;
+                $user->password = $sandi;
+                $user->role = $peran;
+                $user->must_change_password = $paksaGanti;
+                $user->save();
+            }
+
+            return $user;
+        };
+
+        $pelatihFisik = $staf('pelatih.fisik@pplm.test', 'Staf Fisik', Role::PelatihFisik);
+        $staf('pelatih.teknik@pplm.test', 'Staf Teknik', Role::PelatihTeknik);
+        $staf('manajemen@pplm.test', 'Staf Manajemen', Role::Manajemen);
+
+        $akunAtlet = [];
+        foreach ($atlet as $kode => $a) {
+            $user = $a->user()->first();
+
+            if ($user === null) {
+                $user = new User;
+                $user->name = $kode;
+                $user->email = strtolower($kode).'@pplm.test';
+                $user->password = $sandi;
+                $user->role = Role::Atlet;
+                $user->athlete_id = $a->id;
+                $user->must_change_password = $paksaGanti;
+                $user->save();
+            }
+
+            $akunAtlet[$kode] = $user;
+        }
+
+        return ['atlet' => $akunAtlet, 'pelatihFisik' => $pelatihFisik];
+    }
+
+    // ------------------------------------------------------------------
+    // Readiness
+    // ------------------------------------------------------------------
+
+    /**
+     * Entri harian lewat ReadinessScorer, urut dari hari tertua: baseline entri
+     * berikutnya dibaca dari entri yang baru disimpan, sama seperti di aplikasi.
+     * Status tidak pernah dikarang; ia diturunkan dari skor, baseline, z-score
+     * dan jawaban, lalu disimpan bersama kuesioner dan versi aturannya.
+     *
+     * @param  Collection<string, Athlete>  $atlet
+     * @param  array{atlet: array<string, User>, pelatihFisik: User}  $akun
+     */
+    private function readiness(Collection $atlet, array $akun, Carbon $hariIni): void
+    {
+        $kuesioner = $this->kuesioner();
+        $pertanyaan = $kuesioner->questions;
+        $versiAturan = RuleVersion::current()->version;
+
+        foreach ($atlet as $kode => $a) {
+            [$mulai, $akhir] = match (true) {
+                in_array($kode, self::ATLET_BARU, true) => [8, 0],
+                in_array($kode, self::BELUM_ISI_HARI_INI, true) => [28, 1],
+                default => [27, 0],
+            };
+
+            $dasar = fake()->randomFloat(3, 0.62, 0.82);
+            $w = $dasar;
+            $pengisi = in_array($kode, self::DIISI_PELATIH, true) ? $akun['pelatihFisik'] : $akun['atlet'][$kode];
+
+            for ($selisih = $mulai; $selisih >= $akhir; $selisih--) {
+                $tanggal = $hariIni->copy()->subDays($selisih);
+                $hariIniEntri = $selisih === 0;
+
+                // Naik turun harian yang tenang di sekitar tingkat dasar atlet.
+                $w = $dasar + 0.55 * ($w - $dasar) + $this->normal(0.06);
+
+                [$keluhan, $adaCatatan] = $this->keluhan($kode, $hariIniEntri);
+                $baseline = ReadinessScorer::baseline($a, $kuesioner->id, $tanggal);
+                $z = null;
+
+                $target = $hariIniEntri ? $this->targetHariIni($kode) : null;
+
+                for ($percobaan = 0; $percobaan < 300; $percobaan++) {
+                    $geser = match ($target) {
+                        ReadinessStatus::Merah => -fake()->randomFloat(3, 0.35, 0.6),
+                        ReadinessStatus::Kuning => -fake()->randomFloat(3, 0.08, 0.4),
+                        default => 0.0,
+                    };
+
+                    // Kuning juga bisa datang dari satu jawaban yang buruk di atas
+                    // skor yang masih wajar; jalur ini dipakai pada percobaan ganjil,
+                    // karena kisi skor kadang tidak memuat satu pun nilai yang
+                    // jatuh pada pita z kuning untuk baseline atlet tertentu.
+                    $buruk = $target === ReadinessStatus::Kuning && $percobaan % 2 === 1
+                        ? fake()->numberBetween(0, $pertanyaan->count() - 1)
+                        : null;
+
+                    $jawaban = $this->jawaban($pertanyaan, $w + ($buruk === null ? $geser : 0.0), $buruk);
+                    $skor = ReadinessScorer::score($jawaban);
+                    $z = ReadinessScorer::zScore($skor, $baseline);
+                    $status = ReadinessScorer::statuses($z, $jawaban, $keluhan, $adaCatatan);
+
+                    if ($target === null || $status['tanpa_keluhan'] === $target) {
+                        break;
+                    }
+                }
+
+                if ($target !== null && $status['tanpa_keluhan'] !== $target) {
+                    throw new RuntimeException("Gagal membentuk status {$target->value} untuk {$kode}.");
+                }
+
+                $entri = ReadinessEntry::query()->create([
+                    'athlete_id' => $a->id,
+                    'entry_date' => $tanggal->toDateString(),
+                    'questionnaire_id' => $kuesioner->id,
+                    'complaint' => $keluhan,
+                    'complaint_note' => $keluhan && $adaCatatan ? fake()->randomElement(self::CATATAN_KELUHAN) : null,
+                    'score' => $skor,
+                    'baseline_mean' => $baseline['mean'],
+                    'baseline_sd' => $baseline['sd'],
+                    'baseline_n' => $baseline['n'],
+                    'z_score' => $z,
+                    'status' => $status['lengkap'],
+                    'status_tanpa_keluhan' => $status['tanpa_keluhan'],
+                    'rule_version' => $versiAturan,
+                    'filled_by_user_id' => $pengisi->id,
+                    'filled_by_self' => $pengisi->athlete_id === $a->id,
+                ]);
+
+                // ReadinessAnswer tidak punya event; satu insert per entri aman dan hemat.
+                $sekarang = now();
+                ReadinessAnswer::query()->insert($jawaban->map(fn (array $p): array => [
+                    'entry_id' => $entri->id,
+                    'question_id' => $p[0]->id,
+                    'value' => $p[1],
+                    'created_at' => $sekarang,
+                    'updated_at' => $sekarang,
+                ])->all());
+            }
+        }
+    }
+
+    /** @return array{0: bool, 1: bool} [ada keluhan, bercatatan] */
+    private function keluhan(string $kode, bool $hariIni): array
+    {
+        if ($hariIni) {
+            $ada = array_key_exists($kode, self::KELUHAN_HARI_INI);
+
+            return [$ada, $ada && self::KELUHAN_HARI_INI[$kode]];
+        }
+
+        // Minoritas kecil hari-hari lain; sebagian tanpa catatan.
+        $ada = fake()->boolean(5);
+
+        return [$ada, $ada && fake()->boolean(65)];
+    }
+
+    private function targetHariIni(string $kode): ?ReadinessStatus
+    {
+        if (in_array($kode, self::ATLET_BARU, true)) {
+            return null;
+        }
+
+        return self::TARGET_HARI_INI[$kode] ?? ReadinessStatus::Hijau;
+    }
+
+    /**
+     * Kuesioner aktif bila sudah ada; bila belum, satu kuesioner tujuh pertanyaan
+     * diterbitkan lewat model.
+     */
+    private function kuesioner(): ReadinessQuestionnaire
+    {
+        $aktif = ReadinessQuestionnaire::active();
+
+        if ($aktif === null) {
+            $aktif = new ReadinessQuestionnaire(['title' => 'Kuesioner Readiness Harian']);
+            $aktif->version = ReadinessQuestionnaire::nextVersion();
+            $aktif->save();
+
+            $soal = [
+                ['Kualitas tidur semalam', true],
+                ['Nyeri otot hari ini', false],
+                ['Tingkat kelelahan hari ini', false],
+                ['Tingkat stres hari ini', false],
+                ['Semangat untuk berlatih', true],
+                ['Suasana hati hari ini', true],
+                ['Nafsu makan hari ini', true],
+            ];
+
+            foreach ($soal as $i => [$teks, $makinTinggiMakinBaik]) {
+                $aktif->questions()->create([
+                    'order' => $i + 1,
+                    'text' => $teks,
+                    'scale_min' => 1,
+                    'scale_max' => 5,
+                    'higher_is_better' => $makinTinggiMakinBaik,
+                ]);
+            }
+
+            $aktif->publish();
+        }
+
+        return $aktif->load('questions');
+    }
+
+    /**
+     * Jawaban mentah untuk tingkat kesiapan $w (0 sampai 1). Arah pertanyaan
+     * yang terbalik dibalik di sini, supaya yang disimpan memang jawaban mentah
+     * yang akan diisi atlet.
+     *
+     * @return Collection<int, array{0: ReadinessQuestion, 1: int}>
+     */
+    private function jawaban(Collection $pertanyaan, float $w, ?int $buruk = null): Collection
+    {
+        return $pertanyaan->values()->map(function ($q, int $i) use ($w, $buruk): array {
+            $tingkat = max(0.0, min(1.0, $w + $this->normal(0.08)));
+            $normal = $i === $buruk
+                ? $q->scale_min + 1
+                : (int) round($q->scale_min + $tingkat * ($q->scale_max - $q->scale_min));
+            $mentah = $q->higher_is_better ? $normal : ($q->scale_max + $q->scale_min) - $normal;
+
+            return [$q, $mentah];
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Sesi latihan
+    // ------------------------------------------------------------------
+
+    /**
+     * Dua puluh satu hari terakhir tanpa hari Minggu, kurang dari 28 hari: ACWR
+     * sengaja tidak terdefinisi. TrainingSession dan SessionParticipation disimpan
+     * lewat model supaya load_au dihitung oleh event saving.
+     *
+     * @param  Collection<string, Athlete>  $atlet
+     */
+    private function latihan(Collection $atlet, Carbon $hariIni): void
+    {
+        $jenis = [['fisik', 7.0, 90], ['teknik', 5.0, 120], ['taktik', 5.5, 105], ['fisik', 7.5, 90], ['teknik', 5.0, 120], ['uji coba', 8.0, 90]];
+        $tingkatAtlet = $atlet->map(fn () => $this->normal(0.9));
+        $urut = 0;
+
+        for ($selisih = self::HARI_LATIHAN - 1; $selisih >= 0; $selisih--) {
+            $tanggal = $hariIni->copy()->subDays($selisih);
+
+            if ($tanggal->isSunday()) {
+                continue;
+            }
+
+            [$label, $berat, $menit] = $jenis[$urut++ % count($jenis)];
+
+            $sesi = TrainingSession::query()->create([
+                'session_date' => $tanggal->toDateString(),
+                'duration_minutes' => $menit,
+                'label' => $label,
+                'notes' => null,
+            ]);
+
+            $belumDiisi = $selisih === 0 ? fake()->randomElements($atlet->keys()->all(), 3) : [];
+
+            foreach ($atlet as $kode => $a) {
+                if (in_array($kode, self::ATLET_BARU, true) && $selisih > 8) {
+                    continue;
+                }
+
+                $acak = fake()->randomFloat(3, 0, 1);
+                $kehadiran = match (true) {
+                    $acak < 0.90 => Attendance::Hadir,
+                    $acak < 0.94 => Attendance::Sakit,
+                    $acak < 0.98 => Attendance::Izin,
+                    default => Attendance::Alfa,
+                };
+
+                $rpe = null;
+                if ($kehadiran->countsAsPresent() && ! in_array($kode, $belumDiisi, true)) {
+                    $rpe = (int) max(2, min(10, round($berat + $tingkatAtlet[$kode] + $this->normal(0.8))));
+                }
+
+                $baris = new SessionParticipation([
+                    'training_session_id' => $sesi->id,
+                    'athlete_id' => $a->id,
+                    'attendance' => $kehadiran,
+                    'rpe' => $rpe,
+                ]);
+                // Relasi dipasang supaya event saving tidak mengambil sesi per baris.
+                $baris->setRelation('session', $sesi);
+                $baris->save();
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Sesi tes
+    // ------------------------------------------------------------------
+
+    /**
+     * Lima sesi tes enam mingguan; yang terakhir empat hari lalu. Nilai dan RAST,
+     * Bleep, serta Epley datang dari kalkulator asli. Antropometri disimpan lebih
+     * dulu daripada hasil atlet yang sama, dan tidak pernah untuk atlet RAST
+     * tertunda pada sesi terakhir.
+     *
+     * @param  Collection<string, Athlete>  $atlet
+     */
+    private function tes(Collection $atlet, Carbon $hariIni): void
+    {
+        $butir = TestItem::query()->active()->get();
+
+        // Ciri tetap tiap atlet: kemampuan umum, berat badan dasar, sisi dominan.
+        $ciri = $atlet->map(fn (Athlete $a): array => [
+            'kemampuan' => $this->normal(1.0),
+            'berat' => $a->gender === 'L' ? fake()->randomFloat(1, 58, 74) : fake()->randomFloat(1, 50, 62),
+            'sisi' => $this->normal(1.0),
+        ]);
+
+        foreach (self::SESI_TES as $nomor => $selisih) {
+            $tanggal = $hariIni->copy()->addDays($selisih);
+
+            $sesi = TestSession::query()->create([
+                'test_date' => $tanggal->toDateString(),
+                'label' => 'Tes '.($nomor + 1).', '.self::BULAN[$tanggal->month].' '.$tanggal->year,
+            ]);
+
+            $terakhir = $nomor === count(self::SESI_TES) - 1;
+
+            foreach ($atlet as $kode => $a) {
+                $ikut = ! ($kode === self::BELUM_TES)
+                    && ! ($kode === 'A21' && ! $terakhir);
+
+                if (! $ikut) {
+                    continue;
+                }
+
+                $tertunda = $terakhir && $kode === self::RAST_TERTUNDA;
+                $berat = null;
+
+                if (! $tertunda) {
+                    $berat = round($ciri[$kode]['berat'] + $nomor * 0.15 + $this->normal(0.4), 1);
+
+                    Anthropometric::query()->create([
+                        'test_session_id' => $sesi->id,
+                        'athlete_id' => $a->id,
+                        'height_cm' => $a->height_cm,
+                        'weight_kg' => $berat,
+                    ]);
+                }
+
+                // Berat untuk menurunkan beban 1RM, juga bagi atlet RAST tertunda.
+                $beratAcuan = $berat ?? $ciri[$kode]['berat'];
+
+                foreach ($butir as $item) {
+                    foreach ($this->masukan($item, $a, $ciri[$kode], $nomor, $beratAcuan) as $sisi => $inputs) {
+                        $hitung = CalculatorFactory::for($item->calc_type)->compute($inputs, $berat);
+
+                        TestResult::query()->create([
+                            'test_session_id' => $sesi->id,
+                            'athlete_id' => $a->id,
+                            'test_item_id' => $item->id,
+                            'side' => $sisi,
+                            'inputs' => $inputs,
+                            'value' => $hitung['value'] === null ? null : round($hitung['value'], 2),
+                            'extra' => $hitung['extra'] ?: null,
+                        ]);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Masukan mentah satu item untuk satu atlet pada satu sesi, per sisi ('' untuk
+     * item yang tidak bilateral), dalam bentuk teks seperti yang disimpan formulir.
+     *
+     * @param  array{kemampuan: float, berat: float, sisi: float}  $ciri
+     * @return array<string, array<string, mixed>>
+     */
+    private function masukan(TestItem $item, Athlete $a, array $ciri, int $nomor, float $berat): array
+    {
+        $putra = $a->gender === 'L';
+        $teks = fn (float|int $n): string => (string) $n;
+
+        if (isset(self::RELATIF_1RM[$item->name])) {
+            [$l, $p] = self::RELATIF_1RM[$item->name];
+            $satuRm = $berat * ($putra ? $l : $p) * (1 + 0.1 * $ciri['kemampuan'] + 0.04 * $nomor) * (1 + $this->normal(0.02));
+
+            $bangun = function (float $rm) use ($teks): array {
+                $reps = fake()->numberBetween(3, 8);
+                $beban = max(2.5, round($rm / (1 + $reps / 30) / 2.5) * 2.5);
+
+                return ['load' => $teks($beban), 'reps' => $teks($reps)];
+            };
+
+            if ($item->is_bilateral) {
+                return [
+                    'kanan' => $bangun($satuRm * (1 + 0.03 * $ciri['sisi'])),
+                    'kiri' => $bangun($satuRm * (1 - 0.03 * $ciri['sisi'])),
+                ];
+            }
+
+            return ['' => $bangun($satuRm)];
+        }
+
+        [$dasarL, $dasarP, $simpangan, $perubahan] = self::DASAR[$item->name];
+
+        $nilai = ($putra ? $dasarL : $dasarP)
+            + $ciri['kemampuan'] * $simpangan * $this->arah($item)
+            + $nomor * $perubahan
+            + $this->normal($simpangan * 0.25);
+
+        return match ($item->calc_type) {
+            CalcType::Rast => ['' => ['times' => array_map(
+                fn (int $sprint): string => number_format(max(3.8, $nilai + 0.07 * $sprint + $this->normal(0.04)), 2, '.', ''),
+                range(0, 5),
+            )]],
+            CalcType::Bleep => ['' => [
+                'level' => $teks(max(5, (int) floor($nilai))),
+                'shuttle' => $teks(fake()->numberBetween(1, 9)),
+            ]],
+            CalcType::Bilateral => $this->duaSisi($nilai, $ciri['sisi'], $item, $teks),
+            default => ['' => ['value' => $teks($this->bulatkan($item, $nilai))]],
+        };
+    }
+
+    /**
+     * @return array<string, array{value: string}>
+     */
+    private function duaSisi(float $nilai, float $sisi, TestItem $item, callable $teks): array
+    {
+        $beda = $item->unit === 'detik' ? 3.0 : 1.5;
+
+        return [
+            'kanan' => ['value' => $teks($this->bulatkan($item, $nilai + $sisi * $beda))],
+            'kiri' => ['value' => $teks($this->bulatkan($item, $nilai - $sisi * $beda))],
+        ];
+    }
+
+    /**
+     * Pembulatan sesuai kebiasaan satuan: repetisi dan detik keseimbangan bulat,
+     * detik lari dua desimal, cm satu desimal. Keseimbangan dibatasi targetnya, 60 detik.
+     */
+    private function bulatkan(TestItem $item, float $nilai): float|int
+    {
+        return match ($item->unit) {
+            'repetisi' => max(1, (int) round($nilai)),
+            'detik' => $item->name === '1 Leg Balance'
+                ? max(5, min(60, (int) round($nilai)))
+                : round(max(1.0, $nilai), 2),
+            default => round(max(1.0, $nilai), 1),
+        };
+    }
+
+    // ------------------------------------------------------------------
+    // Pembantu
+    // ------------------------------------------------------------------
+
+    private function kode(int $nomor): string
+    {
+        return 'A'.str_pad((string) $nomor, 2, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Arah "lebih baik" pada angka yang disimulasikan. RAST menyimpan daya (tinggi
+     * lebih baik) tetapi yang disimulasikan adalah waktu sprint, jadi arahnya terbalik.
+     */
+    private function arah(TestItem $item): int
+    {
+        if ($item->calc_type === CalcType::Rast) {
+            return -1;
+        }
+
+        return $item->higher_is_better ? 1 : -1;
+    }
+
+    /** Bilangan acak berdistribusi normal (Box-Muller) dengan rerata nol. */
+    private function normal(float $simpangan): float
+    {
+        $u = fake()->randomFloat(6, 0.000001, 1.0);
+        $v = fake()->randomFloat(6, 0.0, 1.0);
+
+        return sqrt(-2.0 * log($u)) * cos(2.0 * M_PI * $v) * $simpangan;
+    }
+}

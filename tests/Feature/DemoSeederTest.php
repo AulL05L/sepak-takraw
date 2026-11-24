@@ -1,0 +1,346 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\Attendance;
+use App\Enums\CalcType;
+use App\Enums\ReadinessStatus;
+use App\Models\Anthropometric;
+use App\Models\Athlete;
+use App\Models\ReadinessAnswer;
+use App\Models\ReadinessEntry;
+use App\Models\SessionParticipation;
+use App\Models\Setting;
+use App\Models\TestResult;
+use App\Models\TestSession;
+use App\Models\TrainingSession;
+use App\Models\User;
+use App\Support\Load\LoadCalculator;
+use App\Support\Readiness\ReadinessScorer;
+use Carbon\Carbon;
+use Database\Seeders\DemoDataSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+use Tests\TestCase;
+
+/**
+ * Data contoh empat minggu untuk demo sempro. Tiap keadaan "aneh" di sini sengaja
+ * ada untuk memperlihatkan satu perilaku sistem, jadi jumlahnya dijaga persis.
+ */
+class DemoSeederTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Carbon::setTestNow('2026-11-26 09:00 Asia/Jakarta');
+        Setting::flushMemo();
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        Setting::flushMemo();
+
+        parent::tearDown();
+    }
+
+    private function isiData(): void
+    {
+        $this->seed(DemoDataSeeder::class);
+        Setting::flushMemo();
+    }
+
+    private function hariIni(): string
+    {
+        return Carbon::now('Asia/Jakarta')->toDateString();
+    }
+
+    /** @return list<int> id atlet aktif */
+    private function atletAktif(): array
+    {
+        return Athlete::query()->where('is_active', true)->pluck('id')->all();
+    }
+
+    public function test_dua_puluh_delapan_hari_entri_readiness(): void
+    {
+        $this->isiData();
+
+        $perAtlet = ReadinessEntry::query()
+            ->selectRaw('athlete_id, count(*) as jumlah')
+            ->groupBy('athlete_id')
+            ->pluck('jumlah', 'athlete_id');
+
+        $this->assertCount(20, $perAtlet->filter(fn ($n) => (int) $n === 28));
+
+        // Hari-harinya berurutan tanpa lubang: 28 tanggal berbeda, rentang 28 hari.
+        $penuh = $perAtlet->filter(fn ($n) => (int) $n === 28)->keys();
+        foreach ($penuh as $id) {
+            $tanggal = ReadinessEntry::where('athlete_id', $id)->orderBy('entry_date')->pluck('entry_date');
+            $this->assertSame(27, (int) $tanggal->first()->diffInDays($tanggal->last()));
+        }
+
+        // Pengisi bukan satu-satunya atlet itu sendiri: ada entri yang diisikan pelatih fisik.
+        $this->assertTrue(ReadinessEntry::where('filled_by_self', false)->exists());
+    }
+
+    public function test_dua_atlet_sengaja_belum_punya_baseline(): void
+    {
+        $this->isiData();
+
+        $sembilan = ReadinessEntry::query()
+            ->selectRaw('athlete_id, count(*) as jumlah')
+            ->groupBy('athlete_id')
+            ->get()
+            ->filter(fn ($b) => (int) $b->jumlah === 9);
+
+        $this->assertCount(2, $sembilan);
+
+        foreach ($sembilan as $b) {
+            $terakhir = ReadinessEntry::where('athlete_id', $b->athlete_id)->orderByDesc('entry_date')->first();
+            $this->assertSame(ReadinessStatus::BelumAdaBaseline, $terakhir->status);
+            $this->assertSame(ReadinessStatus::BelumAdaBaseline, $terakhir->status_tanpa_keluhan);
+            $this->assertNull($terakhir->z_score);
+        }
+
+        // Tidak ada atlet lain yang hari ini berstatus belum ada baseline.
+        $this->assertSame(
+            2,
+            ReadinessEntry::whereDate('entry_date', $this->hariIni())
+                ->where('status', ReadinessStatus::BelumAdaBaseline->value)
+                ->count()
+        );
+    }
+
+    public function test_dua_atlet_belum_mengisi_hari_ini(): void
+    {
+        $this->isiData();
+
+        $sudah = ReadinessEntry::whereDate('entry_date', $this->hariIni())->pluck('athlete_id');
+
+        $belum = Athlete::query()->where('is_active', true)->whereNotIn('id', $sudah)->count();
+
+        $this->assertSame(2, $belum);
+        $this->assertSame(22, Athlete::where('is_active', true)->count());
+    }
+
+    public function test_lima_sesi_tes_dengan_hasil(): void
+    {
+        $this->isiData();
+
+        $this->assertSame(5, TestSession::count());
+
+        $terakhir = TestSession::orderByDesc('test_date')->first();
+
+        // Sesi terbaru dekat dengan hari ini, tidak di masa depan.
+        $selisih = $terakhir->test_date->diffInDays(Carbon::now('Asia/Jakarta')->startOfDay());
+        $this->assertTrue($terakhir->test_date->lte(Carbon::now('Asia/Jakarta')->startOfDay()));
+        $this->assertLessThanOrEqual(7, $selisih);
+
+        $this->assertSame(
+            21,
+            TestResult::where('test_session_id', $terakhir->id)->distinct()->count('athlete_id')
+        );
+
+        // Tiap sesi punya hasil, supaya tren punya titik di setiap sesi.
+        foreach (TestSession::all() as $sesi) {
+            $this->assertGreaterThan(0, TestResult::where('test_session_id', $sesi->id)->count());
+        }
+
+        // Item bilateral punya dua sisi; sisi tidak pernah null dan item lain bersisi kosong.
+        $this->assertSame(0, TestResult::whereNull('side')->count());
+        $this->assertSame(
+            ['kanan', 'kiri'],
+            TestResult::query()
+                ->whereHas('testItem', fn ($q) => $q->where('is_bilateral', true))
+                ->distinct()->orderBy('side')->pluck('side')->all()
+        );
+        $this->assertSame(
+            [''],
+            TestResult::query()
+                ->whereHas('testItem', fn ($q) => $q->where('is_bilateral', false))
+                ->distinct()->pluck('side')->all()
+        );
+    }
+
+    public function test_satu_atlet_rast_tertunda(): void
+    {
+        $this->isiData();
+
+        $tertunda = TestResult::query()
+            ->whereNull('value')
+            ->whereHas('testItem', fn ($q) => $q->where('calc_type', CalcType::Rast->value))
+            ->get();
+
+        $this->assertCount(1, $tertunda);
+
+        $baris = $tertunda->first();
+        $this->assertSame('berat_belum_diisi', $baris->extra['alasan']);
+        $this->assertCount(6, $baris->inputs['times']);
+
+        // Berat sengaja kosong: tidak ada antropometri atlet ini pada sesi itu.
+        $this->assertFalse(
+            Anthropometric::where('athlete_id', $baris->athlete_id)
+                ->where('test_session_id', $baris->test_session_id)
+                ->exists()
+        );
+
+        // Satu-satunya nilai kosong di seluruh hasil tes.
+        $this->assertSame(1, TestResult::whereNull('value')->count());
+    }
+
+    public function test_tidak_ada_nama_asli(): void
+    {
+        $this->isiData();
+
+        foreach (Athlete::pluck('code') as $kode) {
+            $this->assertMatchesRegularExpression('/^A\d{2}$/', $kode);
+        }
+
+        $akunAtlet = User::whereNotNull('athlete_id')->get();
+        $this->assertCount(22, $akunAtlet);
+
+        foreach ($akunAtlet as $akun) {
+            $this->assertMatchesRegularExpression('/^A\d{2}$/', $akun->name);
+        }
+
+        // Catatan keluhan juga tidak membawa nama orang.
+        foreach (ReadinessEntry::whereNotNull('complaint_note')->pluck('complaint_note') as $catatan) {
+            $this->assertDoesNotMatchRegularExpression('/\b[A-Z][a-z]+ [A-Z][a-z]+\b/', $catatan);
+        }
+    }
+
+    public function test_acwr_belum_cukup_data(): void
+    {
+        $this->isiData();
+
+        $awal = TrainingSession::min('session_date');
+        $akhir = TrainingSession::max('session_date');
+
+        $this->assertLessThan(
+            28,
+            Carbon::parse($awal)->diffInDays(Carbon::parse($akhir)) + 1
+        );
+
+        $hariIni = Carbon::now('Asia/Jakarta')->startOfDay();
+        foreach (Athlete::where('is_active', true)->get() as $atlet) {
+            $this->assertNull(LoadCalculator::acwr($atlet, $hariIni));
+        }
+
+        // Ada sesi latihan hari ini supaya dasbor Hari Ini punya beban.
+        $this->assertSame(1, TrainingSession::whereDate('session_date', $this->hariIni())->count());
+    }
+
+    public function test_beban_latihan_dihitung_lewat_event_model(): void
+    {
+        $this->isiData();
+
+        $hadir = SessionParticipation::where('attendance', Attendance::Hadir->value)->whereNotNull('rpe');
+        $this->assertGreaterThan(250, $hadir->count());
+        $this->assertSame(0, (clone $hadir)->whereNull('load_au')->count());
+
+        foreach ((clone $hadir)->with('session')->limit(40)->get() as $p) {
+            $this->assertSame($p->rpe * $p->session->duration_minutes, $p->load_au);
+        }
+
+        // Yang tidak hadir tidak punya beban.
+        $this->assertSame(
+            0,
+            SessionParticipation::where('attendance', '!=', Attendance::Hadir->value)->whereNotNull('load_au')->count()
+        );
+        $this->assertTrue(SessionParticipation::where('attendance', '!=', Attendance::Hadir->value)->exists());
+    }
+
+    public function test_snapshot_readiness_konsisten_dengan_penilai(): void
+    {
+        $this->isiData();
+
+        $entri = ReadinessEntry::with(['athlete', 'questionnaire.questions'])->get();
+        $jawaban = ReadinessAnswer::get()->groupBy('entry_id');
+
+        $this->assertCount(20 * 28 + 2 * 9, $entri);
+
+        foreach ($entri as $e) {
+            $pasangan = $e->questionnaire->questions->map(
+                fn ($q): array => [$q, (int) $jawaban[$e->id]->firstWhere('question_id', $q->id)->value]
+            );
+
+            $baseline = ReadinessScorer::baseline($e->athlete, $e->questionnaire_id, $e->entry_date);
+            $z = ReadinessScorer::zScore((float) $e->score, $baseline);
+            $status = ReadinessScorer::statuses($z, $pasangan, (bool) $e->complaint, $e->complaint_note !== null);
+
+            $this->assertEquals(ReadinessScorer::score($pasangan), (float) $e->score);
+            $this->assertSame($baseline['n'], $e->baseline_n);
+            $this->assertSame($status['lengkap'], $e->status, "status entri {$e->id}");
+            $this->assertSame($status['tanpa_keluhan'], $e->status_tanpa_keluhan, "status tanpa keluhan entri {$e->id}");
+            $this->assertSame($z === null, $e->z_score === null);
+
+            // Invarian D-1: status lengkap tidak pernah lebih baik dari yang tanpa keluhan.
+            if ($e->status_tanpa_keluhan === ReadinessStatus::Merah) {
+                $this->assertSame(ReadinessStatus::Merah, $e->status);
+            }
+            if ($e->status_tanpa_keluhan === ReadinessStatus::Kuning) {
+                $this->assertContains($e->status, [ReadinessStatus::Kuning, ReadinessStatus::Merah]);
+            }
+        }
+    }
+
+    public function test_hari_ini_memperlihatkan_semua_kelompok_status(): void
+    {
+        $this->isiData();
+
+        $hariIni = ReadinessEntry::whereDate('entry_date', $this->hariIni())->get();
+
+        foreach ([ReadinessStatus::Merah, ReadinessStatus::Kuning, ReadinessStatus::Hijau, ReadinessStatus::BelumAdaBaseline] as $status) {
+            $this->assertTrue(
+                $hariIni->contains(fn ($e) => $e->status_tanpa_keluhan === $status),
+                "tidak ada status {$status->value} hari ini"
+            );
+        }
+
+        // D-1: merah bagi pelatih fisik tetapi hijau bagi pelatih teknik.
+        $this->assertTrue($hariIni->contains(
+            fn ($e) => $e->status === ReadinessStatus::Merah && $e->status_tanpa_keluhan === ReadinessStatus::Hijau
+        ));
+
+        // Keluhan minoritas, dan sebagian bercatatan.
+        $keluhan = ReadinessEntry::where('complaint', true)->count();
+        $this->assertGreaterThan(10, $keluhan);
+        $this->assertLessThan(ReadinessEntry::count() * 0.25, $keluhan);
+        $this->assertTrue(ReadinessEntry::where('complaint', true)->whereNotNull('complaint_note')->exists());
+    }
+
+    public function test_dua_kali_dijalankan_tidak_menggandakan_data(): void
+    {
+        $this->isiData();
+
+        $hitung = fn (): array => [
+            Athlete::count(), User::count(), ReadinessEntry::count(), ReadinessAnswer::count(),
+            TrainingSession::count(), SessionParticipation::count(), TestSession::count(),
+            TestResult::count(), Anthropometric::count(),
+        ];
+        $pertama = $hitung();
+
+        $this->seed(DemoDataSeeder::class);
+
+        $this->assertSame($pertama, $hitung());
+    }
+
+    public function test_menolak_jalan_di_produksi(): void
+    {
+        $this->app->detectEnvironment(fn () => 'production');
+
+        try {
+            app(DemoDataSeeder::class)->run();
+            $this->fail('Seeder data contoh seharusnya menolak jalan di produksi.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('produksi', $e->getMessage());
+        }
+
+        $this->assertSame(0, ReadinessEntry::count());
+        $this->assertSame(0, DB::table('test_items')->count());
+    }
+}
