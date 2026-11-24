@@ -48,4 +48,38 @@ final class Sparkline
 
         return round(self::TEPI_X + $indeks * (self::LEBAR - 2 * self::TEPI_X) / ($jumlah - 1), 1);
     }
+
+    /**
+     * Memecah deret titik menjadi ruas polyline. Titik dengan y null adalah celah
+     * (tidak ada pengukuran) dan memutus garis: garis tidak pernah menyambung
+     * lewat nilai yang tidak diketahui. Ruas dengan satu titik tidak digambar
+     * sebagai garis (titiknya tetap digambar sebagai lingkaran oleh pemanggil).
+     *
+     * @param  list<array{x: float|int, y: float|int|null}>  $titik
+     * @return list<string> tiap ruas berformat "x,y x,y ..."
+     */
+    public static function ruas(array $titik): array
+    {
+        $ruas = [];
+        $jalan = [];
+
+        foreach ($titik as $t) {
+            if ($t['y'] === null) {
+                if (count($jalan) >= 2) {
+                    $ruas[] = implode(' ', $jalan);
+                }
+                $jalan = [];
+
+                continue;
+            }
+
+            $jalan[] = $t['x'].','.$t['y'];
+        }
+
+        if (count($jalan) >= 2) {
+            $ruas[] = implode(' ', $jalan);
+        }
+
+        return $ruas;
+    }
 }

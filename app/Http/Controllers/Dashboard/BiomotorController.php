@@ -281,8 +281,6 @@ class BiomotorController extends Controller
         $ruas = [];
         foreach ($sisi as $k) {
             $garis[$k] = [];
-            $ruas[$k] = [];
-            $jalan = [];
 
             foreach ($sesi as $n => $s) {
                 $v = $perSesi[$s['id']][$k] ?? null;
@@ -290,23 +288,15 @@ class BiomotorController extends Controller
 
                 if ($v === null) {
                     $garis[$k][] = ['sesi_id' => $s['id'], 'nilai' => null, 'baik' => null, 'x' => $x, 'y' => null];
-                    if (count($jalan) >= 2) {
-                        $ruas[$k][] = implode(' ', $jalan);
-                    }
-                    $jalan = [];
 
                     continue;
                 }
 
                 $baik = Sparkline::baik($v, $min, $maks, $item->higher_is_better);
-                $y = Sparkline::y($baik);
-                $garis[$k][] = ['sesi_id' => $s['id'], 'nilai' => $v, 'baik' => $baik, 'x' => $x, 'y' => $y];
-                $jalan[] = $x.','.$y;
+                $garis[$k][] = ['sesi_id' => $s['id'], 'nilai' => $v, 'baik' => $baik, 'x' => $x, 'y' => Sparkline::y($baik)];
             }
 
-            if (count($jalan) >= 2) {
-                $ruas[$k][] = implode(' ', $jalan);
-            }
+            $ruas[$k] = Sparkline::ruas($garis[$k]);
         }
 
         return ['garis' => $garis, 'ruas' => $ruas];

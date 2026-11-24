@@ -6,6 +6,7 @@ use App\Actions\Readiness\RecordReadinessEntry;
 use App\Enums\ReadinessStatus;
 use App\Models\Athlete;
 use App\Models\ReadinessEntry;
+use App\Models\ReadinessQuestion;
 use App\Models\Setting;
 use App\Support\Biomotor\Sparkline;
 use App\Support\Load\LoadCalculator;
@@ -38,8 +39,13 @@ class AthleteDetailController extends Controller
 
     private const SISI_KAKI = ['kanan', 'kiri'];
 
-    /** Skala skor kuesioner readiness: 1 sampai 5. Batang diukur dari nol, supaya skor 1 tetap terlihat. */
-    private const SKOR_MAKS = 5;
+    /**
+     * Batang diukur dari BATAS BAWAH kuesioner entri itu, bukan dari nol: skor
+     * terendah yang mungkin harus tampak paling buruk, bukan 20% dari baik. Agar
+     * ia tidak lenyap dan terbaca sebagai hari kosong, rentang [bawah, atas]
+     * dipetakan ke [SISA_TERENDAH, 1] dari tinggi petak.
+     */
+    private const SISA_TERENDAH = 0.1;
 
     /** Geometri grafik batang readiness (satuan viewBox). */
     public const BATANG_SLOT = 22;
@@ -94,6 +100,8 @@ class AthleteDetailController extends Controller
             ->get()
             ->keyBy(fn (ReadinessEntry $e) => $e->entry_date->toDateString());
 
+        $rentang = $this->rentangSkor($entri->pluck('questionnaire_id')->unique()->all());
+
         $hari = [];
         for ($n = 0; $n < self::HARI_READINESS; $n++) {
             $tanggal = $awal->copy()->addDays($n);
@@ -104,7 +112,7 @@ class AthleteDetailController extends Controller
             $skor = $e === null ? null : (float) $e->score;
             $tinggi = $skor === null
                 ? self::PETAK_TINGGI
-                : round(max(0.0, min(1.0, $skor / self::SKOR_MAKS)) * self::PETAK_TINGGI, 1);
+                : $this->tinggiBatang($skor, $rentang[$e->questionnaire_id] ?? null);
 
             $baris = [
                 'tanggal' => $tanggal,
@@ -126,6 +134,45 @@ class AthleteDetailController extends Controller
         }
 
         return ['hari' => $hari, 'terisi' => $entri->count()];
+    }
+
+    /**
+     * Rentang skor yang mungkin per kuesioner. Skor adalah rata-rata nilai
+     * ternormalisasi, dan normalise() hanya membalik arah di dalam skala tiap
+     * pertanyaan; maka batasnya rata-rata scale_min dan rata-rata scale_max
+     * pertanyaan kuesioner itu. Satu query, berapa pun jumlah kuesionernya.
+     *
+     * @param  list<int>  $idKuesioner
+     * @return array<int, array{0: float, 1: float}> id kuesioner => [bawah, atas]
+     */
+    private function rentangSkor(array $idKuesioner): array
+    {
+        if ($idKuesioner === []) {
+            return [];
+        }
+
+        return ReadinessQuestion::query()
+            ->whereIn('questionnaire_id', $idKuesioner)
+            ->groupBy('questionnaire_id')
+            ->selectRaw('questionnaire_id, avg(scale_min) as bawah, avg(scale_max) as atas')
+            ->get()
+            ->mapWithKeys(fn ($r) => [(int) $r->questionnaire_id => [(float) $r->bawah, (float) $r->atas]])
+            ->all();
+    }
+
+    /**
+     * Tinggi batang dalam satuan viewBox. Skor di luar rentang (data tidak
+     * mungkin) dijepit ke tepi, tidak pernah melewati petak.
+     *
+     * @param  array{0: float, 1: float}|null  $rentang
+     */
+    private function tinggiBatang(float $skor, ?array $rentang): float
+    {
+        [$bawah, $atas] = $rentang ?? [$skor, $skor];
+
+        $relatif = $atas - $bawah > 0.0 ? max(0.0, min(1.0, ($skor - $bawah) / ($atas - $bawah))) : 1.0;
+
+        return round((self::SISA_TERENDAH + (1.0 - self::SISA_TERENDAH) * $relatif) * self::PETAK_TINGGI, 1);
     }
 
     private function huruf(?ReadinessStatus $status): string
@@ -214,32 +261,18 @@ class AthleteDetailController extends Controller
         $ruas = [];
         foreach ($sisi as $k) {
             $seri[$k] = [];
-            $ruas[$k] = [];
-            $jalan = [];
 
             foreach ($sesi as $n => $s) {
                 $v = $nilai[$k][$s['id']] ?? null;
                 $x = Sparkline::x($n, count($sesi));
                 $ada = array_key_exists($s['id'], $nilai[$k] ?? []);
 
-                if ($v === null) {
-                    $seri[$k][] = ['sesi' => $s, 'nilai' => null, 'x' => $x, 'y' => null, 'ada_baris' => $ada, 'alasan' => $alasan[$k][$s['id']] ?? null];
-                    if (count($jalan) >= 2) {
-                        $ruas[$k][] = implode(' ', $jalan);
-                    }
-                    $jalan = [];
-
-                    continue;
-                }
-
-                $y = Sparkline::y(Sparkline::baik($v, $min, $maks, $tinggiBaik));
-                $seri[$k][] = ['sesi' => $s, 'nilai' => $v, 'x' => $x, 'y' => $y, 'ada_baris' => true, 'alasan' => null];
-                $jalan[] = $x.','.$y;
+                $seri[$k][] = $v === null
+                    ? ['sesi' => $s, 'nilai' => null, 'x' => $x, 'y' => null, 'ada_baris' => $ada, 'alasan' => $alasan[$k][$s['id']] ?? null]
+                    : ['sesi' => $s, 'nilai' => $v, 'x' => $x, 'y' => Sparkline::y(Sparkline::baik($v, $min, $maks, $tinggiBaik)), 'ada_baris' => true, 'alasan' => null];
             }
 
-            if (count($jalan) >= 2) {
-                $ruas[$k][] = implode(' ', $jalan);
-            }
+            $ruas[$k] = Sparkline::ruas($seri[$k]);
         }
 
         return [

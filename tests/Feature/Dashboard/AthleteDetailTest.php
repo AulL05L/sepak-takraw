@@ -7,6 +7,7 @@ use App\Enums\ReadinessStatus;
 use App\Enums\Role;
 use App\Models\Athlete;
 use App\Models\ReadinessEntry;
+use App\Models\ReadinessQuestionnaire;
 use App\Models\SessionParticipation;
 use App\Models\Setting;
 use App\Models\TestItem;
@@ -155,6 +156,53 @@ class AthleteDetailTest extends TestCase
         $this->assertStringContainsString('sp-batang-kosong', $celah['kelas']);
         // Celah mengisi tinggi petak penuh, bukan 0: ia bukan "sangat buruk".
         $this->assertGreaterThan((float) $buruk['tinggi'], (float) $celah['tinggi']);
+    }
+
+    private function kuesioner(int $min, int $maks): ReadinessQuestionnaire
+    {
+        $kuesioner = ReadinessQuestionnaire::factory()->create();
+        $kuesioner->questions()->update(['scale_min' => $min, 'scale_max' => $maks]);
+
+        return $kuesioner;
+    }
+
+    public function test_tinggi_batang_mengikuti_skala_kuesioner_entri_itu_sendiri(): void
+    {
+        $skala10 = $this->kuesioner(1, 10);
+        $skala5 = $this->kuesioner(1, 5);
+        $atlet = Athlete::factory()->create();
+
+        // Skor tinggi pada skala 1-10, dan titik tengah pada kedua skala.
+        $this->entri($atlet, '2026-11-23', ReadinessStatus::Hijau, null, ['score' => 8.0, 'questionnaire_id' => $skala10->id]);
+        $this->entri($atlet, '2026-11-22', ReadinessStatus::Hijau, null, ['score' => 5.5, 'questionnaire_id' => $skala10->id]);
+        $this->entri($atlet, '2026-11-21', ReadinessStatus::Hijau, null, ['score' => 3.0, 'questionnaire_id' => $skala5->id]);
+        $this->entri($atlet, '2026-11-20', ReadinessStatus::Merah, null, ['score' => 1.0, 'questionnaire_id' => $skala10->id]);
+        $this->entri($atlet, '2026-11-19', ReadinessStatus::Hijau, null, ['score' => 10.0, 'questionnaire_id' => $skala10->id]);
+
+        $batang = collect($this->batang($this->buka($atlet)->assertOk()->getContent()))->keyBy('tanggal');
+        $tinggi = fn (string $tgl): float => (float) $batang[$tgl]['tinggi'];
+
+        foreach ($batang as $b) {
+            $this->assertLessThanOrEqual(60.0, (float) $b['tinggi'], 'Batang tidak boleh melewati petak.');
+        }
+        $this->assertLessThan(60.0, $tinggi('2026-11-23'), 'Skor 8 dari 10 bukan batang penuh.');
+        $this->assertSame($tinggi('2026-11-22'), $tinggi('2026-11-21'), 'Titik tengah skala 1-10 dan skala 1-5 sama tinggi.');
+        $this->assertSame(60.0, $tinggi('2026-11-19'), 'Skor tertinggi yang mungkin mengisi petak.');
+        $this->assertGreaterThan(0.0, $tinggi('2026-11-20'), 'Skor terendah yang mungkin tetap terlihat.');
+        $this->assertLessThan($tinggi('2026-11-22'), $tinggi('2026-11-20'));
+    }
+
+    public function test_skor_terendah_adalah_batang_terpendek_dan_lebih_pendek_dari_hari_kosong(): void
+    {
+        $atlet = Athlete::factory()->create();
+        $this->entri($atlet, '2026-11-23', ReadinessStatus::Merah, null, ['score' => 1.0]); // skala 1-5
+        $this->entri($atlet, '2026-11-22', ReadinessStatus::Kuning, null, ['score' => 2.0]);
+
+        $batang = collect($this->batang($this->buka($atlet)->assertOk()->getContent()))->keyBy('tanggal');
+
+        $this->assertLessThan((float) $batang['2026-11-22']['tinggi'], (float) $batang['2026-11-23']['tinggi']);
+        $this->assertGreaterThan(0.0, (float) $batang['2026-11-23']['tinggi']);
+        $this->assertLessThan((float) $batang['2026-11-21']['tinggi'], (float) $batang['2026-11-23']['tinggi']);
     }
 
     public function test_label_aria_grafik_readiness_menyebut_angka_dan_celah(): void
@@ -429,6 +477,6 @@ class AthleteDetailTest extends TestCase
         SessionParticipation::factory()->create(['training_session_id' => $baru->id, 'athlete_id' => $besar->id, 'attendance' => Attendance::Hadir, 'rpe' => 6]);
 
         $this->assertSame($dasar, $hitung($besar));
-        $this->assertLessThanOrEqual(9, $dasar);
+        $this->assertLessThanOrEqual(10, $dasar);
     }
 }
