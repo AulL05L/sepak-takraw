@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="dark">
-    <title>@yield('title', 'AMS Sepaktakraw')</title>
+    <title>@yield('title', config('app.name'))</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-full">
@@ -21,8 +21,9 @@
         </label>
 
         <a href="{{ auth()->user()->homePath() }}" class="sp-kepala-merek">
-            <span class="sp-merek-panjang">AMS Sepaktakraw</span>
-            <span class="sp-merek-pendek">AMS</span>
+            {{-- Satu bentuk saja: "PeakLab" muat di 360px, jadi tidak ada lagi
+                 singkatan untuk layar sempit. --}}
+            {{ config('app.name') }}
         </a>
 
         <span class="ml-auto flex flex-none items-center gap-2">

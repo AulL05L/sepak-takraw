@@ -1,11 +1,14 @@
 @extends('layouts.app')
 
-@section('title', 'Masuk · AMS Sepaktakraw')
+@section('title', 'Masuk · '.config('app.name'))
 
 @section('content')
     <div class="mx-auto max-w-sm">
-        <span class="sp-kicker">AMS Sepaktakraw</span>
+        <span class="sp-kicker">{{ config('app.name') }}</span>
         <h1 class="sp-judul mt-1">Masuk</h1>
+        {{-- Nama skuad tetap di layar masuk: di depan penguji, ia menjelaskan
+             data siapa yang ada di dalam, bukan menambah hiasan. --}}
+        <p class="sp-redup mt-1">PPLM Sepaktakraw DKI Jakarta</p>
         <p class="sp-redup mt-1">Akun dibuat pelatih fisik. Tidak ada pendaftaran sendiri.</p>
 
         @if ($errors->any())

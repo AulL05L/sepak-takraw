@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', $sesi->label.' · AMS Sepaktakraw')
+@section('title', $sesi->label.' · '.config('app.name'))
 
 @section('content')
     <div class="flex flex-wrap items-start gap-4">

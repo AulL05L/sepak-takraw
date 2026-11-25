@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Ubah kuesioner v'.$questionnaire->version.' · AMS Sepaktakraw')
+@section('title', 'Ubah kuesioner v'.$questionnaire->version.' · '.config('app.name'))
 
 @section('content')
     <span class="sp-kicker">Readiness</span>

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Hasil tes '.$atlet->code.' · AMS Sepaktakraw')
+@section('title', 'Hasil tes '.$atlet->code.' · '.config('app.name'))
 
 @php
     $bag = $errors->getBag('hasil_tes');

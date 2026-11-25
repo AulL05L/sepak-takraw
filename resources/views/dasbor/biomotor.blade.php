@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Biomotor · AMS Sepaktakraw')
+@section('title', 'Biomotor · '.config('app.name'))
 
 @php
     // Pembulatan hanya terjadi di sini, saat tampil; angka di controller tidak dibulatkan.

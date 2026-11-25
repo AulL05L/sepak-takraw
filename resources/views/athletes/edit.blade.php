@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Ubah atlet '.$athlete->code.' · AMS Sepaktakraw')
+@section('title', 'Ubah atlet '.$athlete->code.' · '.config('app.name'))
 
 @section('content')
     <span class="sp-kicker">Master atlet</span>

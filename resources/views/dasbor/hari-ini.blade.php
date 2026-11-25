@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Hari ini · AMS Sepaktakraw')
+@section('title', 'Hari ini · '.config('app.name'))
 
 @php
     // Pasangan warna dan teks: warna tidak pernah menjadi satu-satunya isyarat.

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Antropometri · AMS Sepaktakraw')
+@section('title', 'Antropometri · '.config('app.name'))
 
 @section('content')
     <div class="flex flex-wrap items-start gap-4">

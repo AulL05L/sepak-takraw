@@ -887,21 +887,6 @@
         text-decoration: none;
     }
 
-    /* Di bawah 400px nama panjang memakan ruang chip peran dan tombol keluar. */
-    .sp-merek-pendek {
-        display: none;
-    }
-
-    @media (max-width: 399px) {
-        .sp-merek-panjang {
-            display: none;
-        }
-
-        .sp-merek-pendek {
-            display: inline;
-        }
-    }
-
     .sp-kepala-chip {
         display: inline-block;
         max-width: 160px;

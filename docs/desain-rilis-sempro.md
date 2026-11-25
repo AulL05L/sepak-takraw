@@ -4,6 +4,8 @@ Tanggal: 22 November 2026 · Target demo: akhir November 2026
 Cakupan: paket P2, P3, P4 (sisa), P5, P6 · sekitar 35 jam dalam 8 hari
 Status: **sudah ditinjau, menunggu persetujuan Aulia.** Belum ada kode dari dokumen ini.
 
+**Nama produk: PeakLab.** Nama itu diberikan klien dan dipakai di seluruh layar aplikasi (judul halaman dan merek di kepala halaman, lewat `config('app.name')`). Judul dokumen-dokumen yang sudah beredar ke klien, termasuk dokumen ini dan temuan Excel, sengaja TIDAK diganti: mengganti nama di dokumen yang sudah terkirim akan membuat dua versi dokumen yang sama beredar bersamaan. Layar masuk tetap menyebut PPLM Sepaktakraw DKI Jakarta sebagai keterangan skuad.
+
 Dokumen ini menggantikan bagian "versi sempro" di Claude Doc "Rencana Pengerjaan AMS Sepaktakraw" pada tiga titik yang disebut di bagian Keputusan. Selebihnya rencana itu tetap berlaku.
 
 ---

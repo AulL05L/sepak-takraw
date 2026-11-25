@@ -50,6 +50,7 @@
         <h2 class="sp-kepala-bagian">Kehadiran dan RPE ({{ $baris->count() }} atlet)</h2>
         <p class="sp-bantuan">
             RPE 1 sampai 10, hanya disimpan untuk yang hadir. Kosongkan bila RPE belum dilaporkan atlet. Kehadiran dipilih sendiri untuk tiap atlet, tanpa nilai bawaan; yang berlabel Belum dicatat boleh dilewati saat mengubah sesi.
+            <strong>RPE yang sudah diisi atlet tidak bisa dikosongkan dari sini:</strong> memilih &quot;Belum ada&quot; membiarkan nilai atlet apa adanya, tidak menghapusnya. Untuk mengoreksinya, pilih angka yang benar, atau minta atlet mengubahnya sendiri.
         </p>
 
         @foreach ($baris as $i => $isian)

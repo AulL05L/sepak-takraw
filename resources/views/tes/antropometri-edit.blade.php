@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Ubah antropometri · AMS Sepaktakraw')
+@section('title', 'Ubah antropometri · '.config('app.name'))
 
 @section('content')
     <span class="sp-kicker">Antropometri &middot; {{ $sesi->label }}</span>

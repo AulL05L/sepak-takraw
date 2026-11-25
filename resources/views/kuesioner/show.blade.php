@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Kuesioner v'.$questionnaire->version.' · AMS Sepaktakraw')
+@section('title', 'Kuesioner v'.$questionnaire->version.' · '.config('app.name'))
 
 @php
     $status = $questionnaire->status();

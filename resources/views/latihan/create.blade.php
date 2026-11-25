@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Sesi latihan baru · AMS Sepaktakraw')
+@section('title', 'Sesi latihan baru · '.config('app.name'))
 
 @section('content')
     <span class="sp-kicker">Sesi latihan</span>

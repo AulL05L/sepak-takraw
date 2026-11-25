@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Kuesioner readiness · AMS Sepaktakraw')
+@section('title', 'Kuesioner readiness · '.config('app.name'))
 
 @php
     $lencana = [

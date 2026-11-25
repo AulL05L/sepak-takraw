@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Detail '.$athlete->code.' · AMS Sepaktakraw')
+@section('title', 'Detail '.$athlete->code.' · '.config('app.name'))
 
 @php
     use App\Http\Controllers\AthleteDetailController as Detail;
@@ -9,8 +9,8 @@
 
     // Pembulatan hanya terjadi di sini, saat tampil.
     $f = fn (float $v, int $d): string => number_format($v, $d, ',', '.');
-    // Tanggal selalu berbahasa Indonesia, apa pun locale aplikasi.
-    $tgl = fn ($t, string $format): string => $t->copy()->locale('id')->translatedFormat($format);
+    // locale aplikasi sudah 'id' (config/app.php), jadi translatedFormat cukup.
+    $tgl = fn ($t, string $format): string => $t->translatedFormat($format);
     $tidakTerdefinisi = 'tidak terdefinisi';
     $namaSisi = ['' => '', 'kanan' => 'Kanan', 'kiri' => 'Kiri'];
 
@@ -60,10 +60,19 @@
 
     {{-- Readiness 14 hari --}}
     <section class="sp-kartu mt-6" data-bagian="readiness">
-        <h2 class="sp-kepala-bagian">Readiness 14 hari terakhir</h2>
+        <h2 class="sp-kepala-bagian">Readiness 14 hari terakhir, jendela [D&minus;13, D]</h2>
         <p class="sp-bantuan">
+            Tiga belas hari terakhir ditambah hari ini, {{ $tgl($awal, 'j M') }} sampai {{ $tgl($akhir, 'j M Y') }}.
+            Ringkasan manajemen memakai jendela lain, [D&minus;14, D&minus;1], karena hari ini masih diisi di sana.
             Terisi {{ $readiness['terisi'] }} dari 14 hari.
             Batang penuh bergaris putus-putus berarti hari itu belum mengisi, bukan skor rendah.
+        </p>
+        {{-- Sumbu terpotong harus dinyatakan: tanpa keterangan ini, dua batang
+             yang skornya berdekatan tampak berselisih jauh. --}}
+        <p class="sp-bantuan">
+            Batang diukur dari <strong>skor terendah yang mungkin</strong> pada kuesioner hari itu, bukan dari nol,
+            supaya skor terburuk terlihat paling buruk. Karena itu selisih tinggi batang terlihat lebih besar
+            daripada selisih skornya; angka skornya ada di daftar di bawah.
         </p>
 
         <svg class="sp-grafik sp-grafik-readiness" data-grafik="readiness" viewBox="0 0 {{ $lebar }} 94"
@@ -195,7 +204,9 @@
                         @foreach ($k['sisi'] as $sisi)
                             @php $terakhir = collect($k['seri'][$sisi])->last(fn ($t) => $t['nilai'] !== null); @endphp
                             <div>
-                                <span class="sp-nilai">{{ $terakhir === null ? '-' : $f($terakhir['nilai'], $d) }}</span>
+                                {{-- Tanda hubung terbaca sebagai nol. Item yang seluruh nilainya
+                                     null memang tidak terhitung, dan itu yang ditulis. --}}
+                                <span class="sp-nilai">{{ $terakhir === null ? 'tidak terhitung' : $f($terakhir['nilai'], $d) }}</span>
                                 <span class="sp-label">
                                     Terakhir{{ $namaSisi[$sisi] !== '' ? ' '.strtolower($namaSisi[$sisi]) : '' }} · {{ $k['satuan'] }}
                                 </span>

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Readiness harian · AMS Sepaktakraw')
+@section('title', 'Readiness harian · '.config('app.name'))
 
 @section('content')
     @php

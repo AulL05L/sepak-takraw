@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'AMS Sepaktakraw')
+@section('title', config('app.name'))
 
 @section('content')
     <div class="mx-auto max-w-xl">
