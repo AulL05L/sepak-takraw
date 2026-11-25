@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\Attendance;
 use App\Enums\CalcType;
 use App\Enums\ReadinessStatus;
+use App\Enums\Role;
 use App\Models\Anthropometric;
 use App\Models\Athlete;
 use App\Models\ReadinessAnswer;
@@ -18,6 +19,7 @@ use App\Models\User;
 use App\Support\Load\LoadCalculator;
 use App\Support\Readiness\ReadinessScorer;
 use Carbon\Carbon;
+use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -282,6 +284,17 @@ class DemoSeederTest extends TestCase
             $status = ReadinessScorer::statuses($z, $pasangan, (bool) $e->complaint, $e->complaint_note !== null);
 
             $this->assertEquals(ReadinessScorer::score($pasangan), (float) $e->score);
+
+            // Kolom yang bisa dibuka penyelia di samping status: harus cocok dengan hitung ulang
+            // (disimpan dua desimal, jadi selisih setengah satuan terakhir dimaklumi).
+            if ($baseline['mean'] === null) {
+                $this->assertNull($e->baseline_mean);
+                $this->assertNull($e->baseline_sd);
+            } else {
+                $this->assertEqualsWithDelta($baseline['mean'], (float) $e->baseline_mean, 0.006, "baseline_mean entri {$e->id}");
+                $this->assertEqualsWithDelta($baseline['sd'], (float) $e->baseline_sd, 0.006, "baseline_sd entri {$e->id}");
+                $this->assertEqualsWithDelta($z, (float) $e->z_score, 0.006, "z_score entri {$e->id}");
+            }
             $this->assertSame($baseline['n'], $e->baseline_n);
             $this->assertSame($status['lengkap'], $e->status, "status entri {$e->id}");
             $this->assertSame($status['tanpa_keluhan'], $e->status_tanpa_keluhan, "status tanpa keluhan entri {$e->id}");
@@ -382,5 +395,97 @@ class DemoSeederTest extends TestCase
         $ringkasan->assertSee('dari 24 atlet aktif')->assertDontSee('(25 atlet)')->assertDontSee('A25');
 
         $this->actingAs($fisik)->get("/atlet/{$a25->id}/detail")->assertOk();
+    }
+
+    public function test_ada_sesi_latihan_hari_ini_walau_hari_minggu(): void
+    {
+        // 29 November 2026 jatuh pada hari Minggu.
+        Carbon::setTestNow('2026-11-29 09:00 Asia/Jakarta');
+        $this->assertTrue(Carbon::now('Asia/Jakarta')->isSunday());
+
+        $this->isiData();
+
+        $sesi = TrainingSession::whereDate('session_date', '2026-11-29')->get();
+        $this->assertCount(1, $sesi);
+
+        $hadir = SessionParticipation::where('training_session_id', $sesi->first()->id)
+            ->where('attendance', Attendance::Hadir->value);
+        $this->assertGreaterThan(10, (clone $hadir)->whereNotNull('rpe')->count());
+        $this->assertSame(0, (clone $hadir)->whereNotNull('rpe')->whereNull('load_au')->count());
+
+        // Hari Minggu lain tetap istirahat.
+        $this->assertSame(0, TrainingSession::whereDate('session_date', '2026-11-22')->count());
+
+        // Beban 7 hari tampil di dasbor Hari Ini.
+        User::query()->update(['must_change_password' => false]);
+        $fisik = User::where('email', 'pelatih.fisik@pplm.test')->firstOrFail();
+        $this->actingAs($fisik)->get('/dasbor')->assertOk()->assertSee('Beban 7 hari');
+    }
+
+    public function test_menolak_bila_ada_atlet_sungguhan_tanpa_entri(): void
+    {
+        Athlete::create(['code' => 'ZX-71']);
+
+        try {
+            $this->seed(DemoDataSeeder::class);
+            $this->fail('Seharusnya menolak karena ada atlet bukan data contoh.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('ZX-71', $e->getMessage());
+        }
+
+        $this->assertSame(0, ReadinessEntry::count());
+        $this->assertSame(1, Athlete::count());
+    }
+
+    public function test_menolak_bila_ada_akun_atlet_bukan_akun_demo(): void
+    {
+        $atlet = Athlete::create(['code' => 'A07']);
+        $user = new User;
+        $user->name = 'Nama Asli';
+        $user->email = 'asli@klub.example';
+        $user->password = 'rahasia-sekali-123';
+        $user->role = Role::Atlet;
+        $user->athlete_id = $atlet->id;
+        $user->save();
+
+        try {
+            $this->seed(DemoDataSeeder::class);
+            $this->fail('Seharusnya menolak karena ada akun atlet bukan akun contoh.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('asli@klub.example', $e->getMessage());
+        }
+
+        $this->assertSame(0, ReadinessEntry::count());
+    }
+
+    public function test_db_seed_polos_tidak_membuat_data_demo(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        // DatabaseSeeder memang membuat 24 atlet dev, tetapi tanpa satu pun data demo.
+        $this->assertSame(0, ReadinessEntry::count());
+        $this->assertSame(0, ReadinessAnswer::count());
+        $this->assertSame(0, TrainingSession::count());
+        $this->assertSame(0, TestSession::count());
+        $this->assertSame(0, TestResult::count());
+        $this->assertSame(24, Athlete::count());
+        $this->assertSame(0, Athlete::where('code', 'A25')->count());
+    }
+
+    public function test_demo_di_atas_database_seeder_tetap_jalan_dan_usia_pelajar(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->isiData();
+
+        $this->assertSame(25, Athlete::count());
+        $this->assertSame(24, Athlete::where('is_active', true)->count());
+
+        // Usia pelajar: lahir 2008 sampai 2011, termasuk A01-A13 dari DatabaseSeeder.
+        foreach (Athlete::all() as $atlet) {
+            $this->assertTrue(
+                $atlet->birth_date->between(Carbon::parse('2008-01-01'), Carbon::parse('2011-12-31')),
+                "{$atlet->code} lahir {$atlet->birth_date->toDateString()}"
+            );
+        }
     }
 }

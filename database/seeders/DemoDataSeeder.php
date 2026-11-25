@@ -198,9 +198,7 @@ class DemoDataSeeder extends Seeder
             return;
         }
 
-        if (ReadinessEntry::query()->exists() || TestSession::query()->exists() || TrainingSession::query()->exists()) {
-            throw new RuntimeException('Basis data sudah berisi data latihan, tes, atau readiness yang bukan data contoh. Seeder demo menolak mencampurnya.');
-        }
+        $this->tolakBilaBukanDemo();
 
         fake()->seed(self::BENIH);
 
@@ -222,6 +220,40 @@ class DemoDataSeeder extends Seeder
             .TestResult::count().' hasil tes.');
     }
 
+    /**
+     * Menolak bila basis data sudah memuat sesuatu yang bukan data contoh. Basis
+     * data baru yang atlet aslinya sudah didaftarkan tetapi belum punya entri
+     * adalah skenario yang paling mungkin, jadi atlet dan akun ikut diperiksa,
+     * bukan hanya tabel data latihan, tes, dan readiness.
+     */
+    private function tolakBilaBukanDemo(): void
+    {
+        $temuan = [];
+
+        foreach (['entri readiness' => ReadinessEntry::class, 'sesi tes' => TestSession::class, 'sesi latihan' => TrainingSession::class] as $nama => $model) {
+            if ($model::query()->exists()) {
+                $temuan[] = "ada {$nama}";
+            }
+        }
+
+        $asing = Athlete::query()->pluck('code')->reject(fn (string $kode): bool => preg_match('/^A\d{2}$/', $kode) === 1);
+        if ($asing->isNotEmpty()) {
+            $temuan[] = 'atlet berkode bukan A01 dan seterusnya: '.$asing->take(5)->implode(', ');
+        }
+
+        $akunAsing = User::query()->whereNotNull('athlete_id')->with('athlete')->get()
+            ->reject(fn (User $u): bool => $u->athlete !== null
+                && $u->name === $u->athlete->code
+                && $u->email === strtolower($u->athlete->code).'@pplm.test');
+        if ($akunAsing->isNotEmpty()) {
+            $temuan[] = 'akun atlet bukan akun contoh: '.$akunAsing->take(5)->pluck('email')->implode(', ');
+        }
+
+        if ($temuan !== []) {
+            throw new RuntimeException('Basis data berisi data yang bukan data contoh ('.implode('; ', $temuan).'). Seeder demo menolak mencampurnya.');
+        }
+    }
+
     // ------------------------------------------------------------------
     // Skuad dan akun
     // ------------------------------------------------------------------
@@ -241,10 +273,14 @@ class DemoDataSeeder extends Seeder
 
             // Profil yang belum diisi dilengkapi dengan angka buatan; profil
             // yang sudah ada tidak diubah.
+            // Skuad pelajar: lahir 2008 sampai 2011. Tanggal lahir contoh dari
+            // DatabaseSeeder (2003 sampai 2007) ikut diganti, karena seluruh
+            // atlet berkode di sini memang data contoh (dijaga tolakBilaBukanDemo).
+            $atlet->birth_date = Carbon::instance(fake()->dateTimeBetween('2008-01-01', '2011-12-31'))->toDateString();
+
             if ($atlet->gender === null) {
                 $putra = $nomor <= 8 || ($nomor >= 14 && $nomor <= 18) || $nomor === 25;
                 $atlet->gender = $putra ? 'L' : 'P';
-                $atlet->birth_date = Carbon::instance(fake()->dateTimeBetween('2003-01-01', '2008-06-30'))->toDateString();
                 $atlet->position = fake()->randomElement(Athlete::POSITIONS);
                 $atlet->height_cm = $putra ? fake()->numberBetween(165, 182) : fake()->numberBetween(155, 172);
             }
@@ -522,7 +558,9 @@ class DemoDataSeeder extends Seeder
         for ($selisih = self::HARI_LATIHAN - 1; $selisih >= 0; $selisih--) {
             $tanggal = $hariIni->copy()->subDays($selisih);
 
-            if ($tanggal->isSunday()) {
+            // Minggu istirahat, kecuali hari ini: dasbor harus punya sesi dan beban
+            // pada hari apa pun seeder dijalankan, termasuk hari Minggu.
+            if ($tanggal->isSunday() && $selisih !== 0) {
                 continue;
             }
 
