@@ -22,4 +22,24 @@ class LandingPageTest extends TestCase
 
         $this->actingAs($user)->get('/')->assertRedirect('/atlet');
     }
+
+    /** Manajemen hanya punya /ringkasan; /beranda akan kosong bagi mereka. */
+    public function test_manajemen_diarahkan_ke_ringkasan(): void
+    {
+        $user = User::factory()->role(Role::Manajemen)->create();
+
+        $this->assertSame('/ringkasan', $user->homePath());
+        $this->actingAs($user)->get('/')->assertRedirect('/ringkasan');
+        $this->actingAs($user)->get('/ringkasan')->assertOk();
+    }
+
+    public function test_nama_produk_dan_bahasa_tanggal_dari_konfigurasi(): void
+    {
+        $this->assertSame('id', app()->getLocale());
+
+        $user = User::factory()->role(Role::PelatihFisik)->create();
+        $respons = $this->actingAs($user)->get('/atlet')->assertOk();
+
+        $respons->assertSee(config('app.name'))->assertDontSee('AMS Sepaktakraw');
+    }
 }

@@ -54,6 +54,12 @@ class User extends Authenticatable
             return $this->athlete_id === null ? '/beranda' : "/atlet/{$this->athlete_id}";
         }
 
-        return $this->role->viewsAthleteRoster() ? '/atlet' : '/beranda';
+        if ($this->role->viewsAthleteRoster()) {
+            return '/atlet';
+        }
+
+        // Manajemen hanya punya satu layar, /ringkasan. Mengantarnya ke /beranda
+        // membuat kesan pertama berupa halaman kosong.
+        return $this->role === Role::Manajemen ? '/ringkasan' : '/beranda';
     }
 }

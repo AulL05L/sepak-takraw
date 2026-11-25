@@ -307,6 +307,35 @@ class AthleteDetailTest extends TestCase
         $respons->assertSee('Isian belum lengkap');
     }
 
+    /**
+     * Sumbu batang readiness dimulai dari batas bawah kuesioner, bukan nol.
+     * Sumbu terpotong yang tidak dinyatakan membuat selisih kecil tampak besar,
+     * dan "dihitung aplikasi" bukan jawaban untuk "angka ini dari mana".
+     */
+    public function test_halaman_menyatakan_sumbu_batang_tidak_dimulai_dari_nol(): void
+    {
+        $atlet = Athlete::factory()->create();
+        $this->entri($atlet, '2026-11-23', ReadinessStatus::Hijau);
+
+        $this->buka($atlet)->assertOk()
+            ->assertSee('skor terendah yang mungkin')
+            ->assertSee('bukan dari nol')
+            ->assertSee('jendela [D&minus;13, D]', false);
+    }
+
+    /** Tanda hubung terbaca sebagai nol; item yang tak terhitung harus dikatakan. */
+    public function test_item_yang_seluruh_nilainya_null_ditulis_tidak_terhitung_bukan_tanda_hubung(): void
+    {
+        $atlet = Athlete::factory()->create();
+        $item = $this->item('RAST', false, 'watt');
+        $this->hasil($atlet, $item, '2026-09-01', null);
+
+        $respons = $this->buka($atlet)->assertOk();
+
+        $this->assertStringContainsString('<span class="sp-nilai">tidak terhitung</span>', $respons->getContent());
+        $this->assertStringNotContainsString('<span class="sp-nilai">-</span>', $respons->getContent());
+    }
+
     public function test_item_tanpa_hasil_atlet_ini_tidak_digambar(): void
     {
         $atlet = Athlete::factory()->create();

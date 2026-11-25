@@ -496,48 +496,50 @@ class DemoDataSeeder extends Seeder
     }
 
     /**
-     * Kuesioner aktif bila sudah ada DAN berpertanyaan; bila belum, satu
-     * kuesioner tujuh pertanyaan diterbitkan lewat model.
+     * SELALU menerbitkan kuesioner tujuh pertanyaannya sendiri, tidak pernah
+     * memakai ulang yang sudah ada.
      *
-     * Kuesioner yang sudah ada dipakai ulang (bukan selalu membuat yang baru)
-     * supaya seeder ini tidak mengarsipkan kuesioner yang sedang dipakai mesin
-     * pengembangan dan memaksa baseline tiap atlet dihitung dari nol. Tetapi
-     * "ada" di sini berarti punya pertanyaan: baris aktif tanpa pertanyaan tidak
-     * bisa menghasilkan skor, sehingga target status hari ini tidak akan pernah
-     * tercapai dan seeder gagal. ReadinessQuestionnaire::active() yang menyaring
-     * baris seperti itu, jadi di sini cukup memeriksa null.
+     * Dulu seeder ini memakai ulang kuesioner aktif. Itu yang membuatnya gagal
+     * di mesin pengembangan: kuesioner di sana sisa percobaan manual (dua
+     * pertanyaan, kadang tanpa pertanyaan sama sekali), dan kisi skor yang
+     * dihasilkannya terlalu kasar untuk memuat pita z kuning bagi baseline
+     * atlet tertentu, sehingga pembentukan status target gagal dengan
+     * "Gagal membentuk status kuning untuk A13". Memakai ulang berarti cerita
+     * demo bergantung pada apa pun yang tertinggal di basis data, dan itu bukan
+     * sesuatu yang boleh diketahui lima menit sebelum sidang.
+     *
+     * Kuesioner yang sebelumnya aktif diarsipkan oleh publish(). Baseline
+     * dihitung per pasangan (atlet, versi), dan seluruh entri yang dibuat seeder
+     * ini memakai versi barunya, jadi baselinenya tetap konsisten. Entri lama
+     * (kalau ada) tetap menunjuk versinya sendiri dan tidak berubah.
      */
     private function kuesioner(): ReadinessQuestionnaire
     {
-        $aktif = ReadinessQuestionnaire::active();
+        $aktif = new ReadinessQuestionnaire(['title' => 'Kuesioner Readiness Harian']);
+        $aktif->version = ReadinessQuestionnaire::nextVersion();
+        $aktif->save();
 
-        if ($aktif === null) {
-            $aktif = new ReadinessQuestionnaire(['title' => 'Kuesioner Readiness Harian']);
-            $aktif->version = ReadinessQuestionnaire::nextVersion();
-            $aktif->save();
+        $soal = [
+            ['Kualitas tidur semalam', true],
+            ['Nyeri otot hari ini', false],
+            ['Tingkat kelelahan hari ini', false],
+            ['Tingkat stres hari ini', false],
+            ['Semangat untuk berlatih', true],
+            ['Suasana hati hari ini', true],
+            ['Nafsu makan hari ini', true],
+        ];
 
-            $soal = [
-                ['Kualitas tidur semalam', true],
-                ['Nyeri otot hari ini', false],
-                ['Tingkat kelelahan hari ini', false],
-                ['Tingkat stres hari ini', false],
-                ['Semangat untuk berlatih', true],
-                ['Suasana hati hari ini', true],
-                ['Nafsu makan hari ini', true],
-            ];
-
-            foreach ($soal as $i => [$teks, $makinTinggiMakinBaik]) {
-                $aktif->questions()->create([
-                    'order' => $i + 1,
-                    'text' => $teks,
-                    'scale_min' => 1,
-                    'scale_max' => 5,
-                    'higher_is_better' => $makinTinggiMakinBaik,
-                ]);
-            }
-
-            $aktif->publish();
+        foreach ($soal as $i => [$teks, $makinTinggiMakinBaik]) {
+            $aktif->questions()->create([
+                'order' => $i + 1,
+                'text' => $teks,
+                'scale_min' => 1,
+                'scale_max' => 5,
+                'higher_is_better' => $makinTinggiMakinBaik,
+            ]);
         }
+
+        $aktif->publish();
 
         return $aktif->load('questions');
     }
@@ -727,6 +729,12 @@ class DemoDataSeeder extends Seeder
             [$l, $p] = self::RELATIF_1RM[$item->name];
             $satuRm = $berat * ($putra ? $l : $p) * (1 + 0.1 * $ciri['kemampuan'] + 0.04 * $nomor) * (1 + $this->normal(0.02));
 
+            // r/30 di sini SENGAJA, dan bukan pelanggaran keputusan "Epley pakai
+            // 0,0333". Baris ini MEMBUAT MASUKAN (beban dan repetisi yang akan
+            // diisikan pelatih) dari 1RM yang dikarang, memakai Epley kanonis
+            // sebagai pembalik; yang MENGHITUNG hasil tetap EpleyCalculator
+            // dengan 0,0333 seperti workbook klien. Jadi grep 0.0333 di cabang
+            // ini akan melewatkan baris ini, dan itu benar.
             $bangun = function (float $rm) use ($teks): array {
                 $reps = fake()->numberBetween(3, 8);
                 $beban = max(2.5, round($rm / (1 + $reps / 30) / 2.5) * 2.5);

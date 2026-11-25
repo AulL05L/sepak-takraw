@@ -24,6 +24,7 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -492,31 +493,54 @@ class DemoSeederTest extends TestCase
 
     /**
      * Keadaan normal mesin pengembangan: db:seed sudah jalan (itu cara
-     * mendapatkan akun login), dan di basis data itu tertinggal satu draft
-     * kuesioner KOSONG yang sempat diaktifkan. Kuesioner tanpa pertanyaan tidak
-     * bisa menghasilkan skor, jadi dulu seeder demo memakainya ulang dan
-     * melempar "Gagal membentuk status kuning untuk A13". Seeder harus memakai
-     * kuesioner berpertanyaannya sendiri.
+     * mendapatkan akun login), dan di basis data itu tertinggal kuesioner sisa
+     * percobaan manual yang sempat diaktifkan — kadang dua pertanyaan, kadang
+     * tanpa pertanyaan sama sekali. Dulu seeder demo memakainya ulang; kisi skor
+     * yang dihasilkan kuesioner seperti itu terlalu kasar (atau tidak ada), dan
+     * seeder melempar "Gagal membentuk status kuning untuk A13". Sekarang seeder
+     * selalu menerbitkan kuesioner tujuh pertanyaannya sendiri.
      */
-    public function test_demo_jalan_walau_ada_kuesioner_aktif_tanpa_pertanyaan(): void
+    #[DataProvider('sisaKuesioner')]
+    public function test_demo_jalan_di_atas_kuesioner_sisa_mesin_pengembangan(int $jumlahSoal): void
     {
         $this->seed(DatabaseSeeder::class);
 
-        $kosong = new ReadinessQuestionnaire(['title' => 'Draft kosong']);
-        $kosong->version = 1;
-        $kosong->forceFill(['is_active' => true, 'activated_at' => now()])->save();
+        $sisa = new ReadinessQuestionnaire(['title' => 'Sisa percobaan']);
+        $sisa->version = 1;
+        $sisa->forceFill(['is_active' => true, 'activated_at' => now()])->save();
+        foreach (range(1, max(1, $jumlahSoal)) as $n) {
+            if ($jumlahSoal === 0) {
+                break;
+            }
+            $sisa->questions()->create([
+                'order' => $n,
+                'text' => 'Pertanyaan sisa '.$n,
+                'scale_min' => 1,
+                'scale_max' => 5,
+                'higher_is_better' => true,
+            ]);
+        }
 
         $this->isiData();
 
         $dipakai = ReadinessQuestionnaire::active();
         $this->assertNotNull($dipakai);
-        $this->assertNotSame($kosong->id, $dipakai->id);
+        $this->assertNotSame($sisa->id, $dipakai->id);
         $this->assertSame(7, $dipakai->questions()->count());
 
         // Entri hari ini tetap terbentuk, termasuk status kuning yang dulu gagal.
         $this->assertGreaterThan(0, ReadinessEntry::whereDate('entry_date', $this->hariIni())->count());
-        $this->assertSame(0, ReadinessEntry::where('questionnaire_id', $kosong->id)->count());
-        $this->assertTrue($kosong->fresh()->is_active === false);
+        $this->assertSame(0, ReadinessEntry::where('questionnaire_id', $sisa->id)->count());
+        $this->assertFalse($sisa->fresh()->is_active);
+    }
+
+    /** @return array<string, array{int}> */
+    public static function sisaKuesioner(): array
+    {
+        return [
+            'tanpa pertanyaan' => [0],
+            'dua pertanyaan, kisi skor terlalu kasar' => [2],
+        ];
     }
 
     public function test_kuesioner_tanpa_pertanyaan_tidak_bisa_diterbitkan(): void
