@@ -151,9 +151,15 @@ class ManagementTest extends TestCase
         $this->assertEqualsWithDelta(3.1667, $tekong['rerata'], 0.001);
     }
 
+    /**
+     * Satu orang: rerata adalah nilai orang itu. Dua orang hampir sama bocornya.
+     *
+     * Sejak penutupan saling melengkapi, posisi yang cukup besar pun ikut
+     * ditahan pada hari yang punya kelompok kecil; lihat
+     * test_satu_posisi_kecil_menahan_seluruh_rerata_posisi_hari_itu.
+     */
     public function test_posisi_dengan_satu_atau_dua_atlet_tidak_menampilkan_rerata(): void
     {
-        // Satu orang: rerata adalah nilai orang itu. Dua orang hampir sama bocornya.
         $this->entri($this->atlet('A01', 'smash'), ReadinessStatus::Hijau, '4.77');
         $this->entri($this->atlet('A02', 'umpan'), ReadinessStatus::Hijau, '2.11');
         $this->entri($this->atlet('A03', 'umpan'), ReadinessStatus::Hijau, '2.13');
@@ -166,13 +172,73 @@ class ManagementTest extends TestCase
 
         $this->assertNull($posisi['smash']['rerata']);
         $this->assertNull($posisi['umpan']['rerata']);
-        $this->assertSame(3.0, $posisi['tekong']['rerata']);
 
         $isi = $respons->getContent();
         foreach (['4,77', '2,11', '2,13', '2,12'] as $angka) {
             $this->assertStringNotContainsString($angka, $isi);
         }
         $respons->assertSee('terlalu sedikit untuk ditampilkan')->assertSee('minimal 3 atlet');
+    }
+
+    /**
+     * Pengurangan lintas hari. Hari ini layar menerbitkan rerata per posisi
+     * beserta jumlah pengisinya; besok tren menerbitkan rerata skuad hari ini
+     * beserta n-nya. Selama satu posisi saja tertutup, jumlah(posisi yang
+     * tampil) dikurangkan dari jumlah(skuad) memulihkan total kelompok yang
+     * tertutup, dan dengan satu pengisi itu skor satu anak. Maka tidak boleh ada
+     * SATU pun rerata posisi yang terbit pada hari seperti itu.
+     */
+    public function test_satu_posisi_kecil_menahan_seluruh_rerata_posisi_hari_itu(): void
+    {
+        // Smash: satu pengisi (kecil). Umpan dan tekong: tiga pengisi, biasanya tampil.
+        $this->entri($this->atlet('A01', 'smash'), ReadinessStatus::Hijau, '4.77');
+        foreach (['A02', 'A03', 'A04'] as $kode) {
+            $this->entri($this->atlet($kode, 'umpan'), ReadinessStatus::Hijau, '3.50');
+        }
+        foreach (['A05', 'A06', 'A07'] as $kode) {
+            $this->entri($this->atlet($kode, 'tekong'), ReadinessStatus::Hijau, '2.25');
+        }
+
+        $respons = $this->buka(Role::Manajemen)->assertOk();
+        $posisi = collect($respons->viewData('posisi'));
+
+        $this->assertTrue($respons->viewData('posisiDitahan'));
+        foreach ($posisi as $p) {
+            $this->assertNull($p['rerata'], "rerata posisi {$p['posisi']} seharusnya ditahan");
+        }
+
+        // Hitungan pengisi tetap ada: tanpa satu pun rerata ia tidak mengungkap skor.
+        $this->assertSame(1, $posisi->firstWhere('posisi', 'smash')['mengisi']);
+        $this->assertSame(3, $posisi->firstWhere('posisi', 'umpan')['mengisi']);
+
+        $isi = $respons->getContent();
+        foreach (['4,77', '3,50', '2,25'] as $angka) {
+            $this->assertStringNotContainsString($angka, $isi);
+        }
+        $respons->assertSee('Rerata seluruh posisi hari ini terlalu sedikit untuk ditampilkan', false);
+    }
+
+    /** Batas persis: tiga pengisi di tiap posisi, tidak ada yang ditahan. */
+    public function test_tiga_pengisi_di_setiap_posisi_menampilkan_rerata(): void
+    {
+        foreach (['A01', 'A02', 'A03'] as $kode) {
+            $this->entri($this->atlet($kode, 'smash'), ReadinessStatus::Hijau, '4.00');
+        }
+        foreach (['A04', 'A05', 'A06'] as $kode) {
+            $this->entri($this->atlet($kode, 'umpan'), ReadinessStatus::Hijau, '3.00');
+        }
+        foreach (['A07', 'A08', 'A09'] as $kode) {
+            $this->entri($this->atlet($kode, 'tekong'), ReadinessStatus::Hijau, '2.00');
+        }
+
+        $respons = $this->buka(Role::Manajemen)->assertOk();
+        $posisi = collect($respons->viewData('posisi'))->keyBy('posisi');
+
+        $this->assertFalse($respons->viewData('posisiDitahan'));
+        $this->assertSame(4.0, $posisi['smash']['rerata']);
+        $this->assertSame(3.0, $posisi['umpan']['rerata']);
+        $this->assertSame(2.0, $posisi['tekong']['rerata']);
+        $respons->assertSee('4,00')->assertSee('3,00')->assertSee('2,00');
     }
 
     public function test_ambang_dihitung_dari_yang_mengisi_bukan_dari_yang_terdaftar(): void

@@ -453,6 +453,45 @@ class TrainingSessionTest extends TestCase
             ->assertDontSee($nonaktif->code);
     }
 
+    /**
+     * Atlet nonaktif: hanya baris yang sudah ada yang boleh disunting. Aturan
+     * yang sama dijaga StoreAnthropometricRequest dan StoreTestResultRequest.
+     * Tanpa penjagaan ini, kehadiran dan load_au bisa dibuat untuk atlet
+     * nonaktif: tak terlihat di /dasbor yang menyaring is_active, tetapi tetap
+     * terhitung di halaman detail atletnya.
+     */
+    public function test_atlet_nonaktif_tidak_bisa_dibuatkan_kehadiran_baru(): void
+    {
+        $nonaktif = Athlete::factory()->inactive()->create();
+
+        $this->actingAs($this->pelatih)
+            ->post('/latihan', $this->isian(collect([$nonaktif])))
+            ->assertSessionHasErrors(['participations.0.athlete_id']);
+
+        $this->assertSame(0, SessionParticipation::count());
+        $this->assertSame(0, TrainingSession::count());
+    }
+
+    public function test_atlet_yang_dinonaktifkan_kemudian_tetap_bisa_disunting(): void
+    {
+        $atlet = Athlete::factory()->create();
+
+        $this->actingAs($this->pelatih)
+            ->post('/latihan', $this->isian(collect([$atlet])))
+            ->assertRedirect();
+
+        $sesi = TrainingSession::query()->firstOrFail();
+        $atlet->update(['is_active' => false]);
+
+        // Barisnya sudah ada, jadi koreksi RPE dan durasi tetap boleh.
+        $this->actingAs($this->pelatih)
+            ->put("/latihan/{$sesi->id}", $this->isian(collect([$atlet]), [['attendance' => Attendance::Hadir, 'rpe' => 5]]))
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(5, SessionParticipation::query()->firstOrFail()->rpe);
+    }
+
     public function test_halaman_sesi_menampilkan_beban_per_atlet(): void
     {
         $sesi = TrainingSession::factory()->create(['duration_minutes' => 90]);

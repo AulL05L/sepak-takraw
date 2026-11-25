@@ -53,8 +53,11 @@
         @else
             <p class="mt-3">
                 <span class="sp-redup">Nilai tersimpan:</span>
-                <strong>{{ number_format((float) $row->value, 2, ',', '.') }} {{ $item->unit }}</strong>
+                <strong>{{ App\Support\Tests\PresisiNilai::teks((float) $row->value, $item->unit) }} {{ $item->unit }}</strong>
             </p>
+            {{-- Angka pendamping RAST: hanya ada di layar ini, satuannya sendiri
+                 (W dan W/detik), jadi tidak ikut PresisiNilai yang menjaga agar
+                 satu nilai tersimpan tampil sama di semua layar. --}}
             @if ($item->calc_type === App\Enums\CalcType::Rast && isset($row->extra['max']))
                 <p class="sp-bantuan">
                     Tertinggi {{ number_format($row->extra['max'], 1, ',', '.') }} W,

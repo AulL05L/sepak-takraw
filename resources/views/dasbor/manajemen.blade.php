@@ -58,12 +58,21 @@
 
     <h2 class="sp-label mt-6">Rerata skor per posisi, hari ini</h2>
     <div class="sp-kartu mt-2">
+        @if ($posisiDitahan)
+            <p class="sp-pesan">
+                Rerata seluruh posisi hari ini {{ $tutup }}, karena ada posisi yang kurang dari
+                {{ $ambang }} atlet mengisi. Bila posisi lain tetap tampil, rerata skuad yang
+                terbit besok pada tren bisa dikurangi dengan rerata yang tampil hari ini, dan
+                nilai kelompok kecil itu terhitung kembali. Jumlah yang mengisi tetap ditampilkan:
+                tanpa satu pun rerata, angka itu tidak mengungkap skor siapa pun.
+            </p>
+        @endif
         <div class="sp-kartu-biomotor-posisi">
             <ul>
                 @foreach ($posisi as $p)
                     <li data-posisi="{{ $p['posisi'] }}">
                         <span>{{ $p['label'] }} &middot; {{ $p['aktif'] }} atlet aktif, {{ $p['mengisi'] }} mengisi</span>
-                        <span>{{ $p['rerata'] === null ? $tutup.' (minimal '.$ambang.' atlet)' : $f($p['rerata']) }}</span>
+                        <span>{{ $p['rerata'] === null ? $tutup.($posisiDitahan ? '' : ' (minimal '.$ambang.' atlet)') : $f($p['rerata']) }}</span>
                     </li>
                 @endforeach
             </ul>

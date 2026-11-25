@@ -122,9 +122,13 @@
                     <li>
                         <span>{{ $p['label'] }} · {{ $p['jumlah'] }} orang</span>
                         <span>
-                            @foreach ($k['sisi'] as $sisi)
-                                {{ $namaSisi[$sisi] !== '' ? $namaSisi[$sisi].' ' : '' }}{{ $p['rerata'][$sisi] === null ? '-' : $f($p['rerata'][$sisi], $d) }}{{ $loop->last ? '' : ' · ' }}
-                            @endforeach
+                            @if (! $p['cukup'])
+                                terlalu sedikit untuk ditampilkan (minimal {{ $ambang }} atlet)
+                            @else
+                                @foreach ($k['sisi'] as $sisi)
+                                    {{ $namaSisi[$sisi] !== '' ? $namaSisi[$sisi].' ' : '' }}{{ $p['rerata'][$sisi] === null ? '-' : $f($p['rerata'][$sisi], $d) }}{{ $loop->last ? '' : ' · ' }}
+                                @endforeach
+                            @endif
                         </span>
                     </li>
                 @endforeach

@@ -32,6 +32,9 @@ use Illuminate\Support\Facades\DB;
  *   bersama rerata per posisi hari ini, satu posisi yang tertutup dapat
  *   dipulihkan dengan rerata_skuad x n - jumlah(rerata_posisi x n_posisi).
  *   Gerbang hitungan status memakai jumlah yang mengisi, bukan yang terdaftar.
+ *   Dan bila satu posisi saja tertutup, SELURUH rerata posisi hari itu ditahan,
+ *   supaya jumlah(rerata posisi) tidak diketahui dan rerata skuad yang terbit
+ *   besok di tren tidak bisa dipecah. Lihat posisi().
  * - Tidak ada kode, nama, id, atau tautan atlet: query hanya mengambil posisi,
  *   tanggal, skor, dan status. Data atlet tidak pernah dimuat sebagai model.
  * - Hanya atlet aktif. Tiap entri punya skor, dan hari atau posisi tanpa cukup
@@ -87,13 +90,15 @@ class ManagementController extends Controller
         $cukup = $aktif >= self::AMBANG_KELOMPOK;
         // Hitungan status dijaga oleh jumlah yang MENGISI: satu pengisi dari 24 terdaftar tetap distribusi satu orang.
         $cukupMengisi = count($entriHariIni) >= self::AMBANG_KELOMPOK;
+        $posisi = $this->posisi($perPosisiAktif, $entriHariIni);
 
         return view('dasbor.manajemen', [
             'tanggal' => $hariIni,
             'ambang' => self::AMBANG_KELOMPOK,
             'aktif' => $aktif,
             'total' => $cukupMengisi ? $this->hitungan($aktif, $entriHariIni) : null,
-            'posisi' => $this->posisi($perPosisiAktif, $entriHariIni),
+            'posisi' => $posisi['baris'],
+            'posisiDitahan' => $posisi['ditahan'],
             'tren' => $cukup ? $this->tren($entri, $awal) : null,
             'ambangBerujukan' => (bool) Setting::get('readiness.ambang_berujukan', false),
         ]);
@@ -129,9 +134,25 @@ class ManagementController extends Controller
      * dari jumlah yang MENYUMBANG nilai, bukan yang terdaftar: tiga atlet
      * terdaftar yang hanya dua mengisi menghasilkan rerata dua orang.
      *
+     * PENUTUPAN SALING MELENGKAPI. Bila SATU posisi saja jatuh di bawah ambang,
+     * SELURUH rerata posisi hari itu ditahan. Alasannya pengurangan lintas hari:
+     * layar ini menerbitkan rerata per posisi hari ini, dan besok tren
+     * menerbitkan rerata skuad hari ini beserta n-nya. Pengamat yang mencatat
+     * halaman hari ini lalu kembali besok menghitung
+     * jumlah(skuad) - jumlah(posisi yang tampil) = total kelompok yang tertutup;
+     * dengan satu pengisi, itu persis skor satu anak. Menghapus n dari tren
+     * tidak cukup (n hari itu adalah jumlah pengisi per posisi yang tercetak
+     * hari ini), dan menyembunyikan hitungan kelompok kecil juga tidak (ia
+     * adalah n skuad dikurangi pengisi posisi lain). Yang harus hilang adalah
+     * jumlah(posisi), jadi rerata-nya yang ditahan. Hitungan tetap tampil:
+     * tanpa satu pun rerata, hitungan saja tidak mengungkap skor.
+     *
+     * Posisi tanpa satu pun pengisi bukan kelompok kecil: ia tidak menyumbang
+     * apa pun ke jumlah, jadi kehadirannya tidak membuat selisih bisa dipecah.
+     *
      * @param  array<string, int>  $perPosisiAktif
      * @param  list<array<string, mixed>>  $entriHariIni
-     * @return list<array<string, mixed>>
+     * @return array{baris: list<array<string, mixed>>, ditahan: bool}
      */
     private function posisi(array $perPosisiAktif, array $entriHariIni): array
     {
@@ -141,9 +162,11 @@ class ManagementController extends Controller
         }
 
         $hasil = [];
+        $ditahan = false;
         foreach ($kunci as $k) {
             $skor = array_column(array_filter($entriHariIni, fn (array $e) => $e['posisi'] === $k), 'skor');
             $mengisi = count($skor);
+            $ditahan = $ditahan || ($mengisi > 0 && $mengisi < self::AMBANG_KELOMPOK);
 
             $hasil[] = [
                 'posisi' => $k,
@@ -154,7 +177,13 @@ class ManagementController extends Controller
             ];
         }
 
-        return $hasil;
+        if ($ditahan) {
+            foreach ($hasil as $i => $_) {
+                $hasil[$i]['rerata'] = null;
+            }
+        }
+
+        return ['baris' => $hasil, 'ditahan' => $ditahan];
     }
 
     /**

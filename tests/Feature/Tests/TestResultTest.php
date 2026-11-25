@@ -12,6 +12,7 @@ use App\Models\TestResult;
 use App\Models\TestSession;
 use App\Models\User;
 use App\Support\Tests\CalculatorFactory;
+use App\Support\Tests\PresisiNilai;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -91,6 +92,28 @@ class TestResultTest extends TestCase
         $this->assertEqualsWithDelta(622.448, $baris->extra['powers'][0], 0.001);
         $this->assertArrayHasKey('fatigue_index', $baris->extra);
         $this->assertArrayNotHasKey('alasan', $baris->extra);
+    }
+
+    /**
+     * Satu nilai tersimpan, satu tampilan. Layar pengisian dulu selalu dua
+     * desimal sementara dasbor memakai aturan per satuan, sehingga hasil RAST
+     * yang sama terbaca 622,45 W di sini dan 622,4 W di dasbor. Yang menentukan
+     * sekarang hanya PresisiNilai.
+     */
+    public function test_nilai_tersimpan_tampil_dengan_presisi_yang_sama_dengan_dasbor(): void
+    {
+        $this->beratMasuk(67.8);
+        $this->simpanRast();
+
+        $nilai = (float) TestResult::query()->sole()->value;
+        $satu = PresisiNilai::teks($nilai, $this->rast->unit);
+        $dua = number_format($nilai, 2, ',', '.');
+
+        $this->assertNotSame($satu, $dua);
+        $this->actingAs($this->pelatih)->get($this->alamat())
+            ->assertOk()
+            ->assertSee($satu.' '.$this->rast->unit)
+            ->assertDontSee($dua);
     }
 
     public function test_rast_tertunda_saat_berat_belum_ada(): void

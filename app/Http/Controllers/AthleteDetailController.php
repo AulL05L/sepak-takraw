@@ -10,6 +10,7 @@ use App\Models\ReadinessQuestion;
 use App\Models\Setting;
 use App\Support\Biomotor\Sparkline;
 use App\Support\Load\LoadCalculator;
+use App\Support\Tests\PresisiNilai;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
@@ -237,7 +238,7 @@ class AthleteDetailController extends Controller
         $tinggiBaik = (bool) $i->higher_is_better;
         $bilateral = (bool) $i->is_bilateral || $i->calc_type === 'bilateral';
         $sisi = $bilateral ? self::SISI_KAKI : [''];
-        $desimal = $i->unit === 'detik' ? 2 : 1;
+        $desimal = PresisiNilai::desimal($i->unit);
 
         $sesi = [];
         $nilai = [];

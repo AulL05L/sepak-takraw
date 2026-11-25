@@ -182,6 +182,37 @@ class VerifyCommandTest extends TestCase
         $this->assertStringContainsString('Sit and reach: dibandingkan 1, cocok 1, beda 0, tidak dihitung 0, dilewati 1', $keluaran);
     }
 
+    /**
+     * Tinggi 170,5 cm: sistem menyimpan sentimeter bulat, jadi tidak ada angka
+     * sistem yang sebanding. Dulu tingginya dibulatkan ke 171 lalu selisihnya
+     * dilaporkan "beda", yaitu alarm palsu yang disebabkan perintah ini sendiri.
+     * Perintah yang tugasnya menemukan rumus salah tidak boleh menuduh.
+     */
+    public function test_tinggi_berdesimal_tidak_dilaporkan_sebagai_beda(): void
+    {
+        // BMI 67,8 kg pada 170,5 cm = 23,32; pada 171 cm = 23,19.
+        $jalur = $this->csv(['A01,1,BMI,67.8,170.5,,,,,,23.32']);
+
+        [$kode, $keluaran] = $this->jalankan($jalur);
+
+        $this->assertStringContainsString('BMI: dibandingkan 0, cocok 0, beda 0, tidak dihitung 1', $keluaran);
+        $this->assertStringContainsString('tinggi_berdesimal', $keluaran);
+        $this->assertStringNotContainsString('23,19', $keluaran);
+        $this->assertStringNotContainsString('23.19', $keluaran);
+        // Tanpa satu pun perbandingan, perintah tetap melaporkan kegagalan verifikasi.
+        $this->assertSame(1, $kode);
+    }
+
+    public function test_tinggi_bulat_tetap_dibandingkan(): void
+    {
+        $jalur = $this->csv(['A01,1,BMI,67.8,170,,,,,,23.46']);
+
+        [$kode, $keluaran] = $this->jalankan($jalur);
+
+        $this->assertSame(0, $kode);
+        $this->assertStringContainsString('BMI: dibandingkan 1, cocok 1, beda 0', $keluaran);
+    }
+
     public function test_item_di_luar_master_ditolak_tanpa_mencetak_isinya(): void
     {
         $jalur = $this->csv([

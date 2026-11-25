@@ -7,6 +7,7 @@ use App\Models\Athlete;
 use App\Models\TestItem;
 use App\Models\TestResult;
 use App\Support\Biomotor\Sparkline;
+use App\Support\Tests\PresisiNilai;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
@@ -76,6 +77,7 @@ class BiomotorController extends Controller
             'kartu' => $kartu,
             'sesi' => $sesi,
             'jumlahAtlet' => Athlete::query()->where('is_active', true)->count(),
+            'ambang' => ManagementController::AMBANG_KELOMPOK,
         ]);
     }
 
@@ -87,7 +89,7 @@ class BiomotorController extends Controller
     private function kartu(TestItem $item, array $data, array $sesi): array
     {
         $sisi = $item->isBilateral() ? self::SISI_KAKI : [''];
-        $desimal = $item->unit === 'detik' ? 2 : 1;
+        $desimal = PresisiNilai::desimal($item->unit);
 
         // [sisi][sesi] => daftar nilai; rerata dihitung dari nilai nyata saja.
         $nilai = [];
@@ -221,6 +223,14 @@ class BiomotorController extends Controller
      * Rerata sesi terakhir per posisi, dengan jumlah atlet yang menyumbang nilai:
      * rerata tiga orang bukan klaim yang sama dengan rerata dua belas orang.
      *
+     * Ambang kelompok kecil berlaku di sini juga, memakai konstanta yang sama
+     * dengan ringkasan manajemen (satu angka, satu tempat). Hari ini layar ini
+     * hanya terbuka bagi pelatih, tetapi bagian 10 spesifikasi menjanjikan
+     * manajemen akses pada rilis berikutnya; kalau ambangnya baru dipasang
+     * nanti, aturannya langgar pada menit 403 dicabut. Rerata atas satu atau dua
+     * atlet adalah nilai atlet itu, dan di sini nilainya bisa dibandingkan
+     * dengan rerata sesi sebelumnya.
+     *
      * @param  list<object>  $data
      * @param  list<string>  $sisi
      * @return list<array<string, mixed>>
@@ -236,16 +246,20 @@ class BiomotorController extends Controller
 
         $hasil = [];
         foreach ($kelompok as $posisi => $baris) {
+            $jumlah = count(array_unique(array_map(fn ($d) => $d->athlete_id, $baris)));
+            $cukup = $jumlah >= ManagementController::AMBANG_KELOMPOK;
+
             $rerata = [];
             foreach ($sisi as $k) {
                 $v = array_map(fn ($d) => (float) $d->value, array_filter($baris, fn ($d) => $d->side === $k));
-                $rerata[$k] = $v === [] ? null : array_sum($v) / count($v);
+                $rerata[$k] = $v === [] || ! $cukup ? null : array_sum($v) / count($v);
             }
 
             $hasil[] = [
                 'posisi' => (string) $posisi,
                 'label' => $posisi === '' ? 'Tanpa posisi' : ucfirst($posisi),
-                'jumlah' => count(array_unique(array_map(fn ($d) => $d->athlete_id, $baris))),
+                'jumlah' => $jumlah,
+                'cukup' => $cukup,
                 'rerata' => $rerata,
             ];
         }

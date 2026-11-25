@@ -3,6 +3,8 @@
 namespace App\Http\Requests;
 
 use App\Enums\Attendance;
+use App\Models\Athlete;
+use App\Models\SessionParticipation;
 use App\Models\TrainingSession;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -40,7 +42,18 @@ class StoreTrainingSessionRequest extends FormRequest
             'label' => ['required', 'string', 'max:50'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'participations' => ['required', 'array', 'min:1', 'max:100'],
-            'participations.*.athlete_id' => ['required', 'integer', 'distinct', 'exists:athletes,id'],
+            'participations.*.athlete_id' => [
+                'bail', 'required', 'integer', 'distinct', 'exists:athletes,id',
+                // Atlet nonaktif: hanya baris yang sudah ada yang boleh disunting.
+                // Aturan yang sama dijaga StoreAnthropometricRequest dan
+                // StoreTestResultRequest. Tanpa ini, kehadiran dan load_au bisa
+                // dibuat untuk atlet nonaktif: tak terlihat di /dasbor yang
+                // menyaring is_active, tetapi tetap terhitung di halaman
+                // detail atletnya.
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $this->tolakAtletNonaktifBaru($value, $fail);
+                },
+            ],
             // Saat membuat, setiap atlet wajib diputuskan. Saat mengedit, atlet yang belum
             // punya baris boleh dibiarkan kosong: kehadiran tidak boleh dikarang.
             'participations.*.attendance' => [$edit ? 'nullable' : 'required', Rule::enum(Attendance::class)],
@@ -52,6 +65,30 @@ class StoreTrainingSessionRequest extends FormRequest
                 }
             }],
         ];
+    }
+
+    /**
+     * Atlet nonaktif boleh tetap punya baris kehadiran yang sudah tersimpan
+     * (riwayatnya tidak dihapus dan tetap bisa dikoreksi), tetapi baris BARU
+     * tidak boleh dibuat untuknya. "Baru" diputuskan dari ada atau tidaknya
+     * baris kehadiran atlet itu pada sesi yang sedang disunting; saat membuat
+     * sesi, belum ada sesi, jadi setiap atlet nonaktif ditolak.
+     */
+    private function tolakAtletNonaktifBaru(mixed $value, \Closure $fail): void
+    {
+        if (! Athlete::query()->whereKey($value)->where('is_active', false)->exists()) {
+            return;
+        }
+
+        $sesi = $this->route('latihan');
+        $sudahAda = $sesi instanceof TrainingSession && SessionParticipation::query()
+            ->where('training_session_id', $sesi->id)
+            ->where('athlete_id', $value)
+            ->exists();
+
+        if (! $sudahAda) {
+            $fail('Atlet ini nonaktif, jadi kehadiran baru tidak bisa dicatat untuknya. Hanya kehadiran yang sudah tersimpan yang bisa diubah.');
+        }
     }
 
     /**

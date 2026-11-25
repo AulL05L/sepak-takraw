@@ -50,6 +50,11 @@ use Illuminate\Support\Collection;
  * (mis. 0.05) bila kolom diekspor satu desimal. Epley memakai 0,0333 seperti
  * workbook klien, bukan r/30; itu sudah diputuskan dan tidak dikoreksi di sini.
  *
+ * BMI: tinggi badan disimpan sistem sebagai sentimeter BULAT. Baris yang
+ * tingginya berdesimal (170,5) dilaporkan "tidak dihitung" dengan alasan
+ * tinggi_berdesimal, bukan "beda": membulatkannya dulu akan membuat perintah ini
+ * melaporkan salah rumus yang sebenarnya pembulatannya sendiri.
+ *
  * Empat hasil per baris: cocok, beda, tidak dihitung (kalkulator menolak,
  * value null dengan alasan; bukan lulus dan bukan gagal), dan dilewati (nilai
  * Excel kosong atau bukan angka, jadi tak ada yang dibandingkan). Baris yang
@@ -344,6 +349,17 @@ TEXT;
         }
         if ($berat <= 0 || $tinggiCm < 1) {
             return ['value' => null, 'alasan' => 'masukan_tidak_sah'];
+        }
+
+        // Tinggi berdesimal (mis. 170,5 cm) TIDAK dibulatkan lalu dibandingkan.
+        // Sistem menyimpan tinggi badan sebagai sentimeter bulat, jadi tidak ada
+        // angka sistem yang sebanding dengan BMI dari 170,5 cm; membulatkan ke
+        // 171 lalu melaporkan selisihnya sebagai "beda" akan menuduh rumus klien
+        // salah padahal yang berbeda adalah presisi masukan. Baris seperti ini
+        // masuk kategori "tidak dihitung" beralasan, bukan "beda": perintah ini
+        // dipakai sebagai bukti tesis, dan alarm palsu menghabiskan nilainya.
+        if (abs($tinggiCm - round($tinggiCm)) > self::EPSILON) {
+            return ['value' => null, 'alasan' => 'tinggi_berdesimal_sistem_menyimpan_cm_bulat'];
         }
 
         return ['value' => Bmi::value($berat, (int) round($tinggiCm)), 'alasan' => null];

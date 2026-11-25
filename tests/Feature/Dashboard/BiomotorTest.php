@@ -3,6 +3,7 @@
 namespace Tests\Feature\Dashboard;
 
 use App\Enums\Role;
+use App\Http\Controllers\Dashboard\ManagementController;
 use App\Models\Athlete;
 use App\Models\TestItem;
 use App\Models\TestResult;
@@ -319,6 +320,39 @@ class BiomotorTest extends TestCase
         $this->assertSame(65.0, $posisi['tekong']['rerata']['']);
         $this->assertSame(2, $posisi['smash']['jumlah']);
         $respons->assertSeeInOrder(['Tekong', '3 orang', '65,0'], false);
+    }
+
+    /**
+     * Ambang kelompok kecil, konstanta yang sama dengan ringkasan manajemen.
+     * Layar ini masih 403 bagi manajemen, tetapi bagian 10 spesifikasi
+     * menjanjikan mereka akses; ambangnya harus sudah terpasang sebelum itu.
+     */
+    public function test_posisi_dengan_kurang_dari_tiga_atlet_tidak_menampilkan_rerata(): void
+    {
+        $item = $this->item('Vertical jump');
+        $sesi = $this->sesi('2026-10-01');
+        foreach ([60, 66, 69] as $i => $nilai) {
+            $this->hasil($sesi, $this->atlet('T0'.$i, 'tekong'), $item, $nilai);
+        }
+        // Dua umpan: rerata 51,5 adalah hampir nilai keduanya.
+        foreach ([51, 52] as $i => $nilai) {
+            $this->hasil($sesi, $this->atlet('U0'.$i, 'umpan'), $item, $nilai);
+        }
+
+        $respons = $this->buka()->assertOk();
+        $posisi = collect($this->kartu($respons, 'Vertical jump')['posisi'])->keyBy('posisi');
+
+        $this->assertSame(ManagementController::AMBANG_KELOMPOK, 3);
+        $this->assertFalse($posisi['umpan']['cukup']);
+        $this->assertNull($posisi['umpan']['rerata']['']);
+        $this->assertTrue($posisi['tekong']['cukup']);
+        $this->assertSame(65.0, $posisi['tekong']['rerata']['']);
+
+        $isi = $respons->getContent();
+        foreach (['51,5', '51,0', '52,0'] as $angka) {
+            $this->assertStringNotContainsString($angka, $isi);
+        }
+        $respons->assertSee('terlalu sedikit untuk ditampilkan');
     }
 
     public function test_nilai_kosong_dan_atlet_absen_tidak_dihitung_nol(): void
