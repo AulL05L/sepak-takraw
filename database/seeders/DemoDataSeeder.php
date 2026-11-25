@@ -70,6 +70,12 @@ use RuntimeException;
  *    massal: load_au dihitung oleh event saving model, dan baseline entri
  *    berikutnya dibaca dari entri yang baru disimpan.
  *
+ * SEED ULANG PADA PAGI HARI DEMO, di basis data bersih. Seluruh tanggal data
+ * contoh dipaku ke hari ia dibuat; dijalankan ulang di basis data yang sudah
+ * berpenanda, seeder ini hanya melewatinya (dan mencetak tanggal penandanya),
+ * sehingga data minggu lalu membuat tiap atlet tampil "belum mengisi" dan tidak
+ * ada sesi latihan hari ini.
+ *
  * Idempoten lewat penanda Setting 'demo.data_contoh'. Menolak jalan di produksi,
  * dan menolak bila basis data sudah berisi data bukan-demo, supaya data sungguhan
  * tidak tercampur.
@@ -192,8 +198,18 @@ class DemoDataSeeder extends Seeder
 
         // Dibaca langsung dari tabel, bukan lewat memo Setting, supaya penanda
         // dari proses lain atau test sebelumnya tidak terlewat.
-        if (Setting::query()->where('key', self::PENANDA)->exists()) {
-            $this->command?->info('Data contoh sudah ada, dilewati.');
+        // Tanggal penanda dicetak supaya operator melihat SEBERAPA tua data yang
+        // dilewati: data contoh dipaku ke hari ia diseed, jadi data minggu lalu
+        // memperlihatkan "belum mengisi" di mana-mana dan tanpa sesi latihan
+        // hari ini.
+        $penanda = Setting::query()->where('key', self::PENANDA)->first();
+
+        if ($penanda !== null) {
+            $tanggal = is_string($penanda->value) ? $penanda->value : 'tidak tercatat';
+
+            $this->command?->info("Data contoh sudah ada (diseed {$tanggal} WIB), dilewati."
+                .' Seluruh tanggalnya dipaku ke hari itu: bila bukan hari ini, seed ulang di basis data bersih sebelum demo,'
+                .' kalau tidak seluruh atlet tampil "belum mengisi" dan tidak ada sesi latihan hari ini.');
 
             return;
         }
@@ -480,8 +496,16 @@ class DemoDataSeeder extends Seeder
     }
 
     /**
-     * Kuesioner aktif bila sudah ada; bila belum, satu kuesioner tujuh pertanyaan
-     * diterbitkan lewat model.
+     * Kuesioner aktif bila sudah ada DAN berpertanyaan; bila belum, satu
+     * kuesioner tujuh pertanyaan diterbitkan lewat model.
+     *
+     * Kuesioner yang sudah ada dipakai ulang (bukan selalu membuat yang baru)
+     * supaya seeder ini tidak mengarsipkan kuesioner yang sedang dipakai mesin
+     * pengembangan dan memaksa baseline tiap atlet dihitung dari nol. Tetapi
+     * "ada" di sini berarti punya pertanyaan: baris aktif tanpa pertanyaan tidak
+     * bisa menghasilkan skor, sehingga target status hari ini tidak akan pernah
+     * tercapai dan seeder gagal. ReadinessQuestionnaire::active() yang menyaring
+     * baris seperti itu, jadi di sini cukup memeriksa null.
      */
     private function kuesioner(): ReadinessQuestionnaire
     {

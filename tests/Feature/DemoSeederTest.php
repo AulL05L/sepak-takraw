@@ -10,6 +10,7 @@ use App\Models\Anthropometric;
 use App\Models\Athlete;
 use App\Models\ReadinessAnswer;
 use App\Models\ReadinessEntry;
+use App\Models\ReadinessQuestionnaire;
 use App\Models\SessionParticipation;
 use App\Models\Setting;
 use App\Models\TestResult;
@@ -487,5 +488,57 @@ class DemoSeederTest extends TestCase
                 "{$atlet->code} lahir {$atlet->birth_date->toDateString()}"
             );
         }
+    }
+
+    /**
+     * Keadaan normal mesin pengembangan: db:seed sudah jalan (itu cara
+     * mendapatkan akun login), dan di basis data itu tertinggal satu draft
+     * kuesioner KOSONG yang sempat diaktifkan. Kuesioner tanpa pertanyaan tidak
+     * bisa menghasilkan skor, jadi dulu seeder demo memakainya ulang dan
+     * melempar "Gagal membentuk status kuning untuk A13". Seeder harus memakai
+     * kuesioner berpertanyaannya sendiri.
+     */
+    public function test_demo_jalan_walau_ada_kuesioner_aktif_tanpa_pertanyaan(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $kosong = new ReadinessQuestionnaire(['title' => 'Draft kosong']);
+        $kosong->version = 1;
+        $kosong->forceFill(['is_active' => true, 'activated_at' => now()])->save();
+
+        $this->isiData();
+
+        $dipakai = ReadinessQuestionnaire::active();
+        $this->assertNotNull($dipakai);
+        $this->assertNotSame($kosong->id, $dipakai->id);
+        $this->assertSame(7, $dipakai->questions()->count());
+
+        // Entri hari ini tetap terbentuk, termasuk status kuning yang dulu gagal.
+        $this->assertGreaterThan(0, ReadinessEntry::whereDate('entry_date', $this->hariIni())->count());
+        $this->assertSame(0, ReadinessEntry::where('questionnaire_id', $kosong->id)->count());
+        $this->assertTrue($kosong->fresh()->is_active === false);
+    }
+
+    public function test_kuesioner_tanpa_pertanyaan_tidak_bisa_diterbitkan(): void
+    {
+        $kosong = new ReadinessQuestionnaire(['title' => 'Draft kosong']);
+        $kosong->version = 1;
+        $kosong->save();
+
+        $this->expectException(RuntimeException::class);
+
+        $kosong->publish();
+    }
+
+    public function test_pesan_dilewati_menyebut_tanggal_penanda(): void
+    {
+        $this->isiData();
+
+        // Sehari kemudian, data contoh sudah basi: tanggalnya harus tercetak.
+        Carbon::setTestNow('2026-11-30 07:00 Asia/Jakarta');
+
+        $this->artisan('db:seed', ['--class' => DemoDataSeeder::class])
+            ->expectsOutputToContain('diseed 2026-11-26 WIB')
+            ->assertSuccessful();
     }
 }

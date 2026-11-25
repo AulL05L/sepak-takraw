@@ -168,7 +168,17 @@ class AthleteDetailController extends Controller
      */
     private function tinggiBatang(float $skor, ?array $rentang): float
     {
-        [$bawah, $atas] = $rentang ?? [$skor, $skor];
+        // Rentang null berarti kuesioner entri ini tanpa pertanyaan. Sejak
+        // ReadinessQuestionnaire menolak menerbitkan kuesioner kosong dan
+        // active() menyaringnya, entri seperti itu tidak bisa lagi dibuat;
+        // cabang ini tinggal sebagai jaring untuk data lama. Batang digambar
+        // paling rendah, BUKAN penuh: tanpa rentang, tinggi apa pun adalah
+        // karangan, dan batang penuh membacanya sebagai skor terbaik.
+        if ($rentang === null) {
+            return round(self::SISA_TERENDAH * self::PETAK_TINGGI, 1);
+        }
+
+        [$bawah, $atas] = $rentang;
 
         $relatif = $atas - $bawah > 0.0 ? max(0.0, min(1.0, ($skor - $bawah) / ($atas - $bawah))) : 1.0;
 

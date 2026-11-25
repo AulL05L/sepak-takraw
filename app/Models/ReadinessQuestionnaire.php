@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 /**
  * Satu versi kuesioner readiness.
@@ -52,9 +53,33 @@ class ReadinessQuestionnaire extends Model
         };
     }
 
+    /**
+     * Kuesioner tanpa pertanyaan tidak bisa dipakai sama sekali.
+     *
+     * Skor adalah rata-rata jawaban; tanpa pertanyaan tidak ada jawaban, tidak
+     * ada skor, dan tidak ada batas bawah-atas yang bisa dipakai menggambar
+     * batang readiness. Draft kosong seperti ini mudah tertinggal di basis data
+     * (dibuat lalu ditinggalkan), jadi penjagaannya ada di SINI, di satu tempat,
+     * bukan di tiap pemakai: active() tidak pernah mengembalikannya dan
+     * publish() menolak menerbitkannya. Dengan begitu tidak ada entri harian
+     * yang bisa menunjuk kuesioner kosong, dan jalur hitung di hilir
+     * (ReadinessScorer, batang di halaman detail atlet) tidak perlu lagi
+     * menebak-nebak rentang skor.
+     */
+    public function hasQuestions(): bool
+    {
+        return $this->relationLoaded('questions')
+            ? $this->questions->isNotEmpty()
+            : $this->questions()->exists();
+    }
+
+    /**
+     * Kuesioner aktif yang BISA diisi. Baris aktif tanpa pertanyaan dianggap
+     * tidak ada; lihat hasQuestions().
+     */
     public static function active(): ?self
     {
-        return static::query()->where('is_active', true)->first();
+        return static::query()->where('is_active', true)->whereHas('questions')->first();
     }
 
     public static function nextVersion(): int
@@ -70,6 +95,10 @@ class ReadinessQuestionnaire extends Model
      */
     public function publish(): void
     {
+        if (! $this->hasQuestions()) {
+            throw new RuntimeException('Kuesioner tanpa pertanyaan tidak bisa diterbitkan.');
+        }
+
         DB::transaction(function (): void {
             static::query()
                 ->where('is_active', true)
