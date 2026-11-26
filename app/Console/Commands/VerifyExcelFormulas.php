@@ -460,6 +460,22 @@ TEXT;
             $gagal = true;
         }
 
+        /*
+         * Item yang punya baris tetapi nol perbandingan tidak terverifikasi sama
+         * sekali, sementara ringkasan di atas tetap terbaca "lulus". Itu jenis
+         * kegagalan termahal di alat ini: laporan yang meyakinkan tentang item
+         * yang justru tidak pernah diperiksa. Satu kolom tinggi berdesimal saja
+         * sudah cukup membuat BMI jatuh ke keadaan ini.
+         */
+        foreach ($this->statistik as $label => $s) {
+            $barisItem = $s['dibandingkan'] + $s['tidak_dihitung'] + $s['dilewati'];
+            if ($s['dibandingkan'] === 0 && $barisItem > 0) {
+                $this->newLine();
+                $this->error("GAGAL: item \"{$label}\" punya {$barisItem} baris tetapi nol perbandingan, jadi item itu tidak terverifikasi sama sekali (tidak dihitung {$s['tidak_dihitung']}, dilewati {$s['dilewati']}). Perbaiki penyebabnya atau jangan laporkan item ini sebagai terverifikasi.");
+                $gagal = true;
+            }
+        }
+
         $this->newLine();
         if ($this->adaBalance) {
             $this->line('Catatan: item balance dibaca sebagai menit dan dikali '.self::MENIT_KE_DETIK.' ke detik. Karena masukan dan nilai Excel sama-sama dikali '.self::MENIT_KE_DETIK.', perintah ini tidak memverifikasi satuan sistem; faktor yang salah pun tidak muncul sebagai beda.');

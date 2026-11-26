@@ -11,9 +11,18 @@ class LandingPageTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * Halaman depan adalah hal pertama yang dilihat penguji saat demo dibuka,
+     * jadi ia harus menyebut nama produk dari konfigurasi, bukan teks mati.
+     * Sebelumnya di sini tertulis "Athlete Monitoring System", yang lolos saat
+     * nama produk diganti ke PeakLab karena teksnya berbeda dari nama lama.
+     */
     public function test_tamu_melihat_halaman_depan(): void
     {
-        $this->get('/')->assertOk()->assertSee('Athlete Monitoring System');
+        $this->get('/')->assertOk()
+            ->assertSee(config('app.name'))
+            ->assertSee('PPLM Sepaktakraw DKI Jakarta')
+            ->assertDontSee('Athlete Monitoring System');
     }
 
     public function test_pengguna_yang_sudah_masuk_diarahkan_ke_berandanya(): void

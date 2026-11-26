@@ -188,6 +188,29 @@ class VerifyCommandTest extends TestCase
      * dilaporkan "beda", yaitu alarm palsu yang disebabkan perintah ini sendiri.
      * Perintah yang tugasnya menemukan rumus salah tidak boleh menuduh.
      */
+    public function test_item_yang_punya_baris_tetapi_nol_perbandingan_adalah_kegagalan(): void
+    {
+        /*
+         * Jebakan yang ditutup di sini: item lain terbanding dengan baik, jadi
+         * gerbang "tidak ada satu pun perbandingan" tidak menyala, dan laporan
+         * terbaca lulus — padahal BMI tidak pernah diperiksa sama sekali karena
+         * seluruh tingginya berdesimal. Laporan yang meyakinkan tentang item
+         * yang tidak pernah diperiksa adalah kegagalan termahal di alat ini.
+         */
+        $jalur = $this->csv([
+            'A01,1,Vertical jump,,60,,,,,,60',
+            'A01,1,BMI,67.8,170.5,,,,,,23.32',
+            'A02,1,BMI,70.2,168.5,,,,,,24.72',
+        ]);
+
+        [$kode, $keluaran] = $this->jalankan($jalur);
+
+        $this->assertStringContainsString('Vertical jump: dibandingkan 1', $keluaran);
+        $this->assertStringContainsString('punya 2 baris tetapi nol perbandingan', $keluaran);
+        $this->assertStringContainsString('tidak terverifikasi sama sekali', $keluaran);
+        $this->assertSame(1, $kode);
+    }
+
     public function test_tinggi_berdesimal_tidak_dilaporkan_sebagai_beda(): void
     {
         // BMI 67,8 kg pada 170,5 cm = 23,32; pada 171 cm = 23,19.

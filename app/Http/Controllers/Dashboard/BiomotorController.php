@@ -224,12 +224,23 @@ class BiomotorController extends Controller
      * rerata tiga orang bukan klaim yang sama dengan rerata dua belas orang.
      *
      * Ambang kelompok kecil berlaku di sini juga, memakai konstanta yang sama
-     * dengan ringkasan manajemen (satu angka, satu tempat). Hari ini layar ini
-     * hanya terbuka bagi pelatih, tetapi bagian 10 spesifikasi menjanjikan
-     * manajemen akses pada rilis berikutnya; kalau ambangnya baru dipasang
-     * nanti, aturannya langgar pada menit 403 dicabut. Rerata atas satu atau dua
-     * atlet adalah nilai atlet itu, dan di sini nilainya bisa dibandingkan
-     * dengan rerata sesi sebelumnya.
+     * dengan ringkasan manajemen (satu angka, satu tempat), karena rerata atas
+     * satu atau dua atlet adalah nilai atlet itu.
+     *
+     * PERINGATAN, jangan percaya ambang ini sebagai kontrol privasi. Layar ini
+     * juga menerbitkan rerata tim sesi terakhir beserta jumlah atletnya, jadi
+     * total kelompok yang ditahan masih bisa dihitung dalam satu kali muat:
+     * rerata_tim x jumlah dikurangi jumlah dari (rerata_posisi x jumlah_posisi).
+     * Dengan satu atlet, hasilnya nilai atlet itu persis. Ringkasan manajemen
+     * menutup celah yang sama dengan penutupan saling melengkapi: begitu ada
+     * satu posisi di bawah ambang, SELURUH rerata posisi hari itu ditahan.
+     * Di sini penutupan itu BELUM dikerjakan.
+     *
+     * Hari ini tidak ada kebocoran nyata: layar ini 403 bagi manajemen, dan
+     * pelatih memang berhak melihat nilai tiap atlet. Tetapi bagian 10
+     * spesifikasi menjanjikan manajemen akses pada rilis berikutnya, jadi:
+     * JANGAN cabut 403 manajemen di layar ini sebelum penutupan saling
+     * melengkapi dikerjakan seperti di ManagementController.
      *
      * @param  list<object>  $data
      * @param  list<string>  $sisi
