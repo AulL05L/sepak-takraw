@@ -248,6 +248,25 @@
         list-style: none;
         margin: 0;
         padding: 0;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /*
+     * Di layar lebar daftar satu kolom membuat 24 atlet jadi gulungan panjang,
+     * padahal pelatih ingin melihat seluruh skuad sekaligus. Beberapa kolom
+     * memakai pola yang sama dengan .sp-grid-biomotor. Urutannya tetap terbaca
+     * benar karena grid mengalir baris demi baris: merah tetap di baris pertama.
+     */
+    @media (min-width: 768px) {
+        .sp-daftar-atlet {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (min-width: 1100px) {
+        .sp-daftar-atlet {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
     }
 
     .sp-baris-atlet {
@@ -334,6 +353,24 @@
     @media (min-width: 1100px) {
         .sp-grid-biomotor {
             grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+
+    /*
+     * Dua panel setara berdampingan di layar lebar, menumpuk di layar sempit.
+     * Ambangnya 1100px, sama dengan kolom ketiga grid biomotor, supaya kedua
+     * dasbor berpindah bentuk pada lebar yang sama.
+     */
+    .sp-grid-panel {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    @media (min-width: 1100px) {
+        .sp-grid-panel {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            align-items: start;
         }
     }
 

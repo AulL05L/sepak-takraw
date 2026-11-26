@@ -56,7 +56,11 @@
         </div>
     @endif
 
-    <h2 class="sp-label mt-6">Rerata skor per posisi, hari ini</h2>
+    {{-- Dua panel ini berdampingan di layar lebar supaya seluruh ringkasan
+         terlihat tanpa menggulung; di layar sempit keduanya menumpuk. --}}
+    <div class="sp-grid-panel mt-6">
+    <section>
+    <h2 class="sp-label">Rerata skor per posisi, hari ini</h2>
     <div class="sp-kartu mt-2">
         @if ($posisiDitahan)
             <p class="sp-pesan">
@@ -78,12 +82,14 @@
             </ul>
         </div>
     </div>
+    </section>
 
     {{-- Jendela disebut eksplisit: halaman detail atlet memakai [D-13, D] dan
          layar ini [D-14, D-1]. Keduanya sengaja berbeda (di sini hari ini tidak
          ikut, karena masih diisi), tetapi pembaca yang membandingkan dua layar
          akan menghitung hari yang berbeda kalau jendelanya tidak tertulis. --}}
-    <h2 class="sp-label mt-6">Tren rerata skor, jendela [D&minus;14, D&minus;1]: 14 hari sampai kemarin</h2>
+    <section>
+    <h2 class="sp-label">Tren rerata skor, jendela [D&minus;14, D&minus;1]: 14 hari sampai kemarin</h2>
     <div class="sp-kartu mt-2">
         @if ($tren === null)
             <p class="sp-redup">{{ ucfirst($tutup) }} (minimal {{ $ambang }} atlet aktif).</p>
@@ -115,5 +121,7 @@
                 </dl>
             </details>
         @endif
+    </div>
+    </section>
     </div>
 @endsection
