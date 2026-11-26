@@ -2,6 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Enums\Role;
+use App\Models\Athlete;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -12,6 +14,11 @@ use Illuminate\Support\Str;
  */
 class UserFactory extends Factory
 {
+    /**
+     * Sandi yang dipakai seluruh test. Bukan sandi nyata dan tidak dipakai di seeder produksi.
+     */
+    public const PASSWORD = 'rahasia-uji';
+
     /**
      * The current password being used by the factory.
      */
@@ -28,8 +35,11 @@ class UserFactory extends Factory
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make('password'),
+            'password' => static::$password ??= Hash::make(self::PASSWORD),
             'remember_token' => Str::random(10),
+            'role' => Role::PelatihFisik,
+            'athlete_id' => null,
+            'must_change_password' => false,
         ];
     }
 
@@ -41,5 +51,31 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
         ]);
+    }
+
+    public function role(Role $role): static
+    {
+        return $this->state(fn () => ['role' => $role]);
+    }
+
+    /**
+     * Akun atlet: peran atlet, name berisi kode atlet (CB-6).
+     */
+    public function forAthlete(?Athlete $athlete = null): static
+    {
+        return $this->state(function () use ($athlete) {
+            $athlete ??= Athlete::factory()->create();
+
+            return [
+                'role' => Role::Atlet,
+                'athlete_id' => $athlete->id,
+                'name' => $athlete->code,
+            ];
+        });
+    }
+
+    public function mustChangePassword(): static
+    {
+        return $this->state(fn () => ['must_change_password' => true]);
     }
 }

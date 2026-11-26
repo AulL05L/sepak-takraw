@@ -21,10 +21,16 @@ class SecurityHeaders
         $response->headers->set('Permissions-Policy', 'geolocation=(), camera=(), microphone=()');
 
         if (! $response->headers->has('Content-Security-Policy')) {
+            // Vite dev server hanya diizinkan di lingkungan local, supaya CSP
+            // produksi tetap ketat. Lihat catatan CSP di docs/laporan-audit.md.
+            $vite = app()->environment('local') ? ' http://localhost:5173 ws://localhost:5173' : '';
+
             $response->headers->set(
                 'Content-Security-Policy',
-                "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; ".
-                "script-src 'self'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+                "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'".$vite.'; '.
+                "script-src 'self'".$vite.'; '.
+                "connect-src 'self'".$vite.'; '.
+                "font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
             );
         }
 

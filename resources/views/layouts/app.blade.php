@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>@yield('title', config('app.name'))</title>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body class="min-h-full">
+@auth
+    {{-- Pemicu laci: kotak centang CSS, tanpa satu baris JavaScript. --}}
+    <input type="checkbox" id="laci" class="sp-laci-pemicu" aria-label="Buka navigasi">
+
+    <header class="sp-kepala">
+        {{-- Label sengaja tanpa role atau tabindex: tanpa JavaScript, Enter di
+             elemen ber-role tidak akan menggerakkannya. Yang bisa difokus dan
+             ditekan dengan Spasi adalah kotak centangnya sendiri. --}}
+        <label for="laci" class="sp-laci-tombol" aria-hidden="true">
+            <span></span><span></span><span></span>
+        </label>
+
+        <a href="{{ auth()->user()->homePath() }}" class="sp-kepala-merek">
+            {{-- Satu bentuk saja: "PeakLab" muat di 360px, jadi tidak ada lagi
+                 singkatan untuk layar sempit. --}}
+            {{ config('app.name') }}
+        </a>
+
+        <span class="ml-auto flex flex-none items-center gap-2">
+            <span class="sp-kepala-chip">
+                {{ auth()->user()->name }} &middot; {{ auth()->user()->role->label() }}
+            </span>
+            <form method="POST" action="/logout">
+                @csrf
+                <button type="submit" class="sp-kepala-keluar">Keluar</button>
+            </form>
+        </span>
+    </header>
+
+    <div class="sp-badan">
+        <nav class="sp-nav" aria-label="Navigasi utama">
+            @can('viewTeam', App\Models\ReadinessEntry::class)
+                <a href="/dasbor" class="sp-nav-item"
+                   @if (request()->is('dasbor')) aria-current="page" @endif>Hari ini</a>
+            @endcan
+
+            @can('viewTeam', App\Models\TestResult::class)
+                <a href="/dasbor/biomotor" class="sp-nav-item"
+                   @if (request()->is('dasbor/biomotor')) aria-current="page" @endif>Biomotor</a>
+            @endcan
+
+            @can('viewSummary', App\Models\ReadinessEntry::class)
+                <a href="/ringkasan" class="sp-nav-item"
+                   @if (request()->is('ringkasan')) aria-current="page" @endif>Ringkasan</a>
+            @endcan
+
+            @can('viewAny', App\Models\Athlete::class)
+                <a href="/atlet" class="sp-nav-item"
+                   @if (request()->is('atlet*')) aria-current="page" @endif>Atlet</a>
+            @endcan
+
+            @can('viewAny', App\Models\ReadinessQuestionnaire::class)
+                <a href="/kuesioner" class="sp-nav-item"
+                   @if (request()->is('kuesioner*')) aria-current="page" @endif>Kuesioner</a>
+            @endcan
+
+            @can('viewAny', App\Models\TrainingSession::class)
+                <a href="/latihan" class="sp-nav-item"
+                   @if (request()->is('latihan*')) aria-current="page" @endif>Latihan</a>
+            @endcan
+
+            @can('viewAny', App\Models\TestSession::class)
+                <a href="/tes" class="sp-nav-item"
+                   @if (request()->is('tes*')) aria-current="page" @endif>Tes</a>
+            @endcan
+
+            @can('create', App\Models\ReadinessEntry::class)
+                <a href="/readiness" class="sp-nav-item"
+                   @if (request()->is('readiness*')) aria-current="page" @endif>Readiness</a>
+            @endcan
+
+            @if (auth()->user()->role->isAtlet() && auth()->user()->athlete_id)
+                <a href="/atlet/{{ auth()->user()->athlete_id }}" class="sp-nav-item"
+                   @if (request()->is('atlet/*')) aria-current="page" @endif>Data saya</a>
+            @endif
+
+            <a href="/ganti-sandi" class="sp-nav-item"
+               @if (request()->is('ganti-sandi')) aria-current="page" @endif>Ganti sandi</a>
+        </nav>
+
+        <main class="sp-isi">
+            @if (session('status'))
+                <p class="sp-pesan sp-pesan-sukses mb-6">{{ session('status') }}</p>
+            @endif
+
+            @yield('content')
+        </main>
+    </div>
+@else
+    <main class="sp-isi mx-auto max-w-5xl">
+        @if (session('status'))
+            <p class="sp-pesan sp-pesan-sukses mb-6">{{ session('status') }}</p>
+        @endif
+
+        @yield('content')
+    </main>
+@endauth
+</body>
+</html>
