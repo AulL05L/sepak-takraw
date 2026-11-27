@@ -514,6 +514,43 @@ pembangun. Alasannya disalin dari spesifikasi, tidak ditambah.
 - D-41: BMI memakai **`App\Support\Tests\Bmi::category()` yang sudah ada**, bukan ambang baru —
   Alasan: Lihat 9.4. Ini jawaban kode, bukan keputusan baru
 
+### Keputusan yang muncul saat pengerjaan, bukan saat perancangan
+
+Enam di bawah ini tidak ada di dokumen desain. Semuanya lahir setelah layarnya
+benar-benar dibuka dengan data, dan semuanya mengubah apa yang dilihat pelatih.
+D-42, D-45, D-46, dan D-47 memperbaiki kesalahan di dokumen desain itu sendiri.
+
+- D-42: Kartu **"Perlu perhatian"** menampilkan **tiga atlet dengan sel merah terbanyak** beserta
+  jumlahnya (seri ditampilkan semua), dengan baris pendukung berisi jumlah sel merah dari total sel
+  yang punya nilai — Alasan: D-34 semula menetapkan warna atlet diambil dari sel terburuknya,
+  meniru K-11. K-11 jalan untuk readiness karena di sana hanya ada enam sinyal; dengan dua belas
+  nilai per atlet, "punya minimal satu sel merah" jenuh menjadi semua orang. Kartunya berbunyi
+  "21 atlet merah, 0 kuning" dengan 49 test hijau — memenuhi spec dan tidak memberi tahu apa pun.
+  Tidak ada ambang baru diperkenalkan; ini pengurutan atas angka yang sudah ada
+- D-43: Radar memperlakukan sumbu sebagai **siklus**, bukan garis: tepi dari sumbu terakhir ke
+  sumbu pertama tetap digambar bila keduanya punya nilai — Alasan: `Sparkline::ruas()` linear
+  karena garis punya ujung. Radar tidak: sumbu 12 dan sumbu 1 bertetangga di layar. Dengan
+  semantik linear, atlet yang hanya kehilangan satu sumbu tampil dengan dua bukaan — yang asli dan
+  yang palsu — padahal membandingkan bentuk antar atlet adalah guna urutan sumbu yang tetap.
+  `Sparkline::ruas()` tidak diubah
+- D-44: Kekuatan relatif ditampilkan **tiga desimal**, bukan dua — Alasan: dengan dua desimal,
+  A05 (1,453974) dan A07 (1,445017) sama-sama tercetak "1,45" pada peringkat 10 dan 11, tepat di
+  bawah kalimat halaman itu sendiri "Nilai sama berperingkat sama". Mengurutkan atas nilai yang
+  sudah dibulatkan ditolak: itu membuat peringkat bergantung pada presisi tampilan
+- D-45: Tabel peringkat menampilkan kolom **BB (berat badan)** di samping rasio dan 1RM — Alasan:
+  halaman mencetak "1,814 × BB" dan menulis "Kekuatan relatif = 1RM ÷ berat badan", tetapi
+  penyebutnya tidak ada di layar mana pun, sehingga angka pokok halaman itu tidak bisa dihitung
+  ulang dengan tangan. Mock di dokumen desain bagian 10.3 ikut menghilangkannya
+- D-46: 1RM di tabel peringkat ditampilkan **dua desimal**, presisi simpannya — Alasan: dengan satu
+  desimal, hitung ulang dari angka yang tampil meleset sampai ±0,0009, persis sebesar desimal
+  ketiga pada rasio. Diuji di 160 baris: dengan satu desimal banyak yang meleset, dengan dua
+  desimal nol. Tabel beban %1RM tetap satu desimal — itu resep angkatan, bukan bukti
+- D-47: Judul tabel dan cacah atlet **menyebut penyaring** ketika penyaring aktif — Alasan: dengan
+  `?posisi=smash`, halaman menulis "Semua posisi n = 7" di sebelah tabel "Smash n = 7" berisi baris
+  yang sama, dan "24 atlet aktif" untuk jumlah yang sudah disaring. Peringkatnya benar; kalimatnya
+  yang menyatakan lebih dari yang benar. Kata cakupan kini berasal dari satu tempat
+  (`KonteksSesi`), supaya kesalahan ini tidak bisa muncul lagi diam-diam
+
 ---
 
 ## Perlu dikonfirmasi ke Ka Naufal sebelum pengambilan data
