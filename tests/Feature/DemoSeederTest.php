@@ -384,8 +384,11 @@ class DemoSeederTest extends TestCase
         $fisik = User::where('email', 'pelatih.fisik@pplm.test')->firstOrFail();
         $manajemen = User::where('email', 'manajemen@pplm.test')->firstOrFail();
 
+        // Teksnya berubah pada 27 November 2026 saat lima kartu hitungan
+        // dilebur jadi satu baris konteks; yang dijaga tetap sama, yaitu
+        // skuadnya 24 dan A25 yang nonaktif tidak ikut terhitung.
         $hariIni = $this->actingAs($fisik)->get('/dasbor')->assertOk();
-        $hariIni->assertSee('dari 24 atlet aktif')->assertDontSee('A25');
+        $hariIni->assertSee('24 atlet aktif')->assertDontSee('25 atlet aktif')->assertDontSee('A25');
 
         $biomotor = $this->actingAs($fisik)->get('/dasbor/biomotor')->assertOk();
         $biomotor->assertSee('24 atlet aktif')

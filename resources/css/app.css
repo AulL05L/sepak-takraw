@@ -269,6 +269,13 @@
         }
     }
 
+    /* Di layar penuh 24 atlet muat empat kolom tanpa kartunya jadi sempit. */
+    @media (min-width: 1500px) {
+        .sp-daftar-atlet {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+    }
+
     .sp-baris-atlet {
         display: flex;
         flex-wrap: wrap;
@@ -526,6 +533,124 @@
         display: flex;
         flex-wrap: wrap;
         gap: 2px 16px;
+    }
+
+    /*
+     * Sorotan dasbor Hari Ini.
+     *
+     * Satu-satunya tempat di aplikasi ini yang memakai tipe besar, dan itu
+     * disengaja: layar ini dibuka jam enam pagi dengan satu pertanyaan, dan
+     * jawabannya adalah nama, bukan angka. Sisanya tetap tenang. Sorotan ini
+     * bukan kartu, supaya ia memutus deretan kartu yang seragam di bawahnya,
+     * bukan menambah satu lagi.
+     */
+    .sp-konteks {
+        font-size: 14px;
+        color: var(--color-redup);
+        margin: 0;
+    }
+
+    .sp-sorotan {
+        border-top: 2px solid var(--color-aksen);
+        padding-top: 14px;
+    }
+
+    .sp-sorotan-judul {
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 0;
+        margin: 0;
+        color: var(--color-redup);
+    }
+
+    .sp-sorotan-kosong {
+        margin: 8px 0 0;
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--color-sukses);
+    }
+
+    .sp-sorotan-baris {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 2px 14px;
+        margin-top: 8px;
+    }
+
+    .sp-sorotan-label {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--color-redup);
+        min-width: 52px;
+    }
+
+    .sp-sorotan-nama {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 22px;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .sp-sorotan-nama a {
+        /* Tautan yang ditekan di ponsel: tetap 44px meski tipenya lebih kecil. */
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        font-size: 28px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        line-height: 1.15;
+        text-decoration: none;
+        color: var(--color-teks);
+    }
+
+    /* Kuning lebih kecil: ia dipantau, bukan ditindaklanjuti lebih dulu. */
+    .sp-sorotan-baris[data-tingkat='kuning'] .sp-sorotan-nama a {
+        font-size: 19px;
+    }
+
+    .sp-sorotan-nama a:hover,
+    .sp-sorotan-nama a:focus-visible {
+        text-decoration: underline;
+    }
+
+    /* Warna tidak pernah sendirian: statusnya juga tertulis di bawah kodenya. */
+    .sp-sorotan-nama a[data-status='merah'] {
+        color: var(--color-galat);
+    }
+
+    .sp-sorotan-nama a[data-status='kuning'] {
+        color: var(--color-aksen);
+    }
+
+    .sp-sorotan-hitung {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 18px;
+        margin: 14px 0 0;
+        font-size: 13px;
+        color: var(--color-redup);
+    }
+
+    .sp-sorotan-hitung strong {
+        color: var(--color-teks);
+    }
+
+    @media (min-width: 1100px) {
+        .sp-sorotan-nama a {
+            font-size: 38px;
+        }
+
+        .sp-sorotan-baris[data-tingkat='kuning'] .sp-sorotan-nama a {
+            font-size: 22px;
+        }
+
+        .sp-sorotan-nama {
+            gap: 2px 30px;
+        }
     }
 
     /* Terbaca pembaca layar, tidak terlihat mata. */
