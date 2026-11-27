@@ -766,14 +766,16 @@ class AthleteDetailTest extends TestCase
 
         $isi = $this->buka($atlet)->assertOk()->getContent();
 
-        // Sebelas sumbu terisi; sumbu kosong memutus garis menjadi dua ruas dan tidak turun ke pusat.
+        // Sebelas sumbu terisi. Radar adalah siklus, jadi satu celah memberi SATU busur terbuka
+        // (sisi sumbu 12 ke 1 tetap digambar), yang mulai tepat setelah celah dan berakhir tepat sebelumnya.
         $ruas = $this->ruasGaris($isi, 'atlet');
-        $this->assertCount(2, $ruas);
-        $pusat = (Radar::LEBAR / 2).','.(Radar::TINGGI / 2);
-        foreach ($ruas as $r) {
-            $this->assertStringNotContainsString($pusat, $r);
-        }
-        $this->assertSame(11, array_sum(array_map(fn (string $r) => count(explode(' ', $r)), $ruas)));
+        $this->assertCount(1, $ruas);
+        $titik = explode(' ', $ruas[0]);
+        $this->assertCount(11, $titik);
+        $this->assertSame(implode(',', Radar::titik(3, 12, 90.0)), $titik[0]);
+        $this->assertSame(implode(',', Radar::titik(1, 12, 90.0)), $titik[10]);
+        $this->assertContains(implode(',', Radar::titik(0, 12, 90.0)), $titik);
+        $this->assertNotContains((Radar::LEBAR / 2).','.(Radar::TINGGI / 2), $titik);
         $this->assertMatchesRegularExpression('/data-sumbu="Radar 3".*?belum diuji/s', $isi);
     }
 

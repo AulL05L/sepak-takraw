@@ -72,27 +72,48 @@ final class Radar
     }
 
     /**
-     * Memecah deret persen per sumbu menjadi ruas polyline. null adalah sumbu
+     * Memecah deret persen per sumbu menjadi busur polyline. null adalah sumbu
      * tanpa nilai (D-31) dan memutus garis: poligon tidak pernah menyambung
      * lewat nilai yang tidak diketahui, apalagi turun ke pusat seolah nol.
-     * Ruas dengan satu titik tidak digambar sebagai garis; pemanggil
+     * Busur dengan satu titik tidak digambar sebagai garis; pemanggil
      * menggambar penandanya.
      *
-     * Hanya deret yang lengkap (tanpa null) yang ditutup kembali ke sumbu
-     * pertama menjadi poligon. Deret yang berlubang tidak disambung dari
-     * sumbu terakhir ke pertama.
+     * Berbeda dari Sparkline::ruas(), sumbu radar adalah SIKLUS, bukan garis:
+     * sumbu terakhir bertetangga dengan yang pertama, dan sisi di antaranya
+     * sama bermaknanya dengan sisi lain. Karena itu busur boleh melintasi
+     * batas akhir-awal; memperlakukannya seperti garis menciptakan celah
+     * semu di antara sumbu terakhir dan pertama. Tanpa celah sama sekali,
+     * poligon tertutup penuh (titik terakhir kembali ke titik pertama).
      *
      * @param  list<float|null>  $persen
-     * @return list<string> tiap ruas "x,y x,y ..."
+     * @return list<string> tiap busur "x,y x,y ..."
      */
     public static function ruas(array $persen): array
     {
         $jumlah = count($persen);
+        $titik = fn (int $i): string => implode(',', self::titik($i, $jumlah, $persen[$i]));
+
+        $celah = array_search(null, $persen, true);
+
+        if ($celah === false) {
+            if ($jumlah < 2) {
+                return [];
+            }
+            $jalan = array_map($titik, array_keys($persen));
+            if ($jumlah >= 3) {
+                $jalan[] = $jalan[0];
+            }
+
+            return [implode(' ', $jalan)];
+        }
+
+        // Mulai tepat setelah satu celah, sehingga tiap busur utuh tanpa terbelah di batas.
         $ruas = [];
         $jalan = [];
+        for ($n = 1; $n <= $jumlah; $n++) {
+            $i = ($celah + $n) % $jumlah;
 
-        foreach ($persen as $i => $p) {
-            if ($p === null) {
+            if ($persen[$i] === null) {
                 if (count($jalan) >= 2) {
                     $ruas[] = implode(' ', $jalan);
                 }
@@ -101,16 +122,7 @@ final class Radar
                 continue;
             }
 
-            $t = self::titik($i, $jumlah, $p);
-            $jalan[] = $t['x'].','.$t['y'];
-        }
-
-        if (count($jalan) >= 2) {
-            // Tidak ada celah sama sekali: tutup poligonnya.
-            if (! in_array(null, $persen, true) && $jumlah >= 3) {
-                $jalan[] = $jalan[0];
-            }
-            $ruas[] = implode(' ', $jalan);
+            $jalan[] = $titik($i);
         }
 
         return $ruas;
