@@ -9,6 +9,8 @@ use App\Models\ReadinessEntry;
 use App\Models\ReadinessQuestion;
 use App\Models\Setting;
 use App\Models\TestItem;
+use App\Support\Benchmark\Asimetri;
+use App\Support\Benchmark\Perubahan;
 use App\Support\Benchmark\Persentase;
 use App\Support\Biomotor\Sparkline;
 use App\Support\Load\LoadCalculator;
@@ -16,6 +18,7 @@ use App\Support\Readiness\ReadinessScorer;
 use App\Support\Tests\PresisiNilai;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -34,7 +37,9 @@ use Illuminate\Support\Facades\DB;
  * Jumlah query tetap, berapa pun banyaknya hari, sesi, dan item: atlet, entri
  * readiness, beban 7 hari (2), ACWR (3), hasil tes bergabung dengan item dan
  * sesinya (1), dan radar: item berbenchmark, nilai atlet ini, dan rerata tim
- * (3; pembaca atlet tidak memicu yang ketiga, D-38).
+ * (3; pembaca atlet tidak memicu yang ketiga, D-38). Asimetri dan catatan
+ * otomatis tidak menambah query: keduanya dihitung dari baris hasil tes yang
+ * sama dengan kartu grafik, dibaca sekali.
  */
 class AthleteDetailController extends Controller
 {
@@ -70,6 +75,7 @@ class AthleteDetailController extends Controller
         $pengguna = request()->user();
         $bolehKeluhan = $pengguna->can('viewComplaints', [ReadinessEntry::class, $athlete]);
 
+        $tes = $this->barisTes($athlete);
         $beban = LoadCalculator::dailyLoads($athlete, $hariIni->copy()->subDays(self::HARI_BEBAN - 1), $hariIni);
 
         return view('atlet.detail', [
@@ -84,7 +90,9 @@ class AthleteDetailController extends Controller
                 'acwr' => LoadCalculator::acwr($athlete, $hariIni),
             ],
             'ukuran' => $this->ukuranPagi($athlete, $hariIni),
-            'kartu' => $this->hasilTes($athlete),
+            'kartu' => $this->hasilTes($tes),
+            'asimetri' => $this->asimetri($tes),
+            'catatan' => $this->catatan($tes),
             // D-38: rerata tim hanya untuk pembaca yang bukan atlet.
             'radar' => $this->radar($athlete, ! $pengguna->role->isAtlet()),
             'ambangBerujukan' => (bool) Setting::get('readiness.ambang_berujukan', false),
@@ -381,9 +389,27 @@ class AthleteDetailController extends Controller
      *
      * @return list<array<string, mixed>>
      */
-    private function hasilTes(Athlete $athlete): array
+    private function hasilTes(Collection $baris): array
     {
-        $baris = DB::table('test_results as r')
+        $kartu = [];
+        foreach ($baris->groupBy('item_id') as $data) {
+            $kartu[] = $this->kartu($data->all());
+        }
+
+        return $kartu;
+    }
+
+    /**
+     * Seluruh hasil tes atlet ini, satu query, dipakai bersama kartu grafik,
+     * asimetri, dan catatan otomatis. Satu sumber berarti ketiganya tidak bisa
+     * berselisih tentang apa yang atlet itu punya, dan jumlah query tidak ikut
+     * bertambah setiap ada tampilan baru.
+     *
+     * @return Collection<int, object>
+     */
+    private function barisTes(Athlete $athlete): Collection
+    {
+        return DB::table('test_results as r')
             ->join('test_sessions as s', 's.id', '=', 'r.test_session_id')
             ->join('test_items as i', 'i.id', '=', 'r.test_item_id')
             ->where('r.athlete_id', $athlete->id)
@@ -396,13 +422,134 @@ class AthleteDetailController extends Controller
                 'i.is_bilateral', 'i.calc_type', 'i.is_active',
                 'r.side', 'r.value', 'r.extra', 's.id as sesi_id', 's.test_date', 's.label',
             ]);
+    }
 
-        $kartu = [];
+    /**
+     * Asimetri kanan-kiri item bilateral AKTIF, pada sesi terakhir yang atlet itu
+     * punya nilainya untuk item itu (D-40; sesinya disebut di layar). Tidak butuh
+     * benchmark: atlet dibandingkan dengan dirinya sendiri, jadi 1RM Leg Extension
+     * yang tidak punya benchmark tetap masuk.
+     *
+     * Persen hanya dihitung bila kedua sisi ada di sesi yang SAMA; satu sisi saja
+     * tetap digambar tanpa penanda, sisi lainnya "belum diuji", bukan nol (D-31).
+     * Sisi yang lebih lemah: yang nilainya lebih kecil pada item "makin besar makin
+     * baik", dan yang lebih besar pada item sebaliknya.
+     *
+     * @param  Collection<int, object>  $baris
+     * @return list<array<string, mixed>>
+     */
+    private function asimetri(Collection $baris): array
+    {
+        $hasil = [];
+
         foreach ($baris->groupBy('item_id') as $data) {
-            $kartu[] = $this->kartu($data->all());
+            $i = $data[0];
+            if (! $i->is_active || ! ((bool) $i->is_bilateral || $i->calc_type === 'bilateral')) {
+                continue;
+            }
+
+            // Baris urut naik menurut sesi: yang terakhir ber-nilai adalah sesi terbaru.
+            $ada = $data->filter(fn ($r) => $r->value !== null && in_array($r->side, self::SISI_KAKI, true));
+            if ($ada->isEmpty()) {
+                continue;
+            }
+
+            $sesi = $ada->last();
+            $nilai = ['kanan' => null, 'kiri' => null];
+            foreach ($ada->where('sesi_id', $sesi->sesi_id) as $r) {
+                $nilai[$r->side] = (float) $r->value;
+            }
+
+            $persen = Asimetri::persen($nilai['kanan'], $nilai['kiri']);
+            $lemah = null;
+            if ($persen !== null && $persen > 0.0) {
+                $lemah = (($nilai['kanan'] > $nilai['kiri']) === (bool) $i->higher_is_better) ? 'kiri' : 'kanan';
+            }
+
+            $hasil[] = [
+                'nama' => $i->name,
+                'satuan' => $i->unit,
+                'desimal' => PresisiNilai::desimal($i->unit),
+                'sesi' => $sesi->label,
+                'kanan' => $nilai['kanan'],
+                'kiri' => $nilai['kiri'],
+                'persen' => $persen,
+                'ditandai' => Asimetri::ditandai($persen),
+                'lemah' => $lemah,
+            ];
         }
 
-        return $kartu;
+        return $hasil;
+    }
+
+    /**
+     * Catatan otomatis: perubahan tiap item antara dua sesi terakhir yang atlet itu
+     * punya nilainya UNTUK ITEM ITU (D-40), bukan dua sesi terakhir menurut
+     * kalender. Item bilateral dibandingkan per sisi, kanan dengan kanan. Tidak
+     * pernah antar item. Nilai kosong bukan nilai, jadi sesinya dilewati.
+     *
+     * Hanya perubahan sebesar ambang atau lebih; yang memburuk lebih dulu, lalu
+     * menurut besarnya; paling banyak MAKS_CATATAN. Sisanya dihitung supaya layar
+     * bisa mengatakan ada yang tidak ditampilkan, bukan menghilangkannya diam-diam.
+     * `dibandingkan` membedakan "atlet stabil" dari "belum ada dua sesi".
+     *
+     * @param  Collection<int, object>  $baris
+     * @return array{daftar: list<array<string, mixed>>, lain: int, dibandingkan: int}
+     */
+    private function catatan(Collection $baris): array
+    {
+        $kandidat = [];
+        $dibandingkan = 0;
+
+        foreach ($baris->groupBy('item_id') as $data) {
+            $i = $data[0];
+            if (! $i->is_active) {
+                continue;
+            }
+
+            $bilateral = (bool) $i->is_bilateral || $i->calc_type === 'bilateral';
+            $tinggiBaik = (bool) $i->higher_is_better;
+
+            foreach ($bilateral ? self::SISI_KAKI : [''] as $sisi) {
+                $seri = $data->filter(fn ($r) => $r->side === $sisi && $r->value !== null)->values();
+                if ($seri->count() < 2) {
+                    continue;
+                }
+
+                $lama = $seri[$seri->count() - 2];
+                $baru = $seri[$seri->count() - 1];
+                $persen = Perubahan::persen((float) $lama->value, (float) $baru->value);
+                if ($persen === null) {
+                    continue;
+                }
+
+                $dibandingkan++;
+                if (abs($persen) < Perubahan::AMBANG) {
+                    continue;
+                }
+
+                $nama = $i->name.($sisi === '' ? '' : ' '.$sisi);
+                $kandidat[] = [
+                    'teks' => Perubahan::teks($nama, $persen, $tinggiBaik, $lama->label),
+                    'arah' => Perubahan::arah($persen, $tinggiBaik),
+                    'besar' => abs($persen),
+                    'nama' => $nama,
+                    'lama' => (float) $lama->value,
+                    'baru' => (float) $baru->value,
+                    'satuan' => $i->unit,
+                    'desimal' => PresisiNilai::desimal($i->unit),
+                ];
+            }
+        }
+
+        usort($kandidat, fn (array $a, array $b) => [$a['arah'] === 'memburuk' ? 0 : 1, -$a['besar'], $a['nama']]
+            <=> [$b['arah'] === 'memburuk' ? 0 : 1, -$b['besar'], $b['nama']]);
+
+        return [
+            'daftar' => array_slice($kandidat, 0, Perubahan::MAKS_CATATAN),
+            'lain' => max(0, count($kandidat) - Perubahan::MAKS_CATATAN),
+            'dibandingkan' => $dibandingkan,
+        ];
     }
 
     /**

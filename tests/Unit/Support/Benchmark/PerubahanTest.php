@@ -1,0 +1,58 @@
+<?php
+
+namespace Tests\Unit\Support\Benchmark;
+
+use App\Support\Benchmark\Perubahan;
+use Tests\TestCase;
+
+/**
+ * Perubahan satu item antara dua sesi (spesifikasi 9.9). Tidak pernah
+ * membandingkan antar item.
+ */
+class PerubahanTest extends TestCase
+{
+    public function test_persen_memakai_nilai_lama_sebagai_pembagi(): void
+    {
+        $this->assertEqualsWithDelta(-12.0, Perubahan::persen(50.0, 44.0), 0.0001);
+        $this->assertEqualsWithDelta(10.0, Perubahan::persen(50.0, 55.0), 0.0001);
+    }
+
+    public function test_nilai_lama_nol_tidak_menghasilkan_catatan(): void
+    {
+        $this->assertNull(Perubahan::persen(0.0, 50.0));
+    }
+
+    public function test_nilai_yang_hilang_tidak_menghasilkan_catatan(): void
+    {
+        $this->assertNull(Perubahan::persen(null, 50.0));
+        $this->assertNull(Perubahan::persen(50.0, null));
+    }
+
+    public function test_arah_ikut_item_bukan_tanda_angka(): void
+    {
+        // Sprint: waktu MENGECIL berarti MEMBAIK.
+        $this->assertSame('membaik', Perubahan::arah(-8.0, false));
+        $this->assertSame('memburuk', Perubahan::arah(-8.0, true));
+        $this->assertSame('memburuk', Perubahan::arah(8.0, false));
+        $this->assertSame('membaik', Perubahan::arah(8.0, true));
+    }
+
+    public function test_teks_item_tinggi_baik_memakai_gerak_angkanya(): void
+    {
+        $this->assertSame('Vertical jump turun 12% dari Tes 2', Perubahan::teks('Vertical jump', -12.0, true, 'Tes 2'));
+        $this->assertSame('Vertical jump naik 9% dari Tes 2', Perubahan::teks('Vertical jump', 9.0, true, 'Tes 2'));
+    }
+
+    public function test_teks_item_rendah_baik_memakai_mutunya_bukan_gerak_angkanya(): void
+    {
+        // Waktu mengecil berarti lebih cepat. "naik" akan terbaca sebagai kabar baik.
+        $this->assertSame('Sprint 20 m membaik 6% dari Tes 3', Perubahan::teks('Sprint 20 m', -6.0, false, 'Tes 3'));
+        $this->assertSame('Sprint 20 m memburuk 6% dari Tes 3', Perubahan::teks('Sprint 20 m', 6.0, false, 'Tes 3'));
+    }
+
+    public function test_persen_di_teks_selalu_nilai_mutlak_dibulatkan_ke_bilangan_bulat(): void
+    {
+        $this->assertSame('Lompat turun 13% dari Tes 1', Perubahan::teks('Lompat', -12.6, true, 'Tes 1'));
+        $this->assertStringNotContainsString('-', Perubahan::teks('Lompat', -12.6, true, 'Tes 1'));
+    }
+}
