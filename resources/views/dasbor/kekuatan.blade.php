@@ -160,7 +160,8 @@
                                                     <td>{{ $r['peringkat'] }}</td>
                                                     <th scope="row"><a href="{{ route('athletes.detail', $r['atlet']) }}">{{ $r['atlet']->code }}</a></th>
                                                     <td>{{ $f($r['relatif'], 3) }} × BB</td>
-                                                    <td class="sp-redup">{{ $f($r['nilai'], 1) }} kg</td>
+                                                    {{-- Dua desimal = presisi simpanan (decimal 8,2). Satu desimal membulatkan penyebut-pembilang yang dipakai penguji, dan rasio tiga desimal bergeser di digit terakhir. --}}
+                                                    <td class="sp-redup" data-satu-rm>{{ $f($r['nilai'], 2) }} kg</td>
                                                     <td class="sp-redup" data-berat>{{ $f($r['berat'], 1) }} kg</td>
                                                 </tr>
                                             @endforeach

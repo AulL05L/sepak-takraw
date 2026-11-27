@@ -503,7 +503,7 @@ class StrengthTest extends TestCase
         // 100,0 / 68,8 = 1,4534883..., tiga desimal "1,453". Tiga angka itu harus bisa dicek satu sama lain.
         $this->assertEqualsWithDelta(100.0 / 68.8, $this->peringkat($respons, '1RM Squat')['diperingkat'][0]['relatif'], 0.000001);
         $teks = preg_replace('/\s+/', ' ', strip_tags(str_replace('</td>', ' </td>', $respons->getContent())));
-        $this->assertMatchesRegularExpression('/A01 1,453 × BB 100,0 kg 68,8 kg/', $teks);
+        $this->assertMatchesRegularExpression('/A01 1,453 × BB 100,00 kg 68,8 kg/', $teks);
         // Kepala kolom BB ada, dan bagian per posisi mencetak BB di samping rasionya juga.
         $respons->assertSee('<th scope="col">BB</th>', false);
         $this->assertGreaterThanOrEqual(2, substr_count($respons->getContent(), 'data-berat>68,8 kg'));
@@ -565,5 +565,30 @@ class StrengthTest extends TestCase
 
         $this->assertStringContainsString('1 atlet cocok dengan penyaring (Putri)', $teks);
         $this->assertStringContainsString('Semua posisi dalam penyaring ini (Putri) n = 1', $teks);
+    }
+
+    public function test_rasio_tercetak_sama_dengan_1rm_dibagi_bb_yang_tercetak_untuk_setiap_baris(): void
+    {
+        $this->tujuhGerakan();
+        $sesi = $this->sesi('2026-10-01');
+        // Desimal kedua 1RM bukan nol: dengan satu desimal, 124,65 / 70,5 dan 124,7 / 70,5 berbeda di digit ketiga.
+        $data = [['A01', 124.65, 70.5], ['A02', 98.15, 61.0], ['A03', 128.98, 71.1], ['A04', 107.23, 69.7]];
+        foreach ($data as [$kode, $rm, $bb]) {
+            $a = $this->atlet($kode);
+            $this->hasil($sesi, $a, '1RM Squat', $rm);
+            $this->berat($sesi, $a, $bb);
+        }
+
+        $isi = $this->buka()->assertOk()->getContent();
+        preg_match('/<section[^>]*aria-labelledby="peringkat-[^"]*"[^>]*>.*?<\/section>/s', $isi, $bagian);
+        preg_match_all('/<tr>\s*<td>\d+<\/td>\s*<th scope="row"><a[^>]*>(A\d+)<\/a><\/th>\s*<td>([\d.,]+) × BB<\/td>\s*<td[^>]*data-satu-rm>([\d.,]+) kg<\/td>\s*<td[^>]*data-berat>([\d.,]+) kg<\/td>/s', $bagian[0], $m, PREG_SET_ORDER);
+        $this->assertCount(4, $m);
+
+        $angka = fn (string $t): float => (float) str_replace(',', '.', str_replace('.', '', $t));
+        foreach ($m as [, $kode, $rasio, $rm, $bb]) {
+            // 1RM tercetak dua desimal: persis nilai simpanan, jadi pembagian tercetak = rasio tercetak.
+            $this->assertMatchesRegularExpression('/^\d+,\d{2}$/', $rm, $kode);
+            $this->assertSame($rasio, number_format($angka($rm) / $angka($bb), 3, ',', '.'), "Rasio {$kode} tidak bisa dihitung ulang dari angka di halaman.");
+        }
     }
 }
