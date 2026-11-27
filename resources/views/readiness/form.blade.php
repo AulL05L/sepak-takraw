@@ -72,6 +72,35 @@
                 @endforeach
             </section>
 
+            {{--
+                Ditaruh sesudah pertanyaan, bukan sebelumnya: keduanya opsional,
+                dan isian yang boleh dilewati tidak boleh berdiri di depan yang
+                wajib. Keduanya juga tidak memengaruhi warna status; keduanya
+                dicatat sebagai ukuran tersendiri dan dibandingkan dengan
+                kebiasaan atlet itu sendiri.
+            --}}
+            <section class="sp-kartu">
+                <h2 class="font-semibold">Ukuran pagi (boleh dilewati)</h2>
+
+                <div class="mt-3 grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="rhr_bpm" class="sp-label-isian">Denyut nadi istirahat (bpm)</label>
+                        <input type="number" id="rhr_bpm" name="rhr_bpm" inputmode="numeric"
+                               min="30" max="120" step="1" value="{{ old('rhr_bpm') }}" placeholder="52">
+                        <p class="sp-bantuan">Diukur setelah duduk tenang, sebelum latihan.</p>
+                        @error('rhr_bpm')<p class="sp-pesan sp-pesan-galat">{{ $message }}</p>@enderror
+                    </div>
+
+                    <div>
+                        <label for="sleep_hours" class="sp-label-isian">Lama tidur semalam (jam)</label>
+                        <input type="number" id="sleep_hours" name="sleep_hours" inputmode="decimal"
+                               min="0" max="16" step="0.5" value="{{ old('sleep_hours') }}" placeholder="7.5">
+                        <p class="sp-bantuan">Boleh setengah jam, misalnya 7.5.</p>
+                        @error('sleep_hours')<p class="sp-pesan sp-pesan-galat">{{ $message }}</p>@enderror
+                    </div>
+                </div>
+            </section>
+
             <section class="sp-kartu">
                 <label class="flex min-h-[44px] items-center gap-3 font-semibold">
                     <input type="checkbox" name="complaint" value="1" @checked(old('complaint'))>

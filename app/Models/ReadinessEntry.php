@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 #[Fillable([
     'athlete_id', 'entry_date', 'questionnaire_id',
-    'complaint', 'complaint_note', 'score',
+    'complaint', 'complaint_note', 'rhr_bpm', 'sleep_minutes', 'score',
     'baseline_mean', 'baseline_sd', 'baseline_n', 'z_score',
     'status', 'status_tanpa_keluhan', 'rule_version',
     'filled_by_user_id', 'filled_by_self',
@@ -37,6 +37,8 @@ class ReadinessEntry extends Model
         return [
             'entry_date' => 'date',
             'complaint' => 'boolean',
+            'rhr_bpm' => 'integer',
+            'sleep_minutes' => 'integer',
             'score' => 'decimal:2',
             'baseline_mean' => 'decimal:2',
             'baseline_sd' => 'decimal:2',

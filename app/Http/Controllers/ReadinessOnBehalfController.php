@@ -68,6 +68,8 @@ class ReadinessOnBehalfController extends Controller
                     $request->boolean('complaint'),
                     $input['complaint_note'] ?? null,
                     $request->user(),
+                    isset($input['rhr_bpm']) ? (int) $input['rhr_bpm'] : null,
+                    isset($input['sleep_hours']) ? (int) round(((float) $input['sleep_hours']) * 60) : null,
                 );
 
                 // Jejak audit mencatat siapa mengisi untuk siapa, tidak pernah

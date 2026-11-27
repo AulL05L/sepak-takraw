@@ -61,6 +61,10 @@ class ReadinessController extends Controller
                 $request->boolean('complaint'),
                 $input['complaint_note'] ?? null,
                 $request->user(),
+                // Layar meminta jam karena itu yang dipikirkan orang; basis data
+                // menyimpan menit supaya 7,5 jam tidak dibulatkan jadi 7 atau 8.
+                isset($input['rhr_bpm']) ? (int) $input['rhr_bpm'] : null,
+                isset($input['sleep_hours']) ? (int) round(((float) $input['sleep_hours']) * 60) : null,
             );
         } catch (UniqueConstraintViolationException) {
             // Dua permintaan bersamaan lolos pemeriksaan di atas; kunci unik yang menolak.

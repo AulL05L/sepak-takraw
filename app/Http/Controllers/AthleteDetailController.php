@@ -10,6 +10,7 @@ use App\Models\ReadinessQuestion;
 use App\Models\Setting;
 use App\Support\Biomotor\Sparkline;
 use App\Support\Load\LoadCalculator;
+use App\Support\Readiness\ReadinessScorer;
 use App\Support\Tests\PresisiNilai;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
@@ -79,9 +80,60 @@ class AthleteDetailController extends Controller
                 'strain' => LoadCalculator::strain($beban),
                 'acwr' => LoadCalculator::acwr($athlete, $hariIni),
             ],
+            'ukuran' => $this->ukuranPagi($athlete, $hariIni),
             'kartu' => $this->hasilTes($athlete),
             'ambangBerujukan' => (bool) Setting::get('readiness.ambang_berujukan', false),
         ]);
+    }
+
+    /**
+     * Nadi istirahat dan lama tidur hari ini, berikut kebiasaan atlet itu
+     * sendiri sebagai pembanding.
+     *
+     * Angka tunggal "nadi 58" tidak memberi tahu apa pun: 58 bisa biasa saja
+     * bagi satu atlet dan tinggi bagi atlet lain. Yang bisa ditindaklanjuti
+     * adalah "58, biasanya 51". Karena itu selisihnya ikut dihitung, dan
+     * arahnya disebut dengan kata — nadi naik berarti memburuk, tidur
+     * berkurang juga memburuk, dan keduanya tidak bisa dibedakan dari panah
+     * saja.
+     *
+     * Tidak menentukan warna status apa pun: ambang yang berujukan untuk
+     * keduanya belum ada, sama seperti ambang z kuesioner.
+     *
+     * @return array<string, array<string, mixed>|null>
+     */
+    private function ukuranPagi(Athlete $athlete, Carbon $hariIni): array
+    {
+        $entri = ReadinessEntry::query()
+            ->where('athlete_id', $athlete->id)
+            ->whereDate('entry_date', $hariIni->toDateString())
+            ->first();
+
+        $bentuk = function (string $kolom, ?float $nilai, string $satuan, bool $naikBerartiBaik) use ($athlete, $hariIni): ?array {
+            if ($nilai === null) {
+                return null;
+            }
+
+            $dasar = ReadinessScorer::baselineUkuran($athlete, $kolom, $hariIni);
+            $selisih = $dasar['mean'] === null ? null : $nilai - $dasar['mean'];
+
+            return [
+                'nilai' => $nilai,
+                'satuan' => $satuan,
+                'biasanya' => $dasar['mean'],
+                'n' => $dasar['n'],
+                'selisih' => $selisih,
+                'arah' => $selisih === null || abs($selisih) < 0.5
+                    ? 'tetap'
+                    : (($selisih > 0) === $naikBerartiBaik ? 'membaik' : 'memburuk'),
+            ];
+        };
+
+        return [
+            // Nadi istirahat naik berarti pemulihan belum selesai: naik = memburuk.
+            'rhr' => $bentuk('rhr_bpm', $entri?->rhr_bpm === null ? null : (float) $entri->rhr_bpm, 'bpm', false),
+            'tidur' => $bentuk('sleep_minutes', $entri?->sleep_minutes === null ? null : (float) $entri->sleep_minutes, 'menit', true),
+        ];
     }
 
     /**

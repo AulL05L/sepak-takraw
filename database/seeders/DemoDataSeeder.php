@@ -394,6 +394,11 @@ class DemoDataSeeder extends Seeder
 
             $dasar = fake()->randomFloat(3, 0.62, 0.82);
             $w = $dasar;
+
+            // Nadi istirahat dasar atlet ini. Rentang remaja terlatih, dan
+            // sengaja berbeda antar atlet: layar pembanding hanya bermakna
+            // kalau "biasanya" memang berbeda dari satu orang ke orang lain.
+            $nadiDasar = fake()->randomFloat(1, 48, 62);
             $pengisi = in_array($kode, self::DIISI_PELATIH, true) || ! isset($akun['atlet'][$kode])
                 ? $akun['pelatihFisik']
                 : $akun['atlet'][$kode];
@@ -446,6 +451,22 @@ class DemoDataSeeder extends Seeder
                     'questionnaire_id' => $kuesioner->id,
                     'complaint' => $keluhan,
                     'complaint_note' => $keluhan && $adaCatatan ? fake()->randomElement(self::CATATAN_KELUHAN) : null,
+                    /*
+                     * Nadi istirahat dan lama tidur. Tiap atlet punya nadi
+                     * dasarnya sendiri (remaja terlatih lazimnya 48-62 bpm),
+                     * bergoyang beberapa denyut tiap hari, dan naik pada hari
+                     * yang skornya rendah supaya layar pembanding punya cerita
+                     * yang masuk akal untuk ditunjukkan. Sekitar satu dari
+                     * sepuluh hari dibiarkan kosong: di lapangan akan selalu
+                     * ada atlet yang lupa atau alatnya tidak kebagian, dan
+                     * layar harus benar bahkan ketika datanya bolong.
+                     */
+                    'rhr_bpm' => fake()->boolean(90)
+                        ? (int) round($nadiDasar + fake()->randomFloat(1, -2.5, 2.5) + max(0.0, (3.6 - $skor) * 3))
+                        : null,
+                    'sleep_minutes' => fake()->boolean(90)
+                        ? (int) round(fake()->randomFloat(1, 6.0, 8.5) * 60)
+                        : null,
                     'score' => $skor,
                     'baseline_mean' => $baseline['mean'],
                     'baseline_sd' => $baseline['sd'],

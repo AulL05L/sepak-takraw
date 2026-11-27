@@ -116,6 +116,43 @@
         </details>
     </section>
 
+    {{-- Ukuran pagi: nadi istirahat dan lama tidur, dibanding kebiasaan sendiri --}}
+    @if ($ukuran['rhr'] !== null || $ukuran['tidur'] !== null)
+        <h2 class="sp-kepala-bagian mt-8">Ukuran pagi hari ini</h2>
+        <div class="mt-3 grid gap-3 sm:grid-cols-2">
+            @foreach (['rhr' => 'Nadi istirahat', 'tidur' => 'Lama tidur'] as $kunci => $judul)
+                @php $u = $ukuran[$kunci]; @endphp
+                @if ($u !== null)
+                    @php
+                        // Tidur disimpan dalam menit; yang dibaca orang adalah jam.
+                        $jam = fn (float $menit): string => $f($menit / 60, 1).' jam';
+                        $tampil = $kunci === 'tidur' ? $jam($u['nilai']) : $f($u['nilai'], 0).' bpm';
+                    @endphp
+                    <div class="sp-kartu">
+                        <span class="sp-label">{{ $judul }}</span>
+                        <span class="sp-nilai">{{ $tampil }}</span>
+
+                        @if ($u['biasanya'] === null)
+                            <p class="sp-bantuan">
+                                Belum ada pembanding: baru {{ $u['n'] }} hari tercatat, belum cukup untuk
+                                menyebut apa yang biasa bagi atlet ini.
+                            </p>
+                        @else
+                            <p class="sp-bantuan">
+                                Biasanya {{ $kunci === 'tidur' ? $jam($u['biasanya']) : $f($u['biasanya'], 0).' bpm' }},
+                                dari {{ $u['n'] }} hari terakhir &mdash; {{ $u['arah'] }}.
+                            </p>
+                        @endif
+                    </div>
+                @endif
+            @endforeach
+        </div>
+        <p class="sp-bantuan mt-2">
+            Keduanya dicatat sebagai ukuran tersendiri dan tidak ikut menentukan warna status.
+            Ambang yang berujukan untuk nadi dan tidur belum ditetapkan.
+        </p>
+    @endif
+
     {{-- Beban latihan 7 hari --}}
     <h2 class="sp-kepala-bagian mt-8">Beban latihan 7 hari terakhir</h2>
     <div class="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">

@@ -505,7 +505,12 @@ class AthleteDetailTest extends TestCase
         SessionParticipation::factory()->create(['training_session_id' => $lama->id, 'athlete_id' => $besar->id, 'attendance' => Attendance::Hadir, 'rpe' => 6]);
         SessionParticipation::factory()->create(['training_session_id' => $baru->id, 'athlete_id' => $besar->id, 'attendance' => Attendance::Hadir, 'rpe' => 6]);
 
+        // Yang menjaga dari N+1 adalah baris di atas: jumlahnya sama persis
+        // untuk atlet berdata sedikit dan berdata banyak. Plafon di bawah hanya
+        // mencegah jumlahnya merayap naik tanpa disadari. Naik dari 10 ke 11
+        // pada 27 November 2026 karena layar ini menambah satu kueri untuk
+        // mengambil entri hari ini (nadi istirahat dan lama tidur).
         $this->assertSame($dasar, $hitung($besar));
-        $this->assertLessThanOrEqual(10, $dasar);
+        $this->assertLessThanOrEqual(11, $dasar);
     }
 }

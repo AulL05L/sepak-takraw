@@ -66,6 +66,56 @@ class ReadinessScorer
      *
      * @return array{mean: ?float, sd: ?float, n: int}
      */
+    /**
+     * Baseline pribadi untuk satu kolom ukuran mentah: RHR atau lama tidur.
+     *
+     * Beda dengan baseline() di tiga hal, dan ketiganya disengaja:
+     *
+     * 1. Tidak disaring per kuesioner. Nadi dan lama tidur tidak berubah artinya
+     *    ketika pelatih menerbitkan kuesioner versi baru, sedangkan skor
+     *    berubah artinya karena pertanyaannya berbeda.
+     * 2. Baris yang kolomnya kosong dibuang, bukan dihitung nol. Atlet tanpa
+     *    alat ukur tetap mengisi kuesionernya, dan nol bpm bukan nadi.
+     * 3. Hasilnya tidak disimpan. Ia hanya pembanding tampilan, bukan dasar
+     *    status warna, jadi tidak ada keputusan yang perlu direproduksi.
+     *
+     * Jendela dan jumlah minimal mengikuti pengaturan yang sama dengan skor,
+     * supaya "biasanya" berarti hal yang sama di seluruh layar.
+     *
+     * @param  'rhr_bpm'|'sleep_minutes'  $kolom
+     * @return array{mean: ?float, sd: ?float, n: int}
+     */
+    public static function baselineUkuran(Athlete $athlete, string $kolom, CarbonInterface $date): array
+    {
+        if (! in_array($kolom, ['rhr_bpm', 'sleep_minutes'], true)) {
+            throw new InvalidArgumentException("Kolom ukuran tidak dikenal: {$kolom}.");
+        }
+
+        $jendela = (int) Setting::get('readiness.baseline_window_days', 28);
+        $minimal = (int) Setting::get('readiness.baseline_min_entries', 14);
+
+        $hari = $date->copy()->startOfDay();
+
+        $nilai = ReadinessEntry::query()
+            ->where('athlete_id', $athlete->id)
+            ->whereNotNull($kolom)
+            ->whereDate('entry_date', '>=', $hari->copy()->subDays($jendela)->toDateString())
+            ->whereDate('entry_date', '<=', $hari->copy()->subDay()->toDateString())
+            ->pluck($kolom)
+            ->map(fn ($n): float => (float) $n);
+
+        $n = $nilai->count();
+
+        if ($n < $minimal || $n === 0) {
+            return ['mean' => null, 'sd' => null, 'n' => $n];
+        }
+
+        $mean = $nilai->avg();
+        $varians = $nilai->sum(fn (float $v): float => ($v - $mean) ** 2) / $n;
+
+        return ['mean' => $mean, 'sd' => sqrt($varians), 'n' => $n];
+    }
+
     public static function baseline(Athlete $athlete, int $questionnaireId, CarbonInterface $date): array
     {
         $jendela = (int) Setting::get('readiness.baseline_window_days', 28);

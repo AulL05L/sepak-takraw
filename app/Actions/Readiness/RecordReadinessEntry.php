@@ -43,6 +43,12 @@ class RecordReadinessEntry
      * @param  array<int|string, int|string>  $answers  jawaban mentah per id pertanyaan, sudah tervalidasi
      * @param  User  $filledBy  pengguna yang benar-benar mengetik; filled_by_self ditentukan dari athlete_id-nya
      */
+    /**
+     * $rhrBpm dan $sleepMinutes opsional dan boleh null: atlet tanpa alat ukur
+     * tetap harus bisa mengisi kuesionernya. Keduanya hanya disimpan mentah dan
+     * tidak ikut menentukan skor maupun status, jadi entri tanpa keduanya tetap
+     * menghasilkan warna yang sama seperti sebelum kolom ini ada.
+     */
     public function handle(
         Athlete $athlete,
         ReadinessQuestionnaire $questionnaire,
@@ -50,6 +56,8 @@ class RecordReadinessEntry
         bool $complaint,
         ?string $complaintNote,
         User $filledBy,
+        ?int $rhrBpm = null,
+        ?int $sleepMinutes = null,
     ): ReadinessEntry {
         $tanggal = self::hariIni();
 
@@ -65,13 +73,15 @@ class RecordReadinessEntry
         $z = ReadinessScorer::zScore($skor, $baseline);
         $status = ReadinessScorer::statuses($z, $jawaban, $complaint, $catatan !== '');
 
-        return DB::transaction(function () use ($athlete, $questionnaire, $tanggal, $jawaban, $complaint, $catatan, $skor, $baseline, $z, $status, $filledBy): ReadinessEntry {
+        return DB::transaction(function () use ($athlete, $questionnaire, $tanggal, $jawaban, $complaint, $catatan, $rhrBpm, $sleepMinutes, $skor, $baseline, $z, $status, $filledBy): ReadinessEntry {
             $entri = ReadinessEntry::create([
                 'athlete_id' => $athlete->id,
                 'entry_date' => $tanggal->toDateString(),
                 'questionnaire_id' => $questionnaire->id,
                 'complaint' => $complaint,
                 'complaint_note' => $catatan !== '' ? $catatan : null,
+                'rhr_bpm' => $rhrBpm,
+                'sleep_minutes' => $sleepMinutes,
                 'score' => $skor,
                 'baseline_mean' => $baseline['mean'],
                 'baseline_sd' => $baseline['sd'],
