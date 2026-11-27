@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Dashboard\BiomotorController;
 use App\Http\Controllers\Dashboard\ManagementController;
+use App\Http\Controllers\Dashboard\TeamSummaryController;
 use App\Http\Controllers\Dashboard\TodayController;
 use App\Http\Controllers\Dev\QuickLoginController;
 use App\Http\Controllers\ReadinessController;
@@ -57,6 +58,9 @@ Route::middleware('auth')->group(function () {
 
         // Dasbor Biomotor: rerata tim per item tes dan trennya, tanpa peringkat dan skor gabungan.
         Route::get('/dasbor/biomotor', BiomotorController::class)->name('dasbor.biomotor');
+
+        // Ringkasan tim: heatmap %Performance terhadap benchmark, satu baris per atlet.
+        Route::get('/dasbor/ringkasan-tim', TeamSummaryController::class)->name('dasbor.ringkasan-tim');
 
         // Ringkasan manajemen: agregat skuad, tanpa data per atlet (CB-4).
         Route::get('/ringkasan', ManagementController::class)->name('ringkasan');

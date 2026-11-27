@@ -1,0 +1,243 @@
+<?php
+
+namespace App\Http\Controllers\Dashboard;
+
+use App\Http\Controllers\Controller;
+use App\Models\Athlete;
+use App\Models\TestItem;
+use App\Models\TestResult;
+use App\Support\Benchmark\KonteksSesi;
+use App\Support\Benchmark\Persentase;
+use App\Support\Tests\Bmi;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Ringkasan tim: satu layar yang menjawab "siapa merah di item mana" pada satu
+ * sesi tes. Baris adalah atlet, kolom adalah NILAI (bukan kelompok biomotor,
+ * D-25), dan tiap sel berwarna menurut %Performance terhadap benchmark.
+ *
+ * Tiga hal yang sengaja diputuskan di sini, dan alasannya:
+ *
+ * - Item bilateral jadi dua kolom, Kanan lalu Kiri, tidak dirata-rata (D-33):
+ *   asimetri justru yang ingin ditangkap. Hasilnya 13 kolom: 12 nilai dari
+ *   10 item, plus BMI.
+ * - Nilai yang tidak ada BUKAN nol (D-31). Sel kosong bertanda "belum diuji";
+ *   nilai nol yang tercatat tetap dihitung 0%. Beda lagi dengan "belum ada
+ *   acuan": nilainya ada, patokannya yang tidak (T Test untuk atlet tanpa
+ *   gender, D-36). Ketiganya tidak boleh tampak sama.
+ * - Kartu mencacah ATLET, bukan sel (D-34): pelatih memanggil orang. Warna
+ *   atlet adalah warna sel terburuknya (preseden K-11), supaya atlet yang
+ *   reratanya aman tapi satu itemnya merah tetap muncul. BMI tidak masuk
+ *   rerata maupun cacahan karena ia tidak punya %Performance (D-29).
+ *
+ * Kategori BMI TIDAK dihitung di sini: Bmi::category() satu-satunya penentu
+ * (D-41). Menulis ambang sendiri membuat angka tersimpan yang sama berkategori
+ * lain di layar antropometri, dan itu merusak klaim pokok instrumen.
+ *
+ * Seluruh data dimuat dalam lima query (sesi, atlet, item, hasil, antropometri),
+ * berapa pun banyaknya atlet dan item. Agregasi dikerjakan di PHP atas data
+ * yang sudah ada di memori.
+ */
+class TeamSummaryController extends Controller
+{
+    private const SISI_KAKI = ['kanan', 'kiri'];
+
+    public function __invoke(Request $request): View
+    {
+        // Otorisasi sebelum satu baris pun dimuat. Peran yang tidak berhak berhenti di sini
+        // dengan 403, tidak pernah 422, apa pun isi query string-nya.
+        $this->authorize('viewTeam', TestResult::class);
+
+        $konteks = KonteksSesi::dariPermintaan($request, $request->user());
+
+        $item = TestItem::query()->where('is_active', true)->orderBy('order')->get();
+
+        // Hanya item yang punya benchmark jadi kolom; sisanya disebut di bawah tabel (D-26).
+        [$berbenchmark, $tanpaAcuan] = $item->partition(fn (TestItem $i) => $i->target_l !== null || $i->target_p !== null);
+        $berbenchmark = $berbenchmark->values();
+
+        $kolom = $this->kolom($berbenchmark->all());
+
+        $hasil = [];
+        $bmi = [];
+        if ($konteks->sesiId !== null && $konteks->atlet !== []) {
+            $idAtlet = array_map(fn (Athlete $a) => $a->id, $konteks->atlet);
+
+            foreach (DB::table('test_results')
+                ->where('test_session_id', $konteks->sesiId)
+                ->whereIn('athlete_id', $idAtlet)
+                ->whereIn('test_item_id', $berbenchmark->modelKeys())
+                ->whereNotNull('value')
+                ->get(['athlete_id', 'test_item_id', 'side', 'value']) as $r) {
+                $hasil[$r->athlete_id][$r->test_item_id][$r->side] = (float) $r->value;
+            }
+
+            foreach (DB::table('anthropometrics')
+                ->where('test_session_id', $konteks->sesiId)
+                ->whereIn('athlete_id', $idAtlet)
+                ->get(['athlete_id', 'bmi']) as $a) {
+                $bmi[$a->athlete_id] = (float) $a->bmi;
+            }
+        }
+
+        $perId = $berbenchmark->keyBy('id')->all();
+        $baris = [];
+        foreach ($konteks->atlet as $atlet) {
+            $baris[] = $this->baris($atlet, $kolom, $perId, $hasil[$atlet->id] ?? [], $bmi[$atlet->id] ?? null);
+        }
+
+        return view('dasbor.ringkasan-tim', [
+            'konteks' => $konteks,
+            'sesiAktif' => collect($konteks->sesiTersedia)->firstWhere('id', $konteks->sesiId),
+            'kolom' => $kolom,
+            'grup' => $this->grup($kolom),
+            'baris' => $baris,
+            'kartu' => $this->kartu($baris, count($kolom), $berbenchmark->count()),
+            'tanpaAcuan' => $tanpaAcuan->pluck('name')->values()->all(),
+            'ambangHijau' => Persentase::AMBANG_HIJAU,
+            'ambangKuning' => Persentase::AMBANG_KUNING,
+        ]);
+    }
+
+    /**
+     * Satu entri per NILAI: item bilateral dua entri, Kanan lalu Kiri.
+     *
+     * @param  list<TestItem>  $item
+     * @return list<array<string, mixed>>
+     */
+    private function kolom(array $item): array
+    {
+        $kolom = [];
+        foreach ($item as $i) {
+            foreach ($i->isBilateral() ? self::SISI_KAKI : [''] as $sisi) {
+                $kolom[] = [
+                    'kunci' => $i->id.'-'.$sisi,
+                    'item_id' => $i->id,
+                    'item' => $i->name,
+                    'biomotor' => $i->biomotor,
+                    'sisi' => $sisi,
+                    'sisi_label' => ucfirst($sisi),
+                    'nama' => $i->name.($sisi === '' ? '' : ' '.ucfirst($sisi)),
+                    'satuan' => $i->unit,
+                ];
+            }
+        }
+
+        return $kolom;
+    }
+
+    /**
+     * Judul bertingkat: biomotor di atas, item di bawahnya. Hanya untuk dibaca;
+     * tiap kolom tetap satu nilai (D-25).
+     *
+     * @param  list<array<string, mixed>>  $kolom
+     * @return array{biomotor: list<array{nama: string, lebar: int}>, item: list<array{id: int, nama: string, lebar: int}>}
+     */
+    private function grup(array $kolom): array
+    {
+        $biomotor = [];
+        $item = [];
+        foreach ($kolom as $k) {
+            $b = count($biomotor) - 1;
+            if ($b >= 0 && $biomotor[$b]['nama'] === $k['biomotor']) {
+                $biomotor[$b]['lebar']++;
+            } else {
+                $biomotor[] = ['nama' => $k['biomotor'], 'lebar' => 1];
+            }
+
+            $i = count($item) - 1;
+            if ($i >= 0 && $item[$i]['id'] === $k['item_id']) {
+                $item[$i]['lebar']++;
+            } else {
+                $item[] = ['id' => $k['item_id'], 'nama' => $k['item'], 'lebar' => 1];
+            }
+        }
+
+        return ['biomotor' => $biomotor, 'item' => $item];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $kolom
+     * @param  array<int, TestItem>  $item
+     * @param  array<int, array<string, float>>  $nilai  [item][sisi] => nilai
+     * @return array<string, mixed>
+     */
+    private function baris(Athlete $atlet, array $kolom, array $item, array $nilai, ?float $bmi): array
+    {
+        $sel = [];
+        $persen = [];
+        $punyaNilai = false;
+
+        foreach ($kolom as $k) {
+            $v = $nilai[$k['item_id']][$k['sisi']] ?? null;
+
+            if ($v === null) {
+                $sel[$k['kunci']] = ['status' => 'belum_diuji', 'nilai' => null, 'persen' => null, 'warna' => null];
+
+                continue;
+            }
+
+            $punyaNilai = true;
+            $i = $item[$k['item_id']];
+            $benchmark = Persentase::benchmark($i, $atlet->gender);
+            $p = Persentase::banding($v, $benchmark, $i->higher_is_better);
+
+            if ($p === null) {
+                // Patokan tidak ada (D-36) atau tidak bisa dihitung (waktu nol): bukan 0%, dan bukan sel kosong.
+                $sel[$k['kunci']] = [
+                    'status' => $benchmark === null ? 'belum_ada_acuan' : 'tidak_dihitung',
+                    'nilai' => $v, 'persen' => null, 'warna' => null,
+                ];
+
+                continue;
+            }
+
+            $persen[] = $p;
+            $sel[$k['kunci']] = ['status' => 'nilai', 'nilai' => $v, 'persen' => $p, 'warna' => Persentase::warna($p)];
+        }
+
+        $kategoriBmi = $bmi === null ? null : Bmi::category($bmi);
+
+        return [
+            'atlet' => $atlet,
+            'sel' => $sel,
+            'bmi' => [
+                'status' => $bmi === null ? 'belum_diuji' : 'nilai',
+                'nilai' => $bmi,
+                'kategori' => $kategoriBmi,
+                // Hijau hanya untuk NORMAL; kuning tidak ada pada BMI (D-29).
+                'warna' => $kategoriBmi === null ? null : ($kategoriBmi === 'NORMAL' ? 'hijau' : 'merah'),
+            ],
+            'rerata' => $persen === [] ? null : array_sum($persen) / count($persen),
+            'terburuk' => $persen === [] ? null : Persentase::warna(min($persen)),
+            'diuji' => $punyaNilai || $bmi !== null,
+        ];
+    }
+
+    /**
+     * Tiga kartu angka. Penyebutnya hanya atlet yang punya >= 1 %Performance,
+     * bukan jumlah baris (D-35): atlet yang tidak ikut sesi tidak boleh menarik
+     * rerata ke bawah. Karena itu kartu wajib menyebut angka itu.
+     *
+     * @param  list<array<string, mixed>>  $baris
+     * @return array<string, mixed>
+     */
+    private function kartu(array $baris, int $jumlahNilai, int $jumlahItem): array
+    {
+        $punya = array_values(array_filter($baris, fn (array $b) => $b['rerata'] !== null));
+        $n = count($punya);
+
+        return [
+            'jumlah_atlet' => $n,
+            'jumlah_baris' => count($baris),
+            'jumlah_nilai' => $jumlahNilai,
+            'jumlah_item' => $jumlahItem,
+            'rerata_tim' => $n === 0 ? null : array_sum(array_column($punya, 'rerata')) / $n,
+            'di_atas' => count(array_filter($punya, fn (array $b) => $b['rerata'] >= Persentase::SETARA)),
+            'merah' => count(array_filter($punya, fn (array $b) => $b['terburuk'] === 'merah')),
+            'kuning' => count(array_filter($punya, fn (array $b) => $b['terburuk'] === 'kuning')),
+        ];
+    }
+}
