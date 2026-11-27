@@ -67,6 +67,7 @@ class StrengthController extends Controller
             ->where('is_active', true)
             ->where('calc_type', CalcType::Epley)
             ->orderBy('order')
+            ->orderBy('id')
             ->get();
 
         $kolom = $this->kolom($item->all());

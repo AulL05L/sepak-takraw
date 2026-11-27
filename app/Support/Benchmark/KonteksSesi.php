@@ -39,6 +39,48 @@ final class KonteksSesi
         public readonly ?string $gender,
     ) {}
 
+    /** Apakah ?posisi= atau ?gender= yang sah sedang membatasi daftar atlet. */
+    public function tersaring(): bool
+    {
+        return $this->posisi !== null || $this->gender !== null;
+    }
+
+    /** Penyaring yang aktif, ditulis untuk pembaca: "Smash, Putra". Kosong bila tidak ada. */
+    public function namaPenyaring(): string
+    {
+        $bagian = [];
+        if ($this->posisi !== null) {
+            $bagian[] = ucfirst($this->posisi);
+        }
+        if ($this->gender !== null) {
+            $bagian[] = $this->gender === 'L' ? 'Putra' : 'Putri';
+        }
+
+        return implode(', ', $bagian);
+    }
+
+    /**
+     * Cacah atlet yang tampil, dengan cakupan yang jujur. Daftar atlet sudah
+     * dipersempit penyaring, jadi tanpa penyaring angkanya memang skuad aktif,
+     * tetapi dengan penyaring ia hanya atlet yang cocok. Kalimat ini satu-satunya
+     * tempat kedua halaman menyebut cakupan itu, supaya "atlet aktif" tidak
+     * kembali dipakai untuk himpunan yang sudah disaring.
+     */
+    public function teksCacahAtlet(int $n): string
+    {
+        return $this->tersaring()
+            ? $n.' atlet cocok dengan penyaring ('.$this->namaPenyaring().')'
+            : $n.' atlet aktif';
+    }
+
+    /** Judul tabel peringkat gabungan; hanya "Semua posisi" bila tidak ada penyaring. */
+    public function judulSemuaPosisi(): string
+    {
+        return $this->tersaring()
+            ? 'Semua posisi dalam penyaring ini ('.$this->namaPenyaring().')'
+            : 'Semua posisi';
+    }
+
     /** Sesi terakhir bila ?sesi= tidak sah; atlet sudah tersaring Policy view. */
     public static function dariPermintaan(Request $request, User $pengguna): self
     {

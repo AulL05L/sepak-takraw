@@ -41,7 +41,7 @@
 
         <p class="sp-bantuan mt-3">
             Menampilkan {{ $sesiAktif['label'] }} (tes ke-{{ $sesiAktif['nomor'] }} dari {{ count($konteks->sesiTersedia) }}),
-            {{ count($beban) }} atlet aktif.
+            {{ $konteks->teksCacahAtlet(count($beban)) }}.
         </p>
 
         @if ($kolom === [])
@@ -128,7 +128,8 @@
 
             <h2 class="sp-kepala-bagian mt-8">Peringkat kekuatan relatif</h2>
             <p class="sp-bantuan">
-                Kekuatan relatif = 1RM ÷ berat badan pada sesi tes yang sama, ditulis "× BB" dengan tiga desimal, supaya dua nilai yang berbeda tidak tampak sama. Tiap gerakan
+                Kekuatan relatif = 1RM ÷ berat badan pada sesi tes yang sama, ditulis "× BB" dengan tiga desimal, supaya dua nilai yang berbeda tidak tampak sama. Kolom BB memuat
+                berat badan itu dalam kilogram, jadi 1RM ÷ BB bisa dicek langsung dari baris yang sama. Tiap gerakan
                 diperingkat sendiri, tidak dicampur dengan gerakan lain. Nilai sama berperingkat sama, peringkat
                 berikutnya melompat. Atlet yang berat badannya belum diisi pada sesi ini tidak bisa diperingkat
                 dan tidak masuk n.
@@ -144,14 +145,14 @@
                     @else
                         <div class="sp-peringkat-grid">
                             <div>
-                                <h4 class="sp-peringkat-sub">Semua posisi <span class="sp-redup">n = {{ $p['n'] }}</span></h4>
+                                <h4 class="sp-peringkat-sub">{{ $konteks->judulSemuaPosisi() }} <span class="sp-redup">n = {{ $p['n'] }}</span></h4>
                                 @if ($p['diperingkat'] === [])
                                     <p class="sp-bantuan">Belum ada atlet yang bisa diperingkat.</p>
                                 @else
                                     <table class="sp-tabel-peringkat">
-                                        <caption class="sr-only">{{ $nama }}, semua posisi</caption>
+                                        <caption class="sr-only">{{ $nama }}, {{ mb_strtolower($konteks->judulSemuaPosisi()) }}</caption>
                                         <thead>
-                                            <tr><th scope="col">#</th><th scope="col">Atlet</th><th scope="col">Relatif</th><th scope="col">1RM</th></tr>
+                                            <tr><th scope="col">#</th><th scope="col">Atlet</th><th scope="col">Relatif</th><th scope="col">1RM</th><th scope="col">BB</th></tr>
                                         </thead>
                                         <tbody>
                                             @foreach ($p['diperingkat'] as $r)
@@ -160,6 +161,7 @@
                                                     <th scope="row"><a href="{{ route('athletes.detail', $r['atlet']) }}">{{ $r['atlet']->code }}</a></th>
                                                     <td>{{ $f($r['relatif'], 3) }} × BB</td>
                                                     <td class="sp-redup">{{ $f($r['nilai'], 1) }} kg</td>
+                                                    <td class="sp-redup" data-berat>{{ $f($r['berat'], 1) }} kg</td>
                                                 </tr>
                                             @endforeach
                                         </tbody>
@@ -172,12 +174,16 @@
                                 @forelse ($p['per_posisi'] as $g)
                                     <table class="sp-tabel-peringkat">
                                         <caption>{{ $g['label'] }} <span class="sp-redup">n = {{ $g['n'] }}</span></caption>
+                                        <thead class="sr-only">
+                                            <tr><th scope="col">#</th><th scope="col">Atlet</th><th scope="col">Relatif</th><th scope="col">BB</th></tr>
+                                        </thead>
                                         <tbody>
                                             @foreach ($g['baris'] as $r)
                                                 <tr>
                                                     <td>{{ $r['peringkat'] }}</td>
                                                     <th scope="row"><a href="{{ route('athletes.detail', $r['atlet']) }}">{{ $r['atlet']->code }}</a></th>
                                                     <td>{{ $f($r['relatif'], 3) }} × BB</td>
+                                                    <td class="sp-redup" data-berat>{{ $f($r['berat'], 1) }} kg</td>
                                                 </tr>
                                             @endforeach
                                         </tbody>

@@ -38,7 +38,7 @@
 
         <p class="sp-bantuan mt-3">
             Menampilkan {{ $sesiAktif['label'] }} (tes ke-{{ $sesiAktif['nomor'] }} dari {{ count($konteks->sesiTersedia) }}),
-            {{ $kartu['jumlah_baris'] }} atlet aktif.
+            {{ $konteks->teksCacahAtlet($kartu['jumlah_baris']) }}.
         </p>
 
         {{-- Tiga kartu angka. Penyebutnya atlet yang punya nilai, bukan jumlah baris (D-35), jadi kartunya menyebut angka itu. --}}

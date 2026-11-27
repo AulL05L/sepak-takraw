@@ -43,7 +43,7 @@
         }
         $bagian[] = ($n + 1).'. '.$s['nama'].': '.$isi;
     }
-    $judul = 'Radar '.$athlete->code.' terhadap benchmark, '.$radar['sesi'].'. Skala 0 sampai 120 persen, cincin benchmark di 100 persen. '
+    $judul = 'Radar '.$athlete->code.' terhadap benchmark, '.$radar['sesi'].'. Skala 0 sampai '.$f(Radar::SKALA_MAKS, 0).' persen, cincin benchmark di '.$f(Persentase::SETARA, 0).' persen. '
         .'Garis yang digambar: garis atlet'.($adaTim ? ', garis rerata tim' : '').', dan cincin benchmark. '
         .implode('; ', $bagian).'.';
 
@@ -56,7 +56,7 @@
     <p class="sp-bantuan">
         Sesi: <strong>{{ $radar['sesi'] }}</strong>, sesi terakhir yang punya nilai atlet ini.
         Makin jauh dari pusat makin baik, untuk setiap item; item "makin kecil makin baik" sudah dibalik.
-        Cincin putus-putus adalah benchmark (100%).
+        Cincin putus-putus adalah benchmark ({{ $f(Persentase::SETARA, 0) }}%).
     </p>
 
     <div class="sp-radar mt-3">
@@ -105,7 +105,7 @@
 
             <p class="sp-radar-kunci">
                 <span class="sp-radar-kunci-atlet">Atlet (garis penuh, titik bulat)</span>
-                <span class="sp-radar-kunci-benchmark">Benchmark 100% (putus-putus)</span>
+                <span class="sp-radar-kunci-benchmark">Benchmark {{ $f(Persentase::SETARA, 0) }}% (putus-putus)</span>
                 @if ($adaTim)
                     <span class="sp-radar-kunci-tim">Rerata tim (titik-titik, belah ketupat)</span>
                 @endif

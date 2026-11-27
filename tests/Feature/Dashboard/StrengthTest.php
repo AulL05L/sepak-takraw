@@ -487,4 +487,83 @@ class StrengthTest extends TestCase
         $this->assertSame($dasar, $hitung());
         $this->assertLessThanOrEqual(5, $dasar);
     }
+
+    // ---- Fix 4: penyebut kekuatan relatif harus terbaca di halaman yang mencetak rasionya ----
+
+    public function test_berat_badan_tercetak_di_baris_yang_sama_dengan_rasio_dan_1rm(): void
+    {
+        $this->tujuhGerakan();
+        $sesi = $this->sesi('2026-10-01');
+        $a = $this->atlet('A01');
+        $this->hasil($sesi, $a, '1RM Squat', 100.0);
+        $this->berat($sesi, $a, 68.8);
+
+        $respons = $this->buka()->assertOk();
+
+        // 100,0 / 68,8 = 1,4534883..., tiga desimal "1,453". Tiga angka itu harus bisa dicek satu sama lain.
+        $this->assertEqualsWithDelta(100.0 / 68.8, $this->peringkat($respons, '1RM Squat')['diperingkat'][0]['relatif'], 0.000001);
+        $teks = preg_replace('/\s+/', ' ', strip_tags(str_replace('</td>', ' </td>', $respons->getContent())));
+        $this->assertMatchesRegularExpression('/A01 1,453 × BB 100,0 kg 68,8 kg/', $teks);
+        // Kepala kolom BB ada, dan bagian per posisi mencetak BB di samping rasionya juga.
+        $respons->assertSee('<th scope="col">BB</th>', false);
+        $this->assertGreaterThanOrEqual(2, substr_count($respons->getContent(), 'data-berat>68,8 kg'));
+    }
+
+    // ---- Fix 5: cakupan yang ditulis halaman harus cocok dengan cakupan yang ditampilkan ----
+
+    public function test_tanpa_penyaring_halaman_menyebut_semua_posisi_dan_atlet_aktif(): void
+    {
+        $this->tujuhGerakan();
+        $sesi = $this->sesi('2026-10-01');
+        foreach ([['A01', 'smash'], ['A02', 'umpan']] as [$kode, $posisi]) {
+            $a = $this->atlet($kode, $posisi);
+            $this->hasil($sesi, $a, '1RM Squat', 100.0);
+            $this->berat($sesi, $a, 70.0);
+        }
+
+        $teks = preg_replace('/\s+/', ' ', strip_tags($this->buka()->assertOk()->getContent()));
+
+        $this->assertStringContainsString('2 atlet aktif', $teks);
+        $this->assertStringContainsString('Semua posisi n = 2', $teks);
+        $this->assertStringNotContainsString('cocok dengan penyaring', $teks);
+        $this->assertStringNotContainsString('dalam penyaring ini', $teks);
+    }
+
+    public function test_dengan_penyaring_posisi_judul_dan_cacah_menyebut_himpunan_yang_tersaring(): void
+    {
+        $this->tujuhGerakan();
+        $sesi = $this->sesi('2026-10-01');
+        foreach ([['A01', 'smash'], ['A02', 'smash'], ['A03', 'umpan']] as [$kode, $posisi]) {
+            $a = $this->atlet($kode, $posisi);
+            $this->hasil($sesi, $a, '1RM Squat', 100.0);
+            $this->berat($sesi, $a, 70.0);
+        }
+
+        $isi = $this->buka(['posisi' => 'smash'])->assertOk()->getContent();
+        $teks = preg_replace('/\s+/', ' ', strip_tags($isi));
+
+        // Dua atlet smash, bukan tiga atlet skuad; peringkatnya sendiri tidak berubah.
+        $this->assertStringContainsString('2 atlet cocok dengan penyaring (Smash)', $teks);
+        $this->assertStringNotContainsString('2 atlet aktif', $teks);
+        $this->assertStringContainsString('Semua posisi dalam penyaring ini (Smash) n = 2', $teks);
+        // Tidak ada lagi judul "Semua posisi" polos yang mengaku mencakup seluruh posisi.
+        $this->assertStringNotContainsString('Semua posisi n =', $teks);
+        $this->assertStringNotContainsString('A03', $teks);
+    }
+
+    public function test_dengan_penyaring_gender_judul_menyebut_gendernya(): void
+    {
+        $this->tujuhGerakan();
+        $sesi = $this->sesi('2026-10-01');
+        foreach ([['A01', 'L'], ['A02', 'P']] as [$kode, $gender]) {
+            $a = $this->atlet($kode, 'smash', $gender);
+            $this->hasil($sesi, $a, '1RM Squat', 100.0);
+            $this->berat($sesi, $a, 70.0);
+        }
+
+        $teks = preg_replace('/\s+/', ' ', strip_tags($this->buka(['gender' => 'P'])->assertOk()->getContent()));
+
+        $this->assertStringContainsString('1 atlet cocok dengan penyaring (Putri)', $teks);
+        $this->assertStringContainsString('Semua posisi dalam penyaring ini (Putri) n = 1', $teks);
+    }
 }

@@ -51,6 +51,6 @@ final class Perubahan
             ? ($persen < 0.0 ? 'turun' : 'naik')
             : self::arah($persen, false);
 
-        return $item.' '.$kata.' '.number_format(abs($persen), 0, ',', '.').'% dari '.$sesiLama;
+        return $item.' '.$kata.' '.number_format(abs($persen), 1, ',', '.').'% dari '.$sesiLama;
     }
 }

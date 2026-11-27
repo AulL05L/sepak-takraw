@@ -460,6 +460,60 @@ bisa dibalik tanpa membongkar yang lain. Yang perlu ditanyakan ke klien ada di b
   adalah kegagalan termahalnya. Risikonya perintah lebih sering gagal pada CSV yang satu itemnya
   kosong, dan itu memang keadaan yang pantas dihentikan.
 
+
+### Cabang `p8-benchmark`: heatmap, profil atlet, dan kekuatan (27 November 2026)
+
+Dicatat dari bagian 7 spesifikasi `docs/superpowers/specs/2026-11-27-benchmark-heatmap-kekuatan-design.md`.
+K-25 sampai K-27 datang dari klien lewat Aulia; D-33 sampai D-41 diputuskan developer saat peninjauan
+pembangun. Alasannya disalin dari spesifikasi, tidak ditambah.
+
+- K-25: **K-5 dibalik.** Benchmark, %Performance, dan peringkat kembali masuk cakupan — Sumber:
+  Klien lewat Aulia, 27 Nov 2026.
+- K-26: Warna dipotong dengan **ambang persen terhadap benchmark**, bukan di 100% — Sumber: Aulia,
+  27 Nov 2026.
+- K-27: Cakupan penuh seperti brief, peringkat ikut — Sumber: Aulia, 27 Nov 2026.
+- D-33: Item bilateral jadi **dua subkolom** (Kanan, Kiri), **tidak dirata-rata**, dan tiap sisi
+  menyumbang **satu suku sendiri** ke rerata atlet — Alasan: K-19 sudah memutuskan item bilateral
+  tidak dirata-rata, dan asimetri justru yang mau ditangkap (9.8). Merata-ratakan sisi di satu
+  tempat dan memisahkannya di tempat lain membuat dua layar berselisih atas angka yang sama.
+  Akibatnya heatmap punya **13 kolom** (12 nilai dari 10 item, plus BMI), dan kartu rerata berbunyi
+  "12 nilai dari 10 item"
+- D-34: **"Di atas benchmark"** = atlet yang rerata %Perf-nya ≥ 100%. **"Perlu perhatian"** = jumlah
+  **atlet**, warnanya diambil dari **sel terburuknya**. BMI tidak masuk keduanya — Alasan: Mencacah
+  atlet, bukan sel: pelatih memanggil orang, bukan sel. Warna terburuk mengikuti preseden K-11 —
+  atlet yang reratanya aman tapi satu itemnya merah tetap harus muncul. BMI di luar karena ia tidak
+  punya %Perf (D-29)
+- D-35: Baris = **seluruh atlet aktif** yang boleh dilihat, termasuk yang tidak ikut sesi terpilih
+  (barisnya "belum diuji"). Penyebut kartu **hanya** atlet yang punya ≥ 1 nilai, dan kartunya
+  menyebut angka itu — Alasan: Atlet yang tidak ikut tes adalah informasi, bukan kekosongan; pelatih
+  perlu melihat siapa yang terlewat. Tapi ia tidak boleh menarik rerata ke bawah, jadi penyebut
+  kartu berbeda dari jumlah baris — karena itu kartunya wajib menyebutnya
+- D-36: `gender` kosong → item itu jadi **"belum ada acuan"** untuk atlet itu dan tidak masuk
+  reratanya — Alasan: Hanya T Test yang punya dua angka (10 dan 11). Memilih `target_l` diam-diam
+  memberi atlet bergender tidak diketahui patokan 10% lebih berat, lalu menyuntikkannya ke rerata
+  tim
+- D-37: Hak akses memakai **ability yang sudah ada**: `TestResultPolicy::viewTeam` untuk membuka
+  halaman, `AthletePolicy::view` untuk menyaring baris. Tidak ada ability baru — Alasan: Pelatih
+  teknik sudah melihat data tes per atlet di halaman detail. Memberinya aturan berbeda di layar baru
+  berarti dua jawaban untuk pertanyaan yang sama. Masuk daftar konfirmasi klien (14.7), bukan
+  diputus sendiri secara permanen
+- D-38: Di profilnya sendiri, **atlet tidak melihat garis rerata tim** — hanya garisnya sendiri dan
+  benchmark. Pelatih melihat ketiganya — Alasan: Tidak ada satu layar pun hari ini yang memberi
+  atlet angka tentang atlet lain. Rerata 22 orang plus nilainya sendiri adalah satu langkah menuju
+  menebak yang lain. Arah yang hati-hati, dan bisa dibuka lagi kalau klien mau
+- D-39: Berat sesi itu kosong → atlet **tetap muncul** di tabel beban %1RM (beban tidak butuh
+  berat), **tidak diperingkat** di tabel peringkat, ditulis di bawah baris berperingkat, dan **tidak
+  masuk `n`**. Posisi kosong → keranjang **"Tanpa posisi"** — Alasan: Beban = 1RM × persen, jadi
+  berat tidak relevan di sana; menyembunyikannya justru menghilangkan atlet dari layar yang dipakai
+  melatih. `n` harus berarti "berapa yang benar-benar diperingkat". Keranjang "Tanpa posisi"
+  mengikuti `BiomotorController::perPosisi()`
+- D-40: Catatan otomatis membandingkan **dua sesi terakhir yang atlet itu punya nilainya** untuk
+  item itu. **Tidak ada pemilih sesi** di halaman detail — Alasan: Pemilih sesi menambah parameter
+  query ke halaman yang jumlah query-nya dijaga test. Sesi pembandingnya disebut namanya di teks
+  catatan ("dari Tes 2"), jadi tidak ada yang kabur
+- D-41: BMI memakai **`App\Support\Tests\Bmi::category()` yang sudah ada**, bukan ambang baru —
+  Alasan: Lihat 9.4. Ini jawaban kode, bukan keputusan baru
+
 ---
 
 ## Perlu dikonfirmasi ke Ka Naufal sebelum pengambilan data
@@ -485,6 +539,31 @@ Dua hal lain yang sifatnya hak akses, bukan angka:
 6. **Pelatih teknik bisa melihat status kehadiran "sakit"** di layar sesi latihan. Rancangan
    mengizinkannya, jadi bukan pelanggaran aturan privasi keluhan — tetapi itu menyampaikan
    sinyal kesehatan yang serupa dengan yang disembunyikan susah payah di layar lain.
+
+
+---
+
+## Perlu dikonfirmasi ke klien: benchmark, heatmap, dan kekuatan
+
+Sembilan hal dari bagian 14 spesifikasi benchmark. Nomor 4 sampai 6 menyangkut angka yang
+**masuk naskah tesis**, jadi tidak boleh dianggap final sebelum ada jawaban. Ini daftar terpisah dari
+enam butir di atas; nomornya mengikuti spesifikasi.
+
+1. **Benchmark tujuh item 1RM.** Tanpa ini kolom Kekuatan di heatmap kosong permanen.
+2. **Benchmark terpisah putra dan putri.** Satu angka untuk keduanya dipakai sementara (D-28).
+3. **Satuan 1 Leg Balance.** 0,02 menit tidak masuk akal sebagai pengukuran; kemungkinan masalah di
+   file sumber.
+4. **Ambang 90% dan 75%** (K-26), **10%** asimetri, **5%** catatan otomatis. Ketiganya belum
+   berujukan dan masuk naskah tesis.
+5. **Asal angka 1RM** di sheet `1 RM` (temuan paling penting 21 November).
+6. Apakah %Performance di naskah tesis sudah ditulis memakai rumus Excel. Untuk Sprint 20 m dan
+   Y-Shaped Test, angka sistem akan **berbeda** (9.1).
+7. **Apakah pelatih teknik boleh membuka halaman kekuatan**, yang memuat resep beban latihan per atlet
+   dan peringkat, bukan hanya bacaan tim. Sementara: boleh, mengikuti hak yang sudah ia punya di
+   halaman detail atlet (D-37).
+8. **Apakah atlet boleh melihat rerata tim** di radar profilnya sendiri. Sementara: tidak (D-38).
+9. **Bagaimana memperlakukan atlet yang `gender`-nya belum diisi** pada T Test, satu-satunya item
+   dengan benchmark terpisah. Sementara: itemnya jadi "belum ada acuan" untuk atlet itu (D-36).
 
 ---
 
@@ -521,4 +600,9 @@ c. Mengganti nama item di seeder akan membuat baris baru di samping yang lama, k
   kalau basis data diseed beberapa hari sebelumnya, seluruh skuad akan tampil "belum mengisi"
   dan tidak ada sesi latihan hari ini. Perintahnya: `php artisan db:seed --class=DemoDataSeeder`
   (perintah ini sengaja tidak ikut `db:seed` biasa).
+- **Jalankan seeder benchmark di basis data yang sudah ada:** `php artisan db:seed --class=TestItemBenchmarkSeeder`.
+  Idempoten dan aman diulang: hanya mengisi benchmark yang masih kosong. Di basis data baru
+  seeder ini sudah ikut `DatabaseSeeder`, tetapi di basis data lama yang belum pernah menjalankannya
+  heatmap kehilangan seluruh dua belas kolom nilai, tiga kartu ringkasan menulis "belum ada data", dan
+  catatan kaki menyebut "Kekuatan (16 item 1RM)" dengan `Sit and reach` ikut terhitung sebagai item 1RM.
 - Berkas `.env` di mesin pengembangan sudah disetel `APP_NAME=PeakLab` dan `APP_LOCALE=id`.

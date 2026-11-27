@@ -877,4 +877,23 @@ class TeamSummaryTest extends TestCase
         $this->assertEqualsWithDelta(10 / 11 * 100, $this->barisAtlet($respons, 'A01')['sel'][$this->kunci('T Test')]['persen'], 0.0001);
         $this->assertEqualsWithDelta(100.0, $this->barisAtlet($respons, 'A02')['sel'][$this->kunci('T Test')]['persen'], 0.0001);
     }
+
+    // ---- Fix 5: cacah baris disebut menurut cakupannya ----
+
+    public function test_cacah_atlet_menyebut_penyaring_bukan_skuad_aktif_saat_tersaring(): void
+    {
+        $this->sepuluhItem();
+        $sesi = $this->sesi('2026-10-01');
+        foreach ([['A01', 'smash'], ['A02', 'smash'], ['A03', 'umpan']] as [$kode, $posisi]) {
+            $this->hasil($sesi, $this->atlet($kode, $posisi), 'Vertical jump', 70.0);
+        }
+
+        $tanpa = preg_replace('/\s+/', ' ', strip_tags($this->buka()->assertOk()->getContent()));
+        $this->assertStringContainsString('3 atlet aktif.', $tanpa);
+        $this->assertStringNotContainsString('cocok dengan penyaring', $tanpa);
+
+        $dengan = preg_replace('/\s+/', ' ', strip_tags($this->buka(['posisi' => 'smash'])->assertOk()->getContent()));
+        $this->assertStringContainsString('2 atlet cocok dengan penyaring (Smash).', $dengan);
+        $this->assertStringNotContainsString('2 atlet aktif', $dengan);
+    }
 }

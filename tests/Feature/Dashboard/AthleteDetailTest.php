@@ -15,6 +15,7 @@ use App\Models\TestResult;
 use App\Models\TestSession;
 use App\Models\TrainingSession;
 use App\Models\User;
+use App\Support\Benchmark\Persentase;
 use App\Support\Benchmark\Radar;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -978,7 +979,7 @@ class AthleteDetailTest extends TestCase
 
         $isi = $this->buka($atlet)->assertOk()->getContent();
 
-        $this->assertSame(['Vertical jump turun 20% dari Tes 2026-09-01'], $this->kalimatCatatan($isi));
+        $this->assertSame(['Vertical jump turun 20,0% dari Tes 2026-09-01'], $this->kalimatCatatan($isi));
     }
 
     public function test_catatan_melewati_sesi_yang_nilainya_kosong(): void
@@ -991,7 +992,7 @@ class AthleteDetailTest extends TestCase
 
         $isi = $this->buka($atlet)->assertOk()->getContent();
 
-        $this->assertSame(['Vertical jump turun 20% dari Tes 2026-08-01'], $this->kalimatCatatan($isi));
+        $this->assertSame(['Vertical jump turun 20,0% dari Tes 2026-08-01'], $this->kalimatCatatan($isi));
     }
 
     public function test_catatan_item_rendah_baik_memakai_kata_mutu(): void
@@ -1003,8 +1004,8 @@ class AthleteDetailTest extends TestCase
         $isi = $this->buka($atlet)->assertOk()->getContent();
 
         $kalimat = $this->kalimatCatatan($isi);
-        $this->assertContains('Sprint 20 m membaik 7% dari Tes 2026-09-01', $kalimat);
-        $this->assertContains('T Test memburuk 10% dari Tes 2026-09-01', $kalimat);
+        $this->assertContains('Sprint 20 m membaik 6,7% dari Tes 2026-09-01', $kalimat);
+        $this->assertContains('T Test memburuk 10,0% dari Tes 2026-09-01', $kalimat);
     }
 
     public function test_catatan_item_bilateral_membandingkan_tiap_sisi_sendiri_sendiri(): void
@@ -1018,7 +1019,7 @@ class AthleteDetailTest extends TestCase
 
         $isi = $this->buka($atlet)->assertOk()->getContent();
 
-        $this->assertSame(['1 Leg Balance kiri turun 20% dari Tes 2026-09-01'], $this->kalimatCatatan($isi));
+        $this->assertSame(['1 Leg Balance kiri turun 20,0% dari Tes 2026-09-01'], $this->kalimatCatatan($isi));
     }
 
     public function test_catatan_paling_banyak_lima_dan_yang_memburuk_lebih_dulu(): void
@@ -1034,7 +1035,7 @@ class AthleteDetailTest extends TestCase
         $kalimat = $this->kalimatCatatan($isi);
         $this->assertCount(5, $kalimat);
         $this->assertSame(
-            ['Item A turun 20%', 'Item B turun 15%', 'Item C turun 10%', 'Item D turun 6%', 'Item E naik 30%'],
+            ['Item A turun 20,0%', 'Item B turun 15,0%', 'Item C turun 10,0%', 'Item D turun 6,0%', 'Item E naik 30,0%'],
             array_map(fn (string $k) => explode(' dari ', $k)[0], $kalimat),
         );
         // Yang tidak tampil disebut jumlahnya, bukan menghilang diam-diam.
@@ -1050,7 +1051,7 @@ class AthleteDetailTest extends TestCase
 
         $isi = $this->buka($atlet)->assertOk()->getContent();
 
-        $this->assertSame(['Tepat turun 5% dari Tes 2026-09-01'], $this->kalimatCatatan($isi));
+        $this->assertSame(['Tepat turun 5,0% dari Tes 2026-09-01'], $this->kalimatCatatan($isi));
     }
 
     public function test_atlet_yang_stabil_diberi_tahu_bukan_dibiarkan_kosong(): void
@@ -1169,5 +1170,23 @@ class AthleteDetailTest extends TestCase
         $besar = $this->hitungQuery($banyak, Role::PelatihFisik);
 
         $this->assertSame($kecil, $besar);
+    }
+
+    // ---- Fix 1: teks pembaca layar mengikuti konstanta yang sama dengan geometri ----
+
+    public function test_judul_radar_untuk_pembaca_layar_memakai_skala_dari_konstanta(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        $item = $this->sepuluhItem();
+        $this->isiSemua($atlet, $item, '2026-10-01', 63.0);
+
+        $isi = $this->buka($atlet)->assertOk()->getContent();
+
+        preg_match('/<title id="radar-judul">(.*?)<\/title>/s', $isi, $m);
+        $maks = number_format(Radar::SKALA_MAKS, 0, ',', '.');
+        $setara = number_format(Persentase::SETARA, 0, ',', '.');
+        $this->assertStringContainsString("Skala 0 sampai {$maks} persen, cincin benchmark di {$setara} persen.", $m[1]);
+        $this->assertStringContainsString("Benchmark {$setara}% (putus-putus)", $isi);
+        $this->assertStringContainsString("benchmark ({$setara}%)", $isi);
     }
 }

@@ -39,20 +39,30 @@ class PerubahanTest extends TestCase
 
     public function test_teks_item_tinggi_baik_memakai_gerak_angkanya(): void
     {
-        $this->assertSame('Vertical jump turun 12% dari Tes 2', Perubahan::teks('Vertical jump', -12.0, true, 'Tes 2'));
-        $this->assertSame('Vertical jump naik 9% dari Tes 2', Perubahan::teks('Vertical jump', 9.0, true, 'Tes 2'));
+        $this->assertSame('Vertical jump turun 12,0% dari Tes 2', Perubahan::teks('Vertical jump', -12.0, true, 'Tes 2'));
+        $this->assertSame('Vertical jump naik 9,0% dari Tes 2', Perubahan::teks('Vertical jump', 9.0, true, 'Tes 2'));
     }
 
     public function test_teks_item_rendah_baik_memakai_mutunya_bukan_gerak_angkanya(): void
     {
         // Waktu mengecil berarti lebih cepat. "naik" akan terbaca sebagai kabar baik.
-        $this->assertSame('Sprint 20 m membaik 6% dari Tes 3', Perubahan::teks('Sprint 20 m', -6.0, false, 'Tes 3'));
-        $this->assertSame('Sprint 20 m memburuk 6% dari Tes 3', Perubahan::teks('Sprint 20 m', 6.0, false, 'Tes 3'));
+        $this->assertSame('Sprint 20 m membaik 6,0% dari Tes 3', Perubahan::teks('Sprint 20 m', -6.0, false, 'Tes 3'));
+        $this->assertSame('Sprint 20 m memburuk 6,0% dari Tes 3', Perubahan::teks('Sprint 20 m', 6.0, false, 'Tes 3'));
     }
 
-    public function test_persen_di_teks_selalu_nilai_mutlak_dibulatkan_ke_bilangan_bulat(): void
+    public function test_persen_di_teks_selalu_nilai_mutlak_dengan_satu_desimal(): void
     {
-        $this->assertSame('Lompat turun 13% dari Tes 1', Perubahan::teks('Lompat', -12.6, true, 'Tes 1'));
+        $this->assertSame('Lompat turun 12,6% dari Tes 1', Perubahan::teks('Lompat', -12.6, true, 'Tes 1'));
         $this->assertStringNotContainsString('-', Perubahan::teks('Lompat', -12.6, true, 'Tes 1'));
+    }
+
+    public function test_persen_di_kalimat_cocok_dengan_hitungan_dari_dua_nilai_di_baris_yang_sama(): void
+    {
+        // 36,0 menjadi 34,0 adalah -5,555...%. Dibulatkan ke bilangan bulat ia tercetak "6%",
+        // dan pembaca yang menghitung ulang dari dua nilai itu mendapat 5,6.
+        $persen = (34.0 - 36.0) / 36.0 * 100.0;
+        $this->assertSame('Lompat turun 5,6% dari Tes 1', Perubahan::teks('Lompat', $persen, true, 'Tes 1'));
+        // Perubahan 5,4% harus terbaca sebagai 5,4, di atas ambang "5% atau lebih".
+        $this->assertSame('Lompat naik 5,4% dari Tes 1', Perubahan::teks('Lompat', 5.4, true, 'Tes 1'));
     }
 }
