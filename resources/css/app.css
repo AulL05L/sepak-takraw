@@ -653,6 +653,88 @@
         }
     }
 
+    /*
+     * Tabel ringkas seluruh item biomotor. Satu baris per item supaya seluruh
+     * kondisi tim terbaca dalam satu layar, sebelum kartu rincinya.
+     */
+    .sp-tabel-ringkas {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+    }
+
+    .sp-tabel-ringkas th,
+    .sp-tabel-ringkas td {
+        text-align: left;
+        padding: 5px 12px 5px 0;
+        border-bottom: 1px solid var(--color-garis-samar);
+        vertical-align: baseline;
+        white-space: nowrap;
+    }
+
+    .sp-tabel-ringkas thead th {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--color-redup);
+        border-bottom-color: var(--color-garis);
+    }
+
+    .sp-tabel-ringkas tbody th {
+        font-weight: 600;
+    }
+
+    .sp-tabel-ringkas tbody th a {
+        color: var(--color-teks);
+        text-decoration: none;
+    }
+
+    .sp-tabel-ringkas tbody th a:hover,
+    .sp-tabel-ringkas tbody th a:focus-visible {
+        text-decoration: underline;
+    }
+
+    /* Satuan menempel pada nama, bukan kolom sendiri dan bukan baris sendiri:
+       ia keterangan, dan baris kedua per item menambah 17 baris tinggi tabel. */
+    .sp-tabel-ringkas tbody th span {
+        font-size: 11px;
+        font-weight: 400;
+        color: var(--color-redup);
+        margin-left: 6px;
+    }
+
+    .sp-tabel-ringkas td span {
+        display: inline-block;
+        margin-right: 10px;
+    }
+
+    /* Arah perubahan di tabel: kata berwarna, bukan pil. Kata selalu ada. */
+    .sp-arah[data-arah='membaik'] {
+        color: var(--color-sukses);
+    }
+
+    .sp-arah[data-arah='memburuk'] {
+        color: var(--color-galat);
+    }
+
+    .sp-arah[data-arah='tetap'] {
+        color: var(--color-redup);
+    }
+
+    /*
+     * Disembunyikan di layar sempit, berikut judulnya.
+     *
+     * Gunanya tabel ini adalah melihat tujuh belas item sekaligus, dan layar
+     * 360px tidak bisa memberikan itu: ditumpuk per baris, tabelnya justru
+     * menambah seribu enam ratus piksel gulungan sebelum kartu pertama. Tidak
+     * ada informasi yang hilang, karena seluruh angkanya ada di kartu di bawah.
+     */
+    @media (max-width: 767px) {
+        .sp-tabel-ringkas,
+        .sp-kepala-bagian.sp-hanya-lebar {
+            display: none;
+        }
+    }
+
     /* Terbaca pembaca layar, tidak terlihat mata. */
     .sr-only {
         position: absolute;

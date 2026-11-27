@@ -77,7 +77,10 @@
                     @endif
                 @endforeach
             @endif
-            <br>Garis menggunakan semua atlet yang hadir di tiap sesi (jumlahnya di bawah); perubahan hanya memakai atlet yang ikut kedua sesi.
+            {{-- Kalimat "garis memakai semua atlet hadir, perubahan hanya yang
+                 ikut kedua sesi" dulu diulang di ketujuh belas kartu. Ia fakta
+                 tingkat halaman, bukan fakta kartu, jadi kini ditulis sekali di
+                 keterangan atas layar. --}}
         </p>
 
         <svg class="sp-grafik" viewBox="0 0 {{ Sparkline::LEBAR }} {{ Sparkline::TINGGI }}" role="img"
@@ -115,8 +118,15 @@
             </dl>
         </details>
 
-        <div class="sp-kartu-biomotor-posisi">
-            <h3 class="sp-label">Rerata per posisi</h3>
+        {{--
+            Rerata per posisi dilipat. Ia tetap ada dan tetap terbaca pembaca
+            layar, tetapi yang dicari pelatih saat memindai tujuh belas kartu
+            adalah angka tim dan arahnya; rincian per posisi dibuka saat satu
+            item memang sedang ditelusuri. Tujuh belas kali blok ini terbuka
+            menambah sekitar seribu tujuh ratus piksel gulungan.
+        --}}
+        <details class="sp-kartu-biomotor-rinci sp-kartu-biomotor-posisi">
+            <summary>Rerata per posisi</summary>
             <ul>
                 @foreach ($k['posisi'] as $p)
                     <li>
@@ -133,6 +143,6 @@
                     </li>
                 @endforeach
             </ul>
-        </div>
+        </details>
     @endif
 </article>

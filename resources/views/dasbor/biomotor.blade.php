@@ -19,8 +19,9 @@
     <span class="sp-kicker">Dasbor Biomotor</span>
     <h1 class="sp-judul mt-1">Kondisi fisik tim</h1>
     <p class="sp-bantuan">
-        Satu kartu per item tes. Pada setiap grafik, titik yang lebih tinggi selalu berarti lebih baik,
-        termasuk untuk item yang makin kecil makin baik. Angka tiap sesi tertulis di bawah grafik.
+        Pada setiap grafik, titik yang lebih tinggi selalu berarti lebih baik, termasuk untuk item yang
+        makin kecil makin baik. Garis memakai semua atlet yang hadir di tiap sesi; perubahan hanya
+        memakai atlet yang ikut kedua sesi, dan jumlahnya tertulis di kartu masing-masing.
     </p>
 
     @if ($sesi === [])
@@ -32,7 +33,78 @@
             Tiap rerata hanya memakai atlet yang punya nilai pada sesi itu; jumlahnya tertulis di setiap kartu.
         </p>
 
-        <div class="sp-grid-biomotor mt-6">
+        {{--
+            Ringkasan seluruh item lebih dulu.
+
+            Tanpa ini layar setinggi hampir empat ribu piksel: tujuh belas kartu
+            yang masing-masing setinggi enam ratus piksel, dan pertanyaan
+            "kondisi fisik tim bagaimana" baru terjawab setelah menggulung empat
+            layar. Tabel ini memakai angka yang sama persis dengan kartunya,
+            termasuk arah perubahan yang dihitung berpasangan, jadi tidak ada
+            angka baru yang diperkenalkan di sini. Kartunya tetap di bawah untuk
+            item yang ingin dilihat lebih dalam.
+        --}}
+        <h2 class="sp-kepala-bagian sp-hanya-lebar mt-6">Seluruh item, sesi terakhir</h2>
+        <table class="sp-tabel-ringkas mt-3">
+            <thead>
+                <tr>
+                    <th scope="col">Item</th>
+                    <th scope="col">Rerata</th>
+                    <th scope="col">Sejak sesi sebelumnya</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($aktif as $k)
+                    <tr>
+                        <th scope="row">
+                            <a href="#kartu-{{ $k['id'] }}">{{ $k['nama'] }}</a>
+                            <span>{{ $k['satuan'] }}</span>
+                        </th>
+                        <td>
+                            @if (! $k['ada_data'])
+                                <span class="sp-redup">belum diuji</span>
+                            @else
+                                @foreach ($k['sisi'] as $sisi)
+                                    <span>
+                                        @if ($namaSisi[$sisi] !== ''){{ $namaSisi[$sisi] }} @endif
+                                        {{ $k['rerata'][$sisi] === null ? '-' : $f($k['rerata'][$sisi], $k['desimal']) }}
+                                    </span>
+                                @endforeach
+                            @endif
+                        </td>
+                        <td>
+                            @foreach ($k['sisi'] as $sisi)
+                                @php $p = $k['perubahan'][$sisi] ?? null; @endphp
+                                @if ($p === null)
+                                    <span class="sp-redup">baru satu sesi</span>
+                                @else
+                                    {{--
+                                        Sengaja bukan komponen lencana dan tanpa
+                                        atribut data-perubahan: lencana itu milik
+                                        kartu, dan di tabel sepadat ini kata
+                                        berwarna lebih mudah dipindai daripada pil.
+                                        Atributnya juga dipakai test untuk
+                                        menghitung berapa item yang punya
+                                        perubahan, dan penanda itu tetap bermakna
+                                        kalau hanya kartu yang memakainya.
+                                    --}}
+                                    <span class="sp-arah" data-arah="{{ $p['arah'] }}">
+                                        @if ($p['arah'] === 'tetap')
+                                            tetap
+                                        @else
+                                            {{ $p['naik'] ? '↑' : '↓' }} {{ $f(abs($p['selisih']), $k['desimal']) }} {{ $p['arah'] }}
+                                        @endif
+                                    </span>
+                                @endif
+                            @endforeach
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+
+        <h2 class="sp-kepala-bagian sp-hanya-lebar mt-8">Rincian tiap item</h2>
+        <div class="sp-grid-biomotor mt-3">
             @foreach ($aktif as $k)
                 @include('dasbor._kartu-biomotor', ['k' => $k])
             @endforeach

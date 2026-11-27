@@ -522,7 +522,12 @@ class BiomotorTest extends TestCase
         // Muncul di daftar teks (3 atlet lalu 2 atlet) dan di judul SVG; dua kemunculan tiap angka.
         $this->assertSame(2, substr_count($isi, '(3 atlet)'));
         $this->assertSame(2, substr_count($isi, '(2 atlet)'));
-        $this->assertStringContainsString('menggunakan semua atlet yang hadir di tiap sesi', $isi);
+        // Kalimat ini dulu diulang di tiap kartu; sejak 27 November 2026 ia
+        // ditulis sekali di keterangan atas layar, karena ia fakta tingkat
+        // halaman. Klaimnya tidak berubah: garis memakai semua atlet yang
+        // hadir, perubahan hanya yang ikut kedua sesi.
+        $this->assertStringContainsString('memakai semua atlet yang hadir di tiap sesi', $isi);
+        $this->assertStringContainsString('perubahan hanya', $isi);
         $this->assertMatchesRegularExpression('/<title[^>]*>[^<]*\(3 atlet\)[^<]*\(2 atlet\)/', $isi);
     }
 
