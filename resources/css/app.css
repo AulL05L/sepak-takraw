@@ -1173,6 +1173,18 @@
     }
 
     /* ---- Kerangka aplikasi ---- */
+    /*
+     * Kepala menempel supaya merek, peran yang sedang masuk, dan tombol
+     * navigasi tetap terjangkau di halaman panjang — ringkasan tim setinggi
+     * tiga belas ribu piksel di ponsel, dan kekuatan hampir sepanjang itu.
+     * Tingginya dikunci sebagai variabel karena sidebar yang juga menempel
+     * harus tahu berapa yang harus dihindari; angka yang ditulis dua kali
+     * akan lepas sinkron saat kepalanya berubah.
+     */
+    :root {
+        --tinggi-kepala: 56px;
+    }
+
     .sp-kepala {
         background: var(--color-aksen-tua);
         color: var(--color-kartu);
@@ -1180,6 +1192,11 @@
         display: flex;
         align-items: center;
         gap: 8px;
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        min-height: var(--tinggi-kepala);
+        box-sizing: border-box;
     }
 
     .sp-kepala-merek {
@@ -1242,11 +1259,29 @@
         gap: 4px;
     }
 
-    .sp-laci-tombol span {
+    .sp-laci-tombol span,
+    .sp-laci-lebar span[aria-hidden] {
         display: block;
         height: 2px;
         border-radius: 2px;
         background: var(--color-kartu);
+    }
+
+    /* Kembaran lebar dari tombol laci; disembunyikan sampai 768px. */
+    .sp-laci-lebar {
+        display: none;
+        flex: none;
+        width: 44px;
+        height: 44px;
+        margin-left: -8px;
+        padding: 11px;
+        border: 0;
+        background: none;
+        border-radius: var(--radius-sp);
+        cursor: pointer;
+        flex-direction: column;
+        justify-content: center;
+        gap: 4px;
     }
 
     .sp-laci-pemicu:focus-visible + .sp-kepala .sp-laci-tombol {
@@ -1882,10 +1917,14 @@
             padding: 0 24px;
         }
 
-        /* Di layar lebar laci tidak ada, jadi pemicunya pun tidak boleh bisa difokus. */
+        /* Di layar lebar laci sempit tidak ada, jadi pemicunya pun tidak boleh bisa difokus. */
         .sp-laci-tombol,
         .sp-laci-pemicu {
             display: none;
+        }
+
+        .sp-laci-lebar {
+            display: inline-flex;
         }
 
         .sp-nav {
@@ -1894,7 +1933,17 @@
             width: 220px;
             margin: 24px 0 0;
             position: sticky;
-            top: 24px;
+            /* Menghindari kepala yang menempel, bukan tepi layar. */
+            top: calc(var(--tinggi-kepala) + 24px);
+        }
+
+        /*
+         * Sidebar ditutup atas permintaan pelatih, bukan karena lebarnya.
+         * Keadaannya datang dari kue yang dirender server, jadi halaman
+         * berikutnya langsung tampil benar tanpa berkedip.
+         */
+        html[data-nav="tutup"] .sp-nav {
+            display: none;
         }
 
         .sp-isi {

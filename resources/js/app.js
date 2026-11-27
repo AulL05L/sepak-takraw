@@ -76,3 +76,42 @@ document.addEventListener('click', (event) => {
         ? 'Semua atlet sudah ditandai'
         : `${terisi} atlet ditandai hadir`;
 });
+
+/**
+ * Buka-tutup sidebar di layar lebar.
+ *
+ * Di layar sempit laci dibuka kotak centang CSS dan berkas ini tidak ikut
+ * campur — supaya navigasi tetap bisa dibuka walau JavaScript gagal dimuat.
+ * Layar lebar berbeda: sidebarnya permanen, jadi kalau tombol ini mati yang
+ * terjadi hanyalah sidebar tetap terbuka seperti sebelumnya, bukan hilang.
+ *
+ * Keadaannya disimpan sebagai KUE, bukan localStorage, karena yang merender
+ * keadaan awal adalah server (atribut data-nav pada <html>). Dengan
+ * localStorage, tiap pindah halaman sidebar sempat terbuka lalu mengatup
+ * sendiri, dan kedipan itu terlihat seperti cacat.
+ *
+ * Pakai: <button type="button" data-laci-lebar aria-controls="..." aria-expanded="...">
+ */
+document.addEventListener('click', (event) => {
+    const tombol = event.target.closest('[data-laci-lebar]');
+
+    if (!tombol) {
+        return;
+    }
+
+    const akar = document.documentElement;
+    const tutup = akar.dataset.nav !== 'tutup';
+
+    if (tutup) {
+        akar.dataset.nav = 'tutup';
+    } else {
+        delete akar.dataset.nav;
+    }
+
+    tombol.setAttribute('aria-expanded', tutup ? 'false' : 'true');
+
+    // SameSite=Lax: kue tampilan, tidak pernah dipakai untuk otorisasi.
+    // Setahun supaya pilihan pelatih tidak hilang di tengah musim.
+    document.cookie = 'nav=' + (tutup ? 'tutup' : 'buka')
+        + '; path=/; max-age=31536000; SameSite=Lax';
+});
