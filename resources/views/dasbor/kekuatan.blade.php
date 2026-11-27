@@ -19,11 +19,11 @@
 
     {{-- D-27. Di atas tabel, bukan di bawah, dan tetap tampil: penguji harus membacanya sebelum angkanya. --}}
     <aside class="sp-pesan sp-pesan-ingat sp-keterangan mt-4" role="note" data-keterangan="satu-rm-turunan">
-        <strong>Sebagian angka 1RM di sini bukan hasil pengukuran.</strong>
-        Pada data historis dari Excel klien, hanya satu atlet yang tercatat dengan beban dan repetisi nyata.
-        Angka atlet lain adalah turunan persentase dari angka itu: dikali 0,95, lalu 0,90, 0,85, dan seterusnya
-        sampai 0,60. Peringkat dan beban di bawah memakai angka tersebut apa adanya, jadi urutan atlet belum
-        tentu menggambarkan kekuatan masing-masing.
+        <strong>Angka 1RM dari data historis belum tentu hasil pengukuran.</strong>
+        Di berkas Excel klien, hanya satu atlet yang tercatat dengan beban dan repetisi sendiri. Baris atlet lain
+        yang sudah diperiksa berisi angka atlet itu dikali 0,95, lalu 0,90, 0,85, dan seterusnya sampai 0,60.
+        Sampai klien menjelaskan, angka 1RM selain milik atlet tersebut diperlakukan sebagai turunan persentase,
+        bukan pengukuran, jadi peringkat di bawah belum tentu menggambarkan kekuatan masing-masing atlet.
     </aside>
 
     @if ($konteks->sesiTersedia === [])

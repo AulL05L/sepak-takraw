@@ -138,9 +138,17 @@ class StrengthTest extends TestCase
         $this->berat($sesi, $a, 60.5);
 
         $html = $this->buka()->assertOk()->getContent();
+        // Baris Blade membungkus kalimat; yang dibandingkan adalah teksnya, bukan letak pemenggalan baris.
+        $teks = preg_replace('/\s+/', ' ', $html);
 
-        $this->assertStringContainsString('turunan persentase', $html);
-        $this->assertStringContainsString('bukan hasil pengukuran', $html);
+        // Cakupan kalimatnya sempit dan benar apa pun datanya: menyebut data historis dan berkas Excel,
+        // bukan angka yang sedang tampil. Judul tidak boleh kembali mengklaim angka di layar sebagai turunan.
+        $this->assertStringContainsString('Angka 1RM dari data historis belum tentu hasil pengukuran.', $teks);
+        $this->assertStringContainsString('Di berkas Excel klien, hanya satu atlet yang tercatat dengan beban dan repetisi sendiri.', $teks);
+        $this->assertStringContainsString('Baris atlet lain yang sudah diperiksa', $teks);
+        $this->assertStringContainsString('0,95, lalu 0,90, 0,85, dan seterusnya sampai 0,60', $teks);
+        $this->assertStringContainsString('diperlakukan sebagai turunan persentase', $teks);
+        $this->assertStringNotContainsString('di sini bukan hasil pengukuran', $teks);
 
         // Di ATAS tabel pertama, bukan di bawah: penguji harus membacanya sebelum angkanya.
         $posisiKeterangan = strpos($html, 'data-keterangan="satu-rm-turunan"');
@@ -150,7 +158,7 @@ class StrengthTest extends TestCase
 
     public function test_keterangan_tetap_tampil_walau_belum_ada_sesi(): void
     {
-        $this->buka()->assertOk()->assertSee('turunan persentase');
+        $this->buka()->assertOk()->assertSee('Angka 1RM dari data historis belum tentu hasil pengukuran.');
     }
 
     // ---- 9.5 ----
