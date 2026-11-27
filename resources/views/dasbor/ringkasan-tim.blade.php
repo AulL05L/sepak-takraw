@@ -12,7 +12,7 @@
     $namaGender = ['L' => 'Putra', 'P' => 'Putri'];
 
     $ada = $kartu['jumlah_atlet'] > 0;
-    $keadaanPerhatian = ! $ada ? 'pokok' : ($kartu['merah'] > 0 ? 'perhatian' : 'aman');
+    $keadaanPerhatian = ! $ada ? 'pokok' : ($kartu['teratas'] !== [] ? 'perhatian' : 'aman');
 @endphp
 
 @section('content')
@@ -51,7 +51,7 @@
                     <span class="sp-nilai">belum ada data</span>
                 @endif
                 <span class="sp-sub">
-                    {{ $kartu['jumlah_nilai'] }} nilai dari {{ $kartu['jumlah_item'] }} item{{ $ada ? ', '.$kartu['jumlah_atlet'].' atlet' : '' }}
+                    {{ $kartu['jumlah_nilai'] }} nilai dari {{ $kartu['jumlah_item'] }} item{{ $ada ? ', '.$kartu['nilai_terisi'].' nilai terisi dari '.$kartu['jumlah_atlet'].' atlet' : '' }}
                 </span>
                 @if ($ada && $kartu['jumlah_atlet'] !== $kartu['jumlah_baris'])
                     <span class="sp-sub">
@@ -73,8 +73,23 @@
             <section class="sp-kartu-angka" data-keadaan="{{ $keadaanPerhatian }}" aria-label="Perlu perhatian">
                 <span class="sp-label">Perlu perhatian</span>
                 @if ($ada)
-                    <span class="sp-nilai">{{ $kartu['merah'] }} atlet merah, {{ $kartu['kuning'] }} kuning</span>
-                    <span class="sp-sub">warna atlet mengikuti sel terburuknya</span>
+                    {{-- Peringkat menurut banyaknya sel merah; seri ikut tampil, jadi bisa lebih dari tiga. --}}
+                    @if ($kartu['teratas'] === [])
+                        <span class="sp-nilai">tidak ada sel merah</span>
+                    @else
+                        <ol class="sp-peringkat">
+                            @foreach ($kartu['teratas'] as $t)
+                                <li>
+                                    <a href="{{ route('athletes.detail', $t['atlet']) }}">{{ $t['atlet']->code }}</a>
+                                    {{ $t['merah'] }} sel merah
+                                </li>
+                            @endforeach
+                        </ol>
+                    @endif
+                    <span class="sp-sub">
+                        {{ $kartu['sel_merah'] }} sel merah dari {{ $kartu['nilai_terisi'] }} sel yang punya nilai
+                    </span>
+                    <span class="sp-sub">atlet dengan sel merah terbanyak, bukan semua yang punya satu</span>
                 @else
                     <span class="sp-nilai">belum ada data</span>
                 @endif
@@ -164,8 +179,11 @@
                                                 <span aria-hidden="true">{{ $simbol[$sel['warna']] }}</span> {{ $f($sel['persen'], 1) }}%
                                             @elseif ($sel['status'] === 'belum_diuji')
                                                 —
-                                            @else
+                                            @elseif ($sel['status'] === 'belum_ada_acuan')
                                                 tanpa acuan
+                                            @else
+                                                {{-- Benchmark ada; nilainya yang tidak bisa dihitung (waktu nol pada item makin kecil makin baik). --}}
+                                                tidak dihitung
                                             @endif
                                         </span>
                                         <span class="sp-sel-baca">{{ $baca }}</span>
@@ -184,6 +202,7 @@
             <li><span aria-hidden="true">✕</span> merah: di bawah {{ $f($ambangKuning, 0) }}%</li>
             <li>BMI: hijau bila kategorinya NORMAL seperti di layar antropometri, merah bila RENDAH atau TINGGI</li>
             <li>— belum diuji; "tanpa acuan" berarti nilainya ada tetapi benchmark-nya belum ada</li>
+            <li>"tidak dihitung" berarti benchmark-nya ada tetapi nilainya tidak bisa dibandingkan, misalnya waktu 0 detik</li>
         </ul>
 
         <p class="sp-bantuan mt-3">

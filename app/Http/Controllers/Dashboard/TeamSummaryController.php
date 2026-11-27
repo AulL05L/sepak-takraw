@@ -212,6 +212,8 @@ class TeamSummaryController extends Controller
             ],
             'rerata' => $persen === [] ? null : array_sum($persen) / count($persen),
             'terburuk' => $persen === [] ? null : Persentase::warna(min($persen)),
+            'jumlah_persen' => count($persen),
+            'jumlah_merah' => count(array_filter($persen, fn (float $p) => Persentase::warna($p) === 'merah')),
             'diuji' => $punyaNilai || $bmi !== null,
         ];
     }
@@ -219,7 +221,18 @@ class TeamSummaryController extends Controller
     /**
      * Tiga kartu angka. Penyebutnya hanya atlet yang punya >= 1 %Performance,
      * bukan jumlah baris (D-35): atlet yang tidak ikut sesi tidak boleh menarik
-     * rerata ke bawah. Karena itu kartu wajib menyebut angka itu.
+     * rerata ke bawah. Karena itu kartu wajib menyebut angka itu, dan juga
+     * berapa NILAI yang benar-benar terisi: "12 nilai dari 10 item" adalah
+     * struktur kolom, bukan jumlah yang dipakai rerata.
+     *
+     * Kartu "perlu perhatian" TIDAK mencacah atlet menurut warna sel terburuknya
+     * (D-34 semula): dengan dua belas nilai per atlet, "punya satu sel merah"
+     * berlaku hampir bagi semua orang dan kartunya tidak membedakan siapa pun.
+     * Gantinya peringkat atlet menurut BANYAKNYA sel merah, tiga teratas dengan
+     * seri ikut tampil, plus total sel merah dari seluruh sel bernilai supaya
+     * atlet di bawah tiga teratas tidak tersembunyi. Ini urutan atas angka yang
+     * sudah ada, bukan ambang baru. Warna terburuk per atlet tetap dihitung di
+     * baris untuk keperluan lain.
      *
      * @param  list<array<string, mixed>>  $baris
      * @return array<string, mixed>
@@ -229,15 +242,27 @@ class TeamSummaryController extends Controller
         $punya = array_values(array_filter($baris, fn (array $b) => $b['rerata'] !== null));
         $n = count($punya);
 
+        $bermerah = array_values(array_filter($punya, fn (array $b) => $b['jumlah_merah'] > 0));
+        usort($bermerah, fn (array $a, array $b) => $b['jumlah_merah'] <=> $a['jumlah_merah']
+            ?: strcmp($a['atlet']->code, $b['atlet']->code));
+
+        // Batas peringkat ketiga; yang seri dengannya ikut, jadi daftarnya bisa lebih dari tiga.
+        $batas = count($bermerah) >= 3 ? $bermerah[2]['jumlah_merah'] : 0;
+        $teratas = array_map(
+            fn (array $b) => ['atlet' => $b['atlet'], 'merah' => $b['jumlah_merah']],
+            array_values(array_filter($bermerah, fn (array $b) => $b['jumlah_merah'] >= $batas)),
+        );
+
         return [
             'jumlah_atlet' => $n,
             'jumlah_baris' => count($baris),
             'jumlah_nilai' => $jumlahNilai,
             'jumlah_item' => $jumlahItem,
+            'nilai_terisi' => array_sum(array_column($punya, 'jumlah_persen')),
             'rerata_tim' => $n === 0 ? null : array_sum(array_column($punya, 'rerata')) / $n,
             'di_atas' => count(array_filter($punya, fn (array $b) => $b['rerata'] >= Persentase::SETARA)),
-            'merah' => count(array_filter($punya, fn (array $b) => $b['terburuk'] === 'merah')),
-            'kuning' => count(array_filter($punya, fn (array $b) => $b['terburuk'] === 'kuning')),
+            'sel_merah' => array_sum(array_column($punya, 'jumlah_merah')),
+            'teratas' => $teratas,
         ];
     }
 }

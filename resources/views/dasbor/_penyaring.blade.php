@@ -19,7 +19,8 @@
 --}}
 @php
     $sembunyi ??= [];
-    $namaPosisi = ['smash' => 'Smash', 'umpan' => 'Umpan', 'tekong' => 'Tekong'];
+    // Dari konstanta yang sama dengan validasi di KonteksSesi: satu posisi baru tidak boleh lolos validasi tetapi hilang dari pilihan.
+    $namaPosisi = array_combine(\App\Models\Athlete::POSITIONS, array_map('ucfirst', \App\Models\Athlete::POSITIONS));
 @endphp
 
 <form method="get" action="{{ route($aksi) }}" class="sp-penyaring">
