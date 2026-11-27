@@ -23,7 +23,7 @@
         Di berkas Excel klien, hanya satu atlet yang tercatat dengan beban dan repetisi sendiri. Baris atlet lain
         yang sudah diperiksa berisi angka atlet itu dikali 0,95, lalu 0,90, 0,85, dan seterusnya sampai 0,60.
         Sampai klien menjelaskan, angka 1RM selain milik atlet tersebut diperlakukan sebagai turunan persentase,
-        bukan pengukuran, jadi peringkat di bawah belum tentu menggambarkan kekuatan masing-masing atlet.
+        bukan pengukuran. Peringkat di bawah hanya sekuat data yang dimuat.
     </aside>
 
     @if ($konteks->sesiTersedia === [])
@@ -128,8 +128,8 @@
 
             <h2 class="sp-kepala-bagian mt-8">Peringkat kekuatan relatif</h2>
             <p class="sp-bantuan">
-                Kekuatan relatif = 1RM ÷ berat badan pada sesi tes yang sama, ditulis "× BB". Tiap gerakan
-                diperingkat sendiri; tidak ada peringkat gabungan. Nilai sama berperingkat sama, peringkat
+                Kekuatan relatif = 1RM ÷ berat badan pada sesi tes yang sama, ditulis "× BB" dengan tiga desimal, supaya dua nilai yang berbeda tidak tampak sama. Tiap gerakan
+                diperingkat sendiri, tidak dicampur dengan gerakan lain. Nilai sama berperingkat sama, peringkat
                 berikutnya melompat. Atlet yang berat badannya belum diisi pada sesi ini tidak bisa diperingkat
                 dan tidak masuk n.
             </p>
@@ -144,12 +144,12 @@
                     @else
                         <div class="sp-peringkat-grid">
                             <div>
-                                <h4 class="sp-peringkat-sub">Keseluruhan <span class="sp-redup">n = {{ $p['n'] }}</span></h4>
+                                <h4 class="sp-peringkat-sub">Semua posisi <span class="sp-redup">n = {{ $p['n'] }}</span></h4>
                                 @if ($p['diperingkat'] === [])
                                     <p class="sp-bantuan">Belum ada atlet yang bisa diperingkat.</p>
                                 @else
                                     <table class="sp-tabel-peringkat">
-                                        <caption class="sr-only">{{ $nama }}, peringkat keseluruhan</caption>
+                                        <caption class="sr-only">{{ $nama }}, semua posisi</caption>
                                         <thead>
                                             <tr><th scope="col">#</th><th scope="col">Atlet</th><th scope="col">Relatif</th><th scope="col">1RM</th></tr>
                                         </thead>
@@ -158,7 +158,7 @@
                                                 <tr>
                                                     <td>{{ $r['peringkat'] }}</td>
                                                     <th scope="row"><a href="{{ route('athletes.detail', $r['atlet']) }}">{{ $r['atlet']->code }}</a></th>
-                                                    <td>{{ $f($r['relatif'], 2) }} × BB</td>
+                                                    <td>{{ $f($r['relatif'], 3) }} × BB</td>
                                                     <td class="sp-redup">{{ $f($r['nilai'], 1) }} kg</td>
                                                 </tr>
                                             @endforeach
@@ -177,7 +177,7 @@
                                                 <tr>
                                                     <td>{{ $r['peringkat'] }}</td>
                                                     <th scope="row"><a href="{{ route('athletes.detail', $r['atlet']) }}">{{ $r['atlet']->code }}</a></th>
-                                                    <td>{{ $f($r['relatif'], 2) }} × BB</td>
+                                                    <td>{{ $f($r['relatif'], 3) }} × BB</td>
                                                 </tr>
                                             @endforeach
                                         </tbody>

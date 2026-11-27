@@ -149,6 +149,9 @@ class StrengthTest extends TestCase
         $this->assertStringContainsString('0,95, lalu 0,90, 0,85, dan seterusnya sampai 0,60', $teks);
         $this->assertStringContainsString('diperlakukan sebagai turunan persentase', $teks);
         $this->assertStringNotContainsString('di sini bukan hasil pengukuran', $teks);
+        // Tidak boleh menyambungkan temuan Excel ke angka yang sedang tampil.
+        $this->assertStringContainsString('Peringkat di bawah hanya sekuat data yang dimuat.', $teks);
+        $this->assertStringNotContainsString('jadi peringkat di bawah', $teks);
 
         // Di ATAS tabel pertama, bukan di bawah: penguji harus membacanya sebelum angkanya.
         $posisiKeterangan = strpos($html, 'data-keterangan="satu-rm-turunan"');
@@ -175,7 +178,7 @@ class StrengthTest extends TestCase
 
         $baris = $this->peringkat($respons, '1RM Squat')['diperingkat'][0];
         $this->assertEqualsWithDelta(110 / 60.5, $baris['relatif'], 0.0001);
-        $respons->assertSee('1,82 × BB', false);
+        $respons->assertSee('1,818 × BB', false);
         $respons->assertSee('110,0 kg');
     }
 
@@ -195,7 +198,54 @@ class StrengthTest extends TestCase
         $this->assertSame(0, $p['n']);
         $this->assertSame(['A01'], array_map(fn ($t) => $t['atlet']->code, $p['tanpa_berat']));
         $respons->assertSee('belum ada berat badan pada sesi ini');
-        $respons->assertDontSee('1,82');
+        $respons->assertDontSee('1,818');
+    }
+
+    public function test_dua_kekuatan_relatif_yang_beda_di_desimal_ketiga_tidak_tampak_sama(): void
+    {
+        $this->tujuhGerakan();
+        $sesi = $this->sesi('2026-10-01');
+        // 87,82 / 60,4 = 1,45397 dan 86,99 / 60,2 = 1,44502: sama pada dua desimal, beda pada tiga.
+        foreach ([['A05', 87.82, 60.4], ['A07', 86.99, 60.2]] as [$kode, $nilai, $kg]) {
+            $a = $this->atlet($kode);
+            $this->hasil($sesi, $a, '1RM Squat', $nilai);
+            $this->berat($sesi, $a, $kg);
+        }
+
+        $respons = $this->buka()->assertOk();
+        $baris = $this->peringkat($respons, '1RM Squat')['diperingkat'];
+
+        $this->assertSame([['A05', 1], ['A07', 2]], array_map(fn ($b) => [$b['atlet']->code, $b['peringkat']], $baris));
+        $respons->assertSee('1,454 × BB', false);
+        $respons->assertSee('1,445 × BB', false);
+        $this->assertNotSame(number_format($baris[0]['relatif'], 3, ',', '.'), number_format($baris[1]['relatif'], 3, ',', '.'));
+    }
+
+    public function test_tidak_ada_peringkat_gabungan_lintas_gerakan(): void
+    {
+        $this->tujuhGerakan();
+        $sesi = $this->sesi('2026-10-01');
+        $a = $this->atlet('A01');
+        foreach (array_keys($this->item) as $nama) {
+            foreach ($nama === '1RM Leg Extension' ? ['kanan', 'kiri'] : [''] as $sisi) {
+                $this->hasil($sesi, $a, $nama, 100, $sisi);
+            }
+        }
+        $this->berat($sesi, $a, 50);
+
+        $respons = $this->buka()->assertOk();
+        $teks = preg_replace('/\s+/', ' ', $respons->getContent());
+
+        // Peringkat hanya per gerakan: satu bagian peringkat tiap kolom, tidak lebih.
+        $this->assertCount(8, $respons->viewData('peringkat'));
+        $this->assertSame(8, substr_count($teks, 'class="sp-peringkat-judul"'));
+        // Kata yang dicadangkan untuk peringkat gabungan tidak boleh muncul, bahkan untuk hal lain.
+        foreach (['%Overall', 'Overall', 'peringkat keseluruhan', 'Peringkat keseluruhan', 'peringkat gabungan', 'skor gabungan'] as $terlarang) {
+            $this->assertStringNotContainsString($terlarang, $teks);
+        }
+        $this->assertStringContainsString('Semua posisi', $teks);
+        $this->assertArrayNotHasKey('gabungan', $respons->viewData());
+        $this->assertArrayNotHasKey('overall', $respons->viewData());
     }
 
     // ---- D-39 ----

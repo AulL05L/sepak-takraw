@@ -1831,6 +1831,10 @@
     }
 
     .sp-tabel-peringkat tbody th a {
+        /* Tautan yang ditekan di ponsel: tetap 44px meski barisnya rapat. */
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
         font-weight: 800;
         color: var(--color-teks);
         text-decoration: none;
@@ -1844,6 +1848,14 @@
     .sp-tabel-peringkat td:first-child {
         width: 28px;
         font-weight: 700;
+    }
+
+    .sp-tanpa-berat a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        font-weight: 800;
+        color: var(--color-teks);
     }
 
     .sp-tanpa-berat {
