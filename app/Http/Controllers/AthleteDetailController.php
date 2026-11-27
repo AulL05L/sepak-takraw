@@ -8,6 +8,8 @@ use App\Models\Athlete;
 use App\Models\ReadinessEntry;
 use App\Models\ReadinessQuestion;
 use App\Models\Setting;
+use App\Models\TestItem;
+use App\Support\Benchmark\Persentase;
 use App\Support\Biomotor\Sparkline;
 use App\Support\Load\LoadCalculator;
 use App\Support\Readiness\ReadinessScorer;
@@ -30,8 +32,9 @@ use Illuminate\Support\Facades\DB;
  * pernah dimasukkan ke data tampilan mereka.
  *
  * Jumlah query tetap, berapa pun banyaknya hari, sesi, dan item: atlet, entri
- * readiness, beban 7 hari (2), ACWR (3), dan hasil tes bergabung dengan item dan
- * sesinya (1).
+ * readiness, beban 7 hari (2), ACWR (3), hasil tes bergabung dengan item dan
+ * sesinya (1), dan radar: item berbenchmark, nilai atlet ini, dan rerata tim
+ * (3; pembaca atlet tidak memicu yang ketiga, D-38).
  */
 class AthleteDetailController extends Controller
 {
@@ -82,6 +85,8 @@ class AthleteDetailController extends Controller
             ],
             'ukuran' => $this->ukuranPagi($athlete, $hariIni),
             'kartu' => $this->hasilTes($athlete),
+            // D-38: rerata tim hanya untuk pembaca yang bukan atlet.
+            'radar' => $this->radar($athlete, ! $pengguna->role->isAtlet()),
             'ambangBerujukan' => (bool) Setting::get('readiness.ambang_berujukan', false),
         ]);
     }
@@ -247,6 +252,126 @@ class AthleteDetailController extends Controller
             ReadinessStatus::BelumAdaBaseline => 'B',
             null => '–',
         };
+    }
+
+    /**
+     * Radar: bentuk satu atlet terhadap benchmark, pada sesi terakhir yang
+     * atlet itu punya nilainya (D-40; halaman ini tanpa pemilih sesi, jadi
+     * sesinya disebut namanya di layar).
+     *
+     * Sumbunya sama dengan kolom heatmap tanpa BMI (D-33): item berbenchmark
+     * menurut urutan `order`, dan item bilateral dua sumbu, Kanan lalu Kiri,
+     * tidak dirata-rata. Urutan ini tetap untuk semua atlet supaya dua bentuk
+     * bisa dibandingkan sekilas. BMI bukan sumbu: ia pita, bukan jarak ke target.
+     *
+     * Sumbu tanpa nilai punya persen null dan memutus garis (D-31); nilai ada
+     * tetapi acuannya tidak (D-36) juga null, dengan status yang membedakannya.
+     *
+     * Rerata tim dihitung dari SELURUH atlet aktif yang punya nilai di sesi itu,
+     * tiap atlet terhadap benchmark gendernya sendiri. Query-nya tidak dijalankan
+     * sama sekali untuk pembaca atlet (D-38): angka yang tidak dibaca tidak bisa
+     * bocor ke HTML.
+     *
+     * @return array{sumbu: list<array<string, mixed>>, sesi: ?string, bolehTim: bool}
+     */
+    private function radar(Athlete $athlete, bool $bolehTim): array
+    {
+        $kosong = ['sumbu' => [], 'sesi' => null, 'bolehTim' => $bolehTim];
+
+        $item = TestItem::query()
+            ->where('is_active', true)
+            ->where(fn ($q) => $q->whereNotNull('target_l')->orWhereNotNull('target_p'))
+            ->orderBy('order')
+            ->orderBy('id')
+            ->get();
+
+        // Nilai kosong (null) bukan nilai: sesi yang hanya berisi baris kosong dilewati.
+        $baris = DB::table('test_results as r')
+            ->join('test_sessions as s', 's.id', '=', 'r.test_session_id')
+            ->where('r.athlete_id', $athlete->id)
+            ->whereIn('r.test_item_id', $item->modelKeys())
+            ->whereNotNull('r.value')
+            ->orderByDesc('s.test_date')
+            ->orderByDesc('s.id')
+            ->get(['r.test_item_id', 'r.side', 'r.value', 's.id as sesi_id', 's.label', 's.test_date']);
+
+        if ($baris->isEmpty()) {
+            return $kosong;
+        }
+
+        $terakhir = $baris->first();
+        $milik = [];
+        foreach ($baris->where('sesi_id', $terakhir->sesi_id) as $r) {
+            $milik[$r->test_item_id][$r->side] = (float) $r->value;
+        }
+
+        $tim = $bolehTim ? $this->nilaiTim((int) $terakhir->sesi_id, $item->keyBy('id')) : [];
+
+        $sumbu = [];
+        foreach ($item as $i) {
+            foreach ($i->isBilateral() ? self::SISI_KAKI : [''] as $sisi) {
+                $kunci = $i->id.'-'.$sisi;
+                $nilai = $milik[$i->id][$sisi] ?? null;
+                $benchmark = Persentase::benchmark($i, $athlete->gender);
+                $persen = Persentase::banding($nilai, $benchmark, (bool) $i->higher_is_better);
+
+                $sumbu[] = [
+                    'nama' => $i->name.($sisi === '' ? '' : ' '.ucfirst($sisi)),
+                    'satuan' => $i->unit,
+                    'desimal' => PresisiNilai::desimal($i->unit),
+                    'nilai' => $nilai,
+                    'persen' => $persen,
+                    'status' => match (true) {
+                        $nilai === null => 'belum_diuji',
+                        $benchmark === null => 'belum_ada_acuan',
+                        $persen === null => 'tidak_dihitung',
+                        default => 'nilai',
+                    },
+                    'persenTim' => isset($tim[$kunci]) ? array_sum($tim[$kunci]) / count($tim[$kunci]) : null,
+                    'nTim' => count($tim[$kunci] ?? []),
+                ];
+            }
+        }
+
+        return [
+            'sumbu' => $sumbu,
+            'sesi' => $terakhir->label.' · '.Carbon::parse($terakhir->test_date)->translatedFormat('j M Y'),
+            'bolehTim' => $bolehTim,
+        ];
+    }
+
+    /**
+     * %Performance seluruh atlet aktif pada satu sesi, per sumbu ("itemId-sisi").
+     * Atlet yang persennya tidak terhitung tidak ikut: bukan nol.
+     *
+     * @param  \Illuminate\Support\Collection<int, TestItem>  $item  menurut id
+     * @return array<string, list<float>>
+     */
+    private function nilaiTim(int $sesiId, $item): array
+    {
+        $tim = [];
+
+        foreach (DB::table('test_results as r')
+            ->join('athletes as a', 'a.id', '=', 'r.athlete_id')
+            ->where('r.test_session_id', $sesiId)
+            ->where('a.is_active', true)
+            ->whereIn('r.test_item_id', $item->keys()->all())
+            ->whereNotNull('r.value')
+            ->get(['r.test_item_id', 'r.side', 'r.value', 'a.gender']) as $r) {
+            $i = $item[$r->test_item_id];
+
+            // Baris dengan sisi yang bukan milik item ini (data lama) bukan sumbu mana pun.
+            if (! in_array($r->side, $i->isBilateral() ? self::SISI_KAKI : [''], true)) {
+                continue;
+            }
+
+            $p = Persentase::banding((float) $r->value, Persentase::benchmark($i, $r->gender), (bool) $i->higher_is_better);
+            if ($p !== null) {
+                $tim[$r->test_item_id.'-'.$r->side][] = $p;
+            }
+        }
+
+        return $tim;
     }
 
     /**

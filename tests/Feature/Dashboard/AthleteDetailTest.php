@@ -15,6 +15,7 @@ use App\Models\TestResult;
 use App\Models\TestSession;
 use App\Models\TrainingSession;
 use App\Models\User;
+use App\Support\Benchmark\Radar;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -482,7 +483,7 @@ class AthleteDetailTest extends TestCase
 
         $kecil = Athlete::factory()->create();
         $this->entri($kecil, '2026-11-23', ReadinessStatus::Hijau);
-        $this->hasil($kecil, $this->item('Item kecil'), '2026-09-01', 10);
+        $this->hasil($kecil, $this->acuan('Item kecil'), '2026-09-01', 10);
         // Riwayat lebih dari 28 hari membuat ACWR menempuh jalur query penuh.
         $lama = TrainingSession::factory()->create(['session_date' => '2026-09-01', 'duration_minutes' => 60]);
         SessionParticipation::factory()->create(['training_session_id' => $lama->id, 'athlete_id' => $kecil->id, 'attendance' => Attendance::Hadir, 'rpe' => 6]);
@@ -495,7 +496,7 @@ class AthleteDetailTest extends TestCase
             $this->entri($besar, Carbon::parse('2026-11-10')->addDays($n)->toDateString(), ReadinessStatus::Hijau);
         }
         foreach (range(1, 6) as $n) {
-            $item = $this->item('Item besar '.$n, true, 'cm', $n % 2 === 0);
+            $item = $this->acuan('Item besar '.$n, 70.0, null, true, $n % 2 === 0);
             foreach (['2026-06-01', '2026-08-01', '2026-10-01'] as $tgl) {
                 foreach ($item->isBilateral() ? ['kanan', 'kiri'] : [''] as $sisi) {
                     $this->hasil($besar, $item, $tgl, 10 + $n, $sisi);
@@ -510,7 +511,325 @@ class AthleteDetailTest extends TestCase
         // mencegah jumlahnya merayap naik tanpa disadari. Naik dari 10 ke 11
         // pada 27 November 2026 karena layar ini menambah satu kueri untuk
         // mengambil entri hari ini (nadi istirahat dan lama tidur).
+        // Naik dari 11 ke 14 pada 27 November 2026 karena radar menambah tiga
+        // kueri tetap: item berbenchmark, nilai atlet ini, dan rerata tim. Kedua
+        // atlet di atas sama-sama punya nilai pada item berbenchmark, supaya
+        // ketiganya benar-benar berjalan pada kedua pengukuran.
         $this->assertSame($dasar, $hitung($besar));
-        $this->assertLessThanOrEqual(11, $dasar);
+        $this->assertLessThanOrEqual(14, $dasar);
+    }
+
+    // ---- Radar terhadap benchmark (spesifikasi 10.2) ----
+
+    /** Item berbenchmark: target putra 70, putri sama kecuali disebut lain. */
+    private function acuan(string $nama, float $putra = 70.0, ?float $putri = null, bool $tinggiBaik = true, bool $bilateral = false, string $satuan = 'cm'): TestItem
+    {
+        $pabrik = TestItem::factory();
+        if ($bilateral) {
+            $pabrik = $pabrik->bilateral();
+        }
+
+        return $pabrik->create([
+            'name' => $nama, 'higher_is_better' => $tinggiBaik, 'unit' => $satuan,
+            'target_l' => $putra, 'target_p' => $putri ?? $putra,
+        ]);
+    }
+
+    /**
+     * Sepuluh item berbenchmark, dua di antaranya bilateral: dua belas sumbu.
+     *
+     * @return list<TestItem>
+     */
+    private function sepuluhItem(): array
+    {
+        $item = [];
+        foreach (range(1, 10) as $n) {
+            $item[] = $this->acuan('Radar '.$n, 70.0, null, true, in_array($n, [4, 7], true));
+        }
+
+        return $item;
+    }
+
+    /** @param  list<TestItem>  $item */
+    private function isiSemua(Athlete $atlet, array $item, string $tanggal, float $nilai): void
+    {
+        foreach ($item as $i) {
+            foreach ($i->isBilateral() ? ['kanan', 'kiri'] : [''] as $sisi) {
+                $this->hasil($atlet, $i, $tanggal, $nilai, $sisi);
+            }
+        }
+    }
+
+    /** SVG radar saja, atau string kosong bila tidak ada. */
+    private function svgRadar(string $isi): string
+    {
+        return preg_match('/<svg[^>]*data-radar.*?<\/svg>/s', $isi, $m) === 1 ? $m[0] : '';
+    }
+
+    private function judulRadar(string $isi): string
+    {
+        preg_match('/<title[^>]*>(.*?)<\/title>/s', $this->svgRadar($isi), $m);
+
+        return html_entity_decode($m[1] ?? '', ENT_QUOTES);
+    }
+
+    /** @return list<string> atribut points tiap polyline dengan data-garis tertentu */
+    private function ruasGaris(string $isi, string $garis): array
+    {
+        preg_match_all('/<polyline[^>]*data-garis="'.$garis.'"[^>]*points="([^"]*)"/', $this->svgRadar($isi), $m);
+
+        return $m[1];
+    }
+
+    /** Jumlah query yang dijalankan satu pembaca saat membuka halaman. */
+    private function hitungQuery(Athlete $atlet, Role|User $siapa): int
+    {
+        Setting::flushMemo();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->buka($atlet, $siapa)->assertOk();
+        $n = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        return $n;
+    }
+
+    // D-33: dua belas sumbu, tanpa BMI.
+    public function test_radar_punya_dua_belas_sumbu_dan_tidak_memuat_bmi(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        $item = $this->sepuluhItem();
+        $this->isiSemua($atlet, $item, '2026-10-01', 63.0);
+
+        $isi = $this->buka($atlet)->assertOk()->getContent();
+
+        $this->assertSame(12, preg_match_all('/<tr[^>]*data-sumbu=/', $isi));
+        $this->assertSame(0, preg_match('/bmi/i', $this->svgRadar($isi)));
+        // Urutan tetap mengikuti kolom order; sisi bilateral Kanan lalu Kiri.
+        preg_match_all('/<tr[^>]*data-sumbu="([^"]*)"/', $isi, $urut);
+        $this->assertSame(
+            ['Radar 1', 'Radar 2', 'Radar 3', 'Radar 4 Kanan', 'Radar 4 Kiri', 'Radar 5', 'Radar 6', 'Radar 7 Kanan', 'Radar 7 Kiri', 'Radar 8', 'Radar 9', 'Radar 10'],
+            array_map(fn (string $s) => html_entity_decode($s), $urut[1]),
+        );
+    }
+
+    public function test_item_tanpa_benchmark_bukan_sumbu(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        $this->hasil($atlet, $this->acuan('Punya acuan'), '2026-10-01', 63);
+        $this->hasil($atlet, $this->item('Tanpa acuan sama sekali'), '2026-10-01', 63);
+
+        $isi = $this->buka($atlet)->assertOk()->getContent();
+
+        $this->assertSame(1, preg_match_all('/<tr[^>]*data-sumbu=/', $isi));
+        $this->assertStringNotContainsString('data-sumbu="Tanpa acuan sama sekali"', $isi);
+    }
+
+    // D-38, yang paling penting di tugas ini.
+    public function test_pelatih_melihat_tiga_garis_termasuk_rerata_tim(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        $lain = Athlete::factory()->create(['gender' => 'L']);
+        $item = $this->sepuluhItem();
+        $this->isiSemua($atlet, $item, '2026-10-01', 63.0);
+        $this->isiSemua($lain, $item, '2026-10-01', 49.0);
+
+        $respons = $this->buka($atlet)->assertOk();
+        $isi = $respons->getContent();
+
+        $this->assertCount(1, $this->ruasGaris($isi, 'atlet'));
+        $this->assertCount(1, $this->ruasGaris($isi, 'tim'));
+        $this->assertSame(1, preg_match('/data-garis="benchmark"/', $this->svgRadar($isi)));
+        $respons->assertSee('Rerata tim');
+        // (90 + 70) / 2 = 80 pada tiap sumbu, dari dua atlet, dan jumlahnya ditulis.
+        $this->assertStringContainsString('data-persen-tim="80,0"', $isi);
+        $this->assertStringContainsString('dari 2 atlet', $isi);
+    }
+
+    public function test_rerata_tim_memakai_benchmark_gender_masing_masing_dan_hanya_atlet_aktif(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        $putri = Athlete::factory()->create(['gender' => 'P']);
+        $nonaktif = Athlete::factory()->inactive()->create(['gender' => 'L']);
+        $item = $this->acuan('Squat', 70.0, 35.0);
+        $this->hasil($atlet, $item, '2026-10-01', 63.0);   // 63/70 = 90%
+        $this->hasil($putri, $item, '2026-10-01', 35.0);   // 35/35 = 100%
+        $this->hasil($nonaktif, $item, '2026-10-01', 7.0); // 10%, tidak ikut
+
+        $isi = $this->buka($atlet)->assertOk()->getContent();
+
+        // Benchmark putra untuk semua akan memberi 70%; benchmark masing-masing memberi 95%.
+        $this->assertStringContainsString('data-persen-tim="95,0"', $isi);
+        $this->assertStringContainsString('dari 2 atlet', $isi);
+    }
+
+    public function test_atlet_di_profilnya_sendiri_tidak_melihat_rerata_tim(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        $lain = Athlete::factory()->create(['gender' => 'L']);
+        $item = $this->sepuluhItem();
+        $this->isiSemua($atlet, $item, '2026-10-01', 63.0);
+        $this->isiSemua($lain, $item, '2026-10-01', 49.0);
+        $akun = User::factory()->forAthlete($atlet)->create();
+
+        $respons = $this->buka($atlet, $akun)->assertOk();
+        $isi = $respons->getContent();
+
+        // Radarnya ada, garis atlet dan benchmark digambar...
+        $this->assertCount(1, $this->ruasGaris($isi, 'atlet'));
+        $this->assertSame(1, preg_match('/data-garis="benchmark"/', $this->svgRadar($isi)));
+        // ...tetapi tidak ada apa pun tentang tim: di gambar, di tabel, di teks, maupun angkanya.
+        $respons->assertDontSee('rerata tim', false);
+        $respons->assertDontSee('Rerata tim', false);
+        $this->assertSame([], $this->ruasGaris($isi, 'tim'));
+        $this->assertStringNotContainsString('data-garis="tim"', $isi);
+        $this->assertStringNotContainsString('data-persen-tim', $isi);
+        $this->assertStringNotContainsString('80,0', $isi);
+    }
+
+    public function test_atlet_tidak_memicu_query_rerata_tim(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        $this->hasil($atlet, $this->acuan('Squat'), '2026-10-01', 63.0);
+
+        // Data atlet lain tidak dibaca untuk pembaca ini, jadi tidak ada yang bisa bocor.
+        $this->assertLessThan(
+            $this->hitungQuery($atlet, Role::PelatihFisik),
+            $this->hitungQuery($atlet, User::factory()->forAthlete($atlet)->create()),
+        );
+    }
+
+    public function test_teks_pembaca_layar_hanya_menyebut_garis_yang_digambar(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        $lain = Athlete::factory()->create(['gender' => 'L']);
+        $item = $this->sepuluhItem();
+        $this->isiSemua($atlet, $item, '2026-10-01', 63.0);
+        $this->isiSemua($lain, $item, '2026-10-01', 49.0);
+
+        $judulAtlet = $this->judulRadar($this->buka($atlet, User::factory()->forAthlete($atlet)->create())->getContent());
+        $judulPelatih = $this->judulRadar($this->buka($atlet)->getContent());
+
+        $this->assertNotSame('', $judulAtlet);
+        $this->assertStringNotContainsString('tim', mb_strtolower($judulAtlet));
+        $this->assertStringContainsString('benchmark', $judulAtlet);
+        $this->assertStringContainsString('90,0', $judulAtlet);
+        $this->assertStringNotContainsString('80,0', $judulAtlet);
+        // Tiap sumbu terbaca.
+        $this->assertStringContainsString('Radar 4 Kanan', $judulAtlet);
+        $this->assertStringContainsString('Radar 10', $judulAtlet);
+
+        $this->assertStringContainsString('rerata tim', mb_strtolower($judulPelatih));
+        $this->assertStringContainsString('80,0', $judulPelatih);
+    }
+
+    // D-40.
+    public function test_radar_memakai_sesi_terakhir_yang_atlet_itu_punya_nilainya_dan_menyebut_namanya(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        $lain = Athlete::factory()->create(['gender' => 'L']);
+        $item = $this->acuan('Squat');
+        $this->hasil($atlet, $item, '2026-08-01', 35.0);   // sesi lama: 50%
+        $this->hasil($atlet, $item, '2026-10-01', 63.0);   // sesi yang dipakai: 90%
+        $this->hasil($lain, $item, '2026-11-01', 70.0);    // sesi terbaru, tetapi atlet ini tidak ikut
+
+        $respons = $this->buka($atlet)->assertOk();
+
+        $respons->assertSee('Tes 2026-10-01');
+        $respons->assertDontSee('Tes 2026-11-01');
+        $this->assertStringContainsString('data-persen="90,0"', $respons->getContent());
+        $this->assertStringNotContainsString('data-persen="50,0"', $respons->getContent());
+    }
+
+    public function test_sesi_terakhir_yang_hanya_berisi_nilai_kosong_dilewati(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        $item = $this->acuan('Squat');
+        $this->hasil($atlet, $item, '2026-09-01', 63.0);
+        $this->hasil($atlet, $item, '2026-10-01', null);   // tidak terhitung: bukan "nilai"
+
+        $respons = $this->buka($atlet)->assertOk();
+
+        $respons->assertSee('Tes 2026-09-01');
+        $this->assertStringContainsString('data-persen="90,0"', $respons->getContent());
+    }
+
+    // D-31.
+    public function test_sumbu_tanpa_nilai_memutus_garis_atlet_dan_ditulis_belum_diuji(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        foreach ($this->sepuluhItem() as $i) {
+            if ($i->name !== 'Radar 3') { // sumbu ke-3 dibiarkan kosong
+                $this->isiSemua($atlet, [$i], '2026-10-01', 63.0);
+            }
+        }
+
+        $isi = $this->buka($atlet)->assertOk()->getContent();
+
+        // Sebelas sumbu terisi; sumbu kosong memutus garis menjadi dua ruas dan tidak turun ke pusat.
+        $ruas = $this->ruasGaris($isi, 'atlet');
+        $this->assertCount(2, $ruas);
+        $pusat = (Radar::LEBAR / 2).','.(Radar::TINGGI / 2);
+        foreach ($ruas as $r) {
+            $this->assertStringNotContainsString($pusat, $r);
+        }
+        $this->assertSame(11, array_sum(array_map(fn (string $r) => count(explode(' ', $r)), $ruas)));
+        $this->assertMatchesRegularExpression('/data-sumbu="Radar 3".*?belum diuji/s', $isi);
+    }
+
+    public function test_nilai_tanpa_acuan_ditulis_belum_ada_acuan_dan_bukan_nol(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => null]);
+        $this->hasil($atlet, $this->acuan('Beda target', 70.0, 35.0), '2026-10-01', 40.0);
+        $this->hasil($atlet, $this->acuan('Sama target', 70.0, 70.0), '2026-10-01', 63.0);
+
+        $isi = $this->buka($atlet)->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/data-sumbu="Beda target".*?belum ada acuan/s', $isi);
+        $this->assertStringContainsString('data-persen="90,0"', $isi);
+        $this->assertStringNotContainsString('data-persen="0,0"', $isi);
+    }
+
+    public function test_nol_tercatat_adalah_nol_persen_bukan_celah(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        foreach (['A', 'B', 'C'] as $nama) {
+            $this->hasil($atlet, $this->acuan('Item '.$nama), '2026-10-01', $nama === 'A' ? 0.0 : 63.0);
+        }
+
+        $isi = $this->buka($atlet)->assertOk()->getContent();
+
+        $this->assertStringContainsString('data-persen="0,0"', $isi);
+        $this->assertCount(1, $this->ruasGaris($isi, 'atlet'));
+    }
+
+    public function test_atlet_tanpa_hasil_tes_sama_sekali_tidak_menampilkan_radar(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        $this->sepuluhItem();
+
+        $respons = $this->buka($atlet)->assertOk();
+
+        $respons->assertDontSee('data-radar', false);
+        $respons->assertDontSee('terhadap benchmark');
+    }
+
+    public function test_atlet_yang_hanya_punya_item_tanpa_benchmark_tidak_menampilkan_radar(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        $this->hasil($atlet, $this->item('Tanpa acuan'), '2026-10-01', 63.0);
+
+        $this->buka($atlet)->assertOk()->assertDontSee('data-radar', false);
+    }
+
+    public function test_radar_tidak_memakai_atribut_penanganan_peristiwa(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        $this->hasil($atlet, $this->acuan('Squat'), '2026-10-01', 63.0);
+
+        $svg = $this->svgRadar($this->buka($atlet)->getContent());
+
+        $this->assertNotSame('', $svg);
+        $this->assertSame(0, preg_match('/\son[a-z]+\s*=/i', $svg));
     }
 }

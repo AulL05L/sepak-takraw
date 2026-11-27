@@ -178,6 +178,10 @@
         </div>
     </div>
 
+    @if ($radar['sumbu'] !== [])
+        @include('atlet._radar')
+    @endif
+
     {{-- Hasil tes: satu item, satu grafik --}}
     <h2 class="sp-kepala-bagian mt-8">Hasil tes</h2>
     @if ($kartu === [])

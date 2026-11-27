@@ -1636,6 +1636,145 @@
             padding: 24px 0 72px;
         }
     }
+
+    /*
+     * Radar profil atlet. Tiga garis dibedakan oleh BENTUK, bukan hanya warna:
+     * atlet garis penuh dengan titik bulat, benchmark cincin putus-putus,
+     * rerata tim garis titik-titik dengan belah ketupat. Angka tiap sumbu
+     * selalu ada di tabel sebelahnya.
+     */
+    .sp-radar {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    @media (min-width: 900px) {
+        .sp-radar {
+            grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+            align-items: start;
+        }
+    }
+
+    .sp-radar-gambar {
+        background: var(--color-kartu);
+        border: 1px solid var(--color-garis);
+        padding: 12px;
+    }
+
+    .sp-radar-svg {
+        display: block;
+        width: 100%;
+        max-width: 420px;
+        height: auto;
+        margin: 0 auto;
+    }
+
+    .sp-radar-cincin,
+    .sp-radar-sumbu {
+        fill: none;
+        stroke: var(--color-garis);
+        stroke-width: 1;
+    }
+
+    .sp-radar-benchmark {
+        fill: none;
+        stroke: var(--color-teks);
+        stroke-width: 1.5;
+        stroke-dasharray: 6 4;
+    }
+
+    .sp-radar-atlet {
+        fill: none;
+        stroke: var(--color-seri-kini);
+        stroke-width: 2.5;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+    }
+
+    .sp-radar-titik-atlet {
+        fill: var(--color-seri-kini);
+    }
+
+    .sp-radar-tim {
+        fill: none;
+        stroke: var(--color-seri-lalu);
+        stroke-width: 2;
+        stroke-dasharray: 1 4;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .sp-radar-titik-tim {
+        fill: var(--color-kartu);
+        stroke: var(--color-seri-lalu);
+        stroke-width: 1.5;
+    }
+
+    .sp-radar-nomor {
+        fill: var(--color-teks);
+        font-size: 12px;
+        font-weight: 700;
+        text-anchor: middle;
+        dominant-baseline: central;
+    }
+
+    .sp-radar-kunci {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        margin: 8px 0 0;
+        font-size: 12px;
+        color: var(--color-redup);
+    }
+
+    .sp-radar-kunci span::before {
+        content: '';
+        display: inline-block;
+        width: 18px;
+        margin-right: 6px;
+        vertical-align: middle;
+        border-top: 2px solid var(--color-seri-kini);
+    }
+
+    .sp-radar-kunci .sp-radar-kunci-benchmark::before {
+        border-top: 2px dashed var(--color-teks);
+    }
+
+    .sp-radar-kunci .sp-radar-kunci-tim::before {
+        border-top: 2px dotted var(--color-seri-lalu);
+    }
+
+    /* Tabel sendiri, bukan .sp-tabel-ringkas: yang itu disembunyikan di layar sempit, 
+       sedangkan angka radar justru harus tetap terbaca di ponsel. */
+    .sp-radar-tabel {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+    }
+
+    .sp-radar-tabel th,
+    .sp-radar-tabel td {
+        text-align: left;
+        padding: 5px 8px 5px 0;
+        border-bottom: 1px solid var(--color-garis-samar);
+        vertical-align: baseline;
+    }
+
+    .sp-radar-tabel thead th {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--color-redup);
+        border-bottom-color: var(--color-garis);
+    }
+
+    .sp-radar-tabel tbody th {
+        font-weight: 600;
+    }
+
+    .sp-radar-tabel td span {
+        white-space: nowrap;
+    }
 }
 
 /*
