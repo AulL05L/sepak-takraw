@@ -54,6 +54,11 @@
                    @if (request()->is('dasbor/ringkasan-tim')) aria-current="page" @endif>Ringkasan tim</a>
             @endcan
 
+            @can('viewTeam', App\Models\TestResult::class)
+                <a href="/dasbor/kekuatan" class="sp-nav-item"
+                   @if (request()->is('dasbor/kekuatan')) aria-current="page" @endif>Kekuatan</a>
+            @endcan
+
             @can('viewSummary', App\Models\ReadinessEntry::class)
                 <a href="/ringkasan" class="sp-nav-item"
                    @if (request()->is('ringkasan')) aria-current="page" @endif>Ringkasan</a>

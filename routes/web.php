@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Dashboard\BiomotorController;
 use App\Http\Controllers\Dashboard\ManagementController;
+use App\Http\Controllers\Dashboard\StrengthController;
 use App\Http\Controllers\Dashboard\TeamSummaryController;
 use App\Http\Controllers\Dashboard\TodayController;
 use App\Http\Controllers\Dev\QuickLoginController;
@@ -61,6 +62,9 @@ Route::middleware('auth')->group(function () {
 
         // Ringkasan tim: heatmap %Performance terhadap benchmark, satu baris per atlet.
         Route::get('/dasbor/ringkasan-tim', TeamSummaryController::class)->name('dasbor.ringkasan-tim');
+
+        // Kekuatan: peringkat kekuatan relatif dan beban latihan menurut %1RM.
+        Route::get('/dasbor/kekuatan', StrengthController::class)->name('dasbor.kekuatan');
 
         // Ringkasan manajemen: agregat skuad, tanpa data per atlet (CB-4).
         Route::get('/ringkasan', ManagementController::class)->name('ringkasan');

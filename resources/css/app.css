@@ -1599,6 +1599,261 @@
         }
     }
 
+    /* ---- Kekuatan: pemilih %1RM, tabel beban, dan peringkat ---- */
+
+    .sp-keterangan strong {
+        display: block;
+        margin-bottom: 2px;
+    }
+
+    /* Pemilih persen: sebaris dengan tombolnya di layar lebar, bertumpuk di layar sempit. */
+    .sp-pemilih-persen {
+        display: grid;
+        gap: 10px;
+        grid-template-columns: minmax(0, 1fr);
+        margin-top: 12px;
+    }
+
+    @media (min-width: 768px) {
+        .sp-pemilih-persen {
+            grid-template-columns: minmax(0, 240px) auto;
+            align-items: end;
+        }
+
+        .sp-pemilih-persen .sp-tombol {
+            justify-self: start;
+        }
+    }
+
+    .sp-beban {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+    }
+
+    .sp-beban th,
+    .sp-beban td {
+        padding: 5px 6px;
+        text-align: center;
+        border-bottom: 1px solid var(--color-garis-samar);
+        vertical-align: middle;
+    }
+
+    .sp-beban thead th {
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--color-redup);
+        line-height: 1.25;
+        border-bottom: 1px solid var(--color-garis);
+    }
+
+    .sp-beban th.sp-beban-atlet {
+        text-align: left;
+        min-width: 104px;
+        padding-right: 8px;
+    }
+
+    .sp-beban tbody th.sp-beban-atlet {
+        font-weight: 400;
+    }
+
+    /* Kode dan posisi sebaris: dua puluh empat atlet harus muat tanpa baris setinggi dua baris. */
+    .sp-beban .sp-heatmap-meta {
+        display: inline;
+        margin-left: 6px;
+    }
+
+    .sp-beban-sel {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .sp-beban-nilai {
+        display: block;
+        font-weight: 800;
+        font-size: 15px;
+    }
+
+    .sp-beban-nama {
+        display: none;
+    }
+
+    /* Di tabel hanya terbaca pembaca layar; 1RM asal tetap bisa dilacak dari kartu di layar sempit. */
+    .sp-beban-baca {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .sp-beban-sel[data-kosong] {
+        background: var(--color-nonaktif);
+        color: var(--color-redup);
+    }
+
+    .sp-beban-sel[data-kosong] .sp-beban-nilai {
+        font-weight: 400;
+    }
+
+    /*
+     * Di bawah 768px satu kartu per atlet: nama atlet di kepala, lalu satu baris
+     * per gerakan dengan nama di kiri dan beban di kanan. Tidak ada geser ke
+     * samping, dan nama atlet tidak hilang saat menggulir ke bawah karena tiap
+     * kartu membawa namanya sendiri.
+     */
+    @media (max-width: 767px) {
+        .sp-beban,
+        .sp-beban tbody,
+        .sp-beban tr,
+        .sp-beban th,
+        .sp-beban td {
+            display: block;
+        }
+
+        .sp-beban thead {
+            display: none;
+        }
+
+        .sp-beban tbody tr {
+            border: 1px solid var(--color-garis);
+            border-radius: var(--radius-sp);
+            padding: 6px 12px 8px;
+            margin-bottom: 10px;
+            background: var(--color-kartu);
+        }
+
+        .sp-beban tbody th.sp-beban-atlet {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px 10px;
+            border-bottom: 1px solid var(--color-garis);
+            padding: 2px 0 4px;
+        }
+
+        .sp-beban td.sp-beban-sel {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto 84px;
+            align-items: center;
+            gap: 8px;
+            text-align: left;
+            white-space: normal;
+            padding: 4px 0;
+        }
+
+        .sp-beban-sel[data-kosong] {
+            background: none;
+        }
+
+        .sp-beban-nama {
+            display: block;
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .sp-beban-sel .sp-beban-nilai {
+            font-size: 16px;
+            text-align: right;
+        }
+
+        .sp-beban-baca {
+            position: static;
+            width: auto;
+            height: auto;
+            margin: 0;
+            overflow: visible;
+            clip-path: none;
+            font-size: 11px;
+            text-align: right;
+            color: var(--color-redup);
+            white-space: normal;
+        }
+    }
+
+    .sp-peringkat {
+        padding: 12px 14px;
+    }
+
+    .sp-peringkat-judul {
+        margin: 0 0 8px;
+        font-size: 15px;
+        font-weight: 800;
+    }
+
+    .sp-peringkat-sub {
+        margin: 0 0 4px;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .sp-peringkat-grid {
+        display: grid;
+        gap: 14px;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    @media (min-width: 1024px) {
+        .sp-peringkat-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    .sp-tabel-peringkat {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+        margin-bottom: 8px;
+    }
+
+    .sp-tabel-peringkat caption {
+        text-align: left;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 4px 0 2px;
+    }
+
+    .sp-tabel-peringkat th,
+    .sp-tabel-peringkat td {
+        padding: 4px 6px;
+        text-align: left;
+        border-bottom: 1px solid var(--color-garis-samar);
+        font-weight: 400;
+    }
+
+    .sp-tabel-peringkat thead th {
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--color-redup);
+    }
+
+    .sp-tabel-peringkat tbody th a {
+        font-weight: 800;
+        color: var(--color-teks);
+        text-decoration: none;
+    }
+
+    .sp-tabel-peringkat tbody th a:hover,
+    .sp-tabel-peringkat tbody th a:focus-visible {
+        text-decoration: underline;
+    }
+
+    .sp-tabel-peringkat td:first-child {
+        width: 28px;
+        font-weight: 700;
+    }
+
+    .sp-tanpa-berat {
+        margin: 10px 0 0;
+        padding: 8px 0 0 18px;
+        border-top: 1px solid var(--color-garis-samar);
+        font-size: 12px;
+        color: var(--color-redup);
+    }
+
     .sp-isi {
         padding: 20px 16px 56px;
         width: 100%;
