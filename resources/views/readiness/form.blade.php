@@ -36,6 +36,38 @@
             </p>
             <p class="sp-bantuan">{{ $untukAtlet ? 'Atlet ini bisa diisi lagi besok.' : 'Besok kamu bisa mengisi lagi.' }}</p>
         </section>
+
+        {{--
+            Rentetan tujuh hari milik atlet sendiri. Hanya untuk atlet yang
+            membuka layarnya sendiri: saat pelatih mengisi atas nama atlet,
+            riwayat itu bukan miliknya dan tidak ditampilkan di sini.
+        --}}
+        @if (! $untukAtlet && $riwayat !== [])
+            <section class="sp-kartu mt-4">
+                <h2 class="sp-kepala-bagian">Tujuh hari terakhir</h2>
+                <ol class="sp-rentetan mt-3">
+                    @foreach ($riwayat as $h)
+                        <li data-terisi="{{ $h['terisi'] ? 'ya' : 'tidak' }}">
+                            <span class="sp-rentetan-hari">{{ $h['tanggal']->translatedFormat('D') }}</span>
+                            <span class="sp-rentetan-tanda" aria-hidden="true">{{ $h['terisi'] ? '●' : '○' }}</span>
+                            <span class="sr-only">
+                                {{ $h['tanggal']->translatedFormat('l, j F') }}:
+                                {{ $h['terisi'] ? 'terisi' : 'tidak terisi' }}
+                            </span>
+                        </li>
+                    @endforeach
+                </ol>
+                @php $terisi = collect($riwayat)->where('terisi', true)->count(); @endphp
+                <p class="sp-bantuan mt-2">
+                    Terisi {{ $terisi }} dari 7 hari.
+                    @if ($terisi === 7)
+                        Tujuh hari berturut-turut.
+                    @else
+                        Pembanding pribadimu baru terbentuk setelah 14 hari terisi.
+                    @endif
+                </p>
+            </section>
+        @endif
     @else
         <form method="POST" action="{{ $untukAtlet ? '/readiness/atlet/'.$untukAtlet->id : '/readiness' }}" class="mt-6 grid gap-4">
             @csrf

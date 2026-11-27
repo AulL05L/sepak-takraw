@@ -528,6 +528,70 @@
         gap: 2px 16px;
     }
 
+    /* Terbaca pembaca layar, tidak terlihat mata. */
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    /*
+     * Rentetan tujuh hari di layar atlet. Lingkaran penuh berarti terisi,
+     * lingkaran kosong berarti terlewat; keduanya juga berbeda warna, dan
+     * pembaca layar menerima kalimat lengkapnya lewat .sr-only.
+     */
+    .sp-rentetan {
+        display: flex;
+        gap: 10px;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .sp-rentetan li {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        min-width: 36px;
+    }
+
+    .sp-rentetan-hari {
+        font-size: 11px;
+        color: var(--color-redup);
+    }
+
+    .sp-rentetan-tanda {
+        font-size: 20px;
+        line-height: 1;
+        color: var(--color-garis);
+    }
+
+    .sp-rentetan li[data-terisi='ya'] .sp-rentetan-tanda {
+        color: var(--color-aksen);
+    }
+
+    /*
+     * Penjelasan yang perlu dibaca sekali tetapi layarnya dibuka tiap hari.
+     * Bentuknya sama dengan rincian biomotor supaya "ada yang bisa dibuka"
+     * terlihat sama di seluruh aplikasi.
+     */
+    .sp-rinci-bantuan summary {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--color-aksen-tua);
+    }
+
     .sp-kartu-biomotor-rinci summary {
         display: flex;
         align-items: center;

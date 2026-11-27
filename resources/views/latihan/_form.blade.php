@@ -48,9 +48,34 @@
 
     <section class="sp-kartu">
         <h2 class="sp-kepala-bagian">Kehadiran dan RPE ({{ $baris->count() }} atlet)</h2>
+
+        {{--
+            Penjelasan ini perlu dibaca sekali, tetapi layar ini dibuka tiap
+            hari di pinggir lapangan. Dilipat supaya tidak berdiri di antara
+            pelatih dan pekerjaannya setiap kali.
+        --}}
+        <details class="sp-rinci-bantuan">
+            <summary>Cara mengisi</summary>
+            <p class="sp-bantuan">
+                RPE 1 sampai 10, hanya disimpan untuk yang hadir. Kosongkan bila RPE belum dilaporkan atlet. Kehadiran dipilih sendiri untuk tiap atlet, tanpa nilai bawaan; yang berlabel Belum dicatat boleh dilewati saat mengubah sesi.
+                <strong>RPE yang sudah diisi atlet tidak bisa dikosongkan dari sini:</strong> memilih &quot;Belum ada&quot; membiarkan nilai atlet apa adanya, tidak menghapusnya. Untuk mengoreksinya, pilih angka yang benar, atau minta atlet mengubahnya sendiri.
+            </p>
+        </details>
+
+        {{--
+            Sebagian besar atlet hadir, jadi tanpa pintasan pelatih menekan
+            Hadir dua puluh empat kali sebelum sampai ke keadaan yang paling
+            lazim. Tombol ini BUKAN nilai bawaan: nilai bawaan mengarang
+            kehadiran tanpa ada yang memutuskan, sedangkan ini ditekan sendiri
+            oleh pelatih dan hasilnya langsung terlihat di layar.
+
+            Hanya mengisi yang BELUM dipilih. Pelatih yang sudah menandai dua
+            atlet sakit lalu menekan tombol ini tidak kehilangan kedua pilihan
+            itu — kalau tombolnya menimpa semua, ia justru menjadi perangkap.
+        --}}
         <p class="sp-bantuan">
-            RPE 1 sampai 10, hanya disimpan untuk yang hadir. Kosongkan bila RPE belum dilaporkan atlet. Kehadiran dipilih sendiri untuk tiap atlet, tanpa nilai bawaan; yang berlabel Belum dicatat boleh dilewati saat mengubah sesi.
-            <strong>RPE yang sudah diisi atlet tidak bisa dikosongkan dari sini:</strong> memilih &quot;Belum ada&quot; membiarkan nilai atlet apa adanya, tidak menghapusnya. Untuk mengoreksinya, pilih angka yang benar, atau minta atlet mengubahnya sendiri.
+            <button type="button" class="sp-tombol" data-tandai-hadir="hadir">Tandai sisanya hadir</button>
+            <span class="sp-redup">Hanya mengisi atlet yang belum dipilih; yang sudah ditandai tidak berubah.</span>
         </p>
 
         @foreach ($baris as $i => $isian)

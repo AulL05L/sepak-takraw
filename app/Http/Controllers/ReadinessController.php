@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Readiness\RecordReadinessEntry;
+use App\Enums\ReadinessStatus;
 use App\Http\Requests\StoreReadinessRequest;
 use App\Models\ReadinessEntry;
 use App\Models\ReadinessQuestionnaire;
 use App\Models\Setting;
+use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -27,6 +29,7 @@ class ReadinessController extends Controller
         return view('readiness.form', [
             'kuesioner' => ReadinessQuestionnaire::active()?->load('questions'),
             'entriHariIni' => $entriHariIni,
+            'riwayat' => $this->riwayatSendiri($athleteId),
             'tanggal' => RecordReadinessEntry::hariIni(),
             // K-14: penanda tampil selama ambang warna belum punya rujukan.
             'ambangBerujukan' => (bool) Setting::get('readiness.ambang_berujukan', false),
@@ -72,6 +75,54 @@ class ReadinessController extends Controller
         }
 
         return redirect('/readiness')->with('status', 'Readiness hari ini tersimpan.');
+    }
+
+    /**
+     * Tujuh hari terakhir milik atlet itu sendiri, selalu tujuh baris.
+     *
+     * Layar ini satu-satunya yang dibuka atlet setiap hari, dan setelah mengisi
+     * ia hanya menampilkan satu kartu kecil lalu kosong. Padahal kesinambungan
+     * pengisian harianlah yang menentukan datanya cukup atau tidak: baseline
+     * baru terbentuk setelah 14 hari. Melihat rentetan harinya sendiri adalah
+     * alasan paling murah untuk kembali besok.
+     *
+     * Hanya data atlet itu sendiri, jadi tidak ada persoalan privasi: ia memang
+     * sudah melihat skor dan statusnya hari ini di kartu di atasnya.
+     *
+     * @return list<array{tanggal: Carbon, terisi: bool, status: ?ReadinessStatus}>
+     */
+    private function riwayatSendiri(?int $athleteId): array
+    {
+        if ($athleteId === null) {
+            return [];
+        }
+
+        $hariIni = RecordReadinessEntry::hariIni();
+        $awal = $hariIni->copy()->subDays(6);
+
+        $entri = ReadinessEntry::query()
+            ->where('athlete_id', $athleteId)
+            ->whereDate('entry_date', '>=', $awal->toDateString())
+            ->whereDate('entry_date', '<=', $hariIni->toDateString())
+            ->get()
+            ->keyBy(fn (ReadinessEntry $e): string => $e->entry_date->toDateString());
+
+        $hari = [];
+
+        for ($i = 0; $i < 7; $i++) {
+            $tanggal = $awal->copy()->addDays($i);
+            $baris = $entri->get($tanggal->toDateString());
+
+            // Hari tanpa entri tetap satu baris: deret yang hanya memuat hari
+            // terisi menyembunyikan justru hari yang terlewat.
+            $hari[] = [
+                'tanggal' => $tanggal,
+                'terisi' => $baris !== null,
+                'status' => $baris?->status,
+            ];
+        }
+
+        return $hari;
     }
 
     private function tolakDuplikat(): RedirectResponse
