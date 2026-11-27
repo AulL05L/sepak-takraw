@@ -38,7 +38,7 @@ Di luar rilis ini, sudah ada paketnya sendiri:
 - Body map nyeri otot dan rekomendasi recovery — tambahan berbayar yang belum dipesan klien.
 - Hosting dan deploy. Sempro didemokan dari laptop.
 - **Layar admin untuk ambang readiness.** Ambang diubah lewat seeder atau `tinker` sampai setelah sempro. Layar pengaturan berikut validasi, Policy, dan jejak auditnya sekitar 2–3 jam, dan dalam 35 jam tanpa slack itu harus memangkas yang lain. K-14 tetap dipenuhi lewat label di layar readiness.
-- Benchmark, %Performance, pembobotan, dan peringkat — **dihapus atas permintaan klien.** Benchmark tetap disimpan sebagai kolom target opsional, tidak ditampilkan.
+- Benchmark, %Performance, pembobotan, dan peringkat — **dihapus atas permintaan klien** (K-5). **Dibalik oleh K-25, 27 Nov 2026**: benchmark dan %Performance kembali, lihat docs/superpowers/specs/2026-11-27-benchmark-heatmap-kekuatan-design.md.
 
 ## 4. Anti-goals
 
@@ -94,7 +94,7 @@ Sekitar 22 jam. **Ditolak**: monotony, strain, fatigue index, dan z-score baseli
 | K-2 | Urutan paket tetap: P4 → P5 → P2+P3 → P6 | Aulia, 22 Nov 2026 |
 | K-3 | Item agility diganti ke **T Test**, target 10 detik putra dan 11 detik putri | Klien, 21 Nov 2026 |
 | K-4 | Data Excel diambil apa adanya dulu, termasuk kolom 1RM yang bermasalah | Aulia, 21 Nov 2026 |
-| K-5 | Tanpa benchmark, %Performance, pembobotan, dan peringkat | Klien, 21 Nov 2026 |
+| K-5 | Tanpa benchmark, %Performance, pembobotan, dan peringkat. **Dibalik oleh K-25 (27 Nov 2026)** | Klien, 21 Nov 2026 |
 
 ### Keputusan rancangan saya, bisa dikoreksi
 
