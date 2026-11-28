@@ -126,14 +126,49 @@
                 </div>
             </section>
 
-            <h2 class="sp-kepala-bagian mt-8">Peringkat kekuatan relatif</h2>
-            <p class="sp-bantuan">
-                Kekuatan relatif = 1RM ÷ berat badan pada sesi tes yang sama, ditulis "× BB" dengan tiga desimal, supaya dua nilai yang berbeda tidak tampak sama. Kolom BB memuat
-                berat badan itu dalam kilogram, jadi 1RM ÷ BB bisa dicek langsung dari baris yang sama. Tiap gerakan
-                diperingkat sendiri, tidak dicampur dengan gerakan lain. Nilai sama berperingkat sama, peringkat
-                berikutnya melompat. Atlet yang berat badannya belum diisi pada sesi ini tidak bisa diperingkat
-                dan tidak masuk n.
-            </p>
+            <h2 class="sp-kepala-bagian mt-8" id="peringkat">Peringkat kekuatan relatif</h2>
+
+            {{--
+                Pemilih gerakan. Tautan biasa, bukan JavaScript: pilihannya ikut
+                di URL, jadi bisa ditautkan dan ditekan kembali oleh tombol
+                "back". Penyaring sesi, posisi, gender, dan persen dibawa serta
+                supaya memilih gerakan tidak diam-diam mengembalikan tampilan
+                pelatih ke keadaan awal.
+            --}}
+            @php
+                $queryLain = collect(request()->query())->except('gerakan')->all();
+                $tautan = fn (?string $kunci) => route('dasbor.kekuatan', $kunci === null
+                    ? $queryLain
+                    : $queryLain + ['gerakan' => $kunci]).'#peringkat';
+            @endphp
+            <nav class="sp-pilih-gerakan mt-3" aria-label="Pilih gerakan untuk diperingkat">
+                @foreach ($kolom as $k)
+                    <a href="{{ $tautan($k['kunci']) }}" class="sp-pilih-gerakan-item"
+                       @if ($gerakan === $k['kunci']) aria-current="true" @endif>{{ $k['nama'] }}</a>
+                @endforeach
+                @if ($gerakan !== null)
+                    <a href="{{ $tautan(null) }}" class="sp-pilih-gerakan-item sp-pilih-gerakan-tutup">Tutup peringkat</a>
+                @endif
+            </nav>
+
+            @if ($gerakan === null)
+                <p class="sp-bantuan mt-3">
+                    Pilih satu gerakan di atas untuk melihat peringkatnya. Tabel beban di atas sudah
+                    memuat seluruh gerakan sekaligus; peringkat dibuka satu per satu supaya halaman ini
+                    tidak menjadi delapan tabel yang harus digulung.
+                </p>
+            @endif
+
+            {{-- Keterangan cara baca hanya muncul bersama tabel yang dijelaskannya. --}}
+            @if ($gerakan !== null)
+                <p class="sp-bantuan">
+                    Kekuatan relatif = 1RM ÷ berat badan pada sesi tes yang sama, ditulis "× BB" dengan tiga desimal, supaya dua nilai yang berbeda tidak tampak sama. Kolom BB memuat
+                    berat badan itu dalam kilogram, jadi 1RM ÷ BB bisa dicek langsung dari baris yang sama. Tiap gerakan
+                    diperingkat sendiri, tidak dicampur dengan gerakan lain. Nilai sama berperingkat sama, peringkat
+                    berikutnya melompat. Atlet yang berat badannya belum diisi pada sesi ini tidak bisa diperingkat
+                    dan tidak masuk n.
+                </p>
+            @endif
 
             @foreach ($peringkat as $p)
                 @php $nama = $p['kolom']['nama']; @endphp

@@ -69,6 +69,18 @@ class StrengthTest extends TestCase
             ->get(route('dasbor.kekuatan', $query));
     }
 
+    /**
+     * Kunci kolom seperti yang dipakai query string `?gerakan=`.
+     *
+     * Peringkat hanya dihitung untuk gerakan yang dipilih, jadi test yang
+     * memeriksa peringkat harus memintanya — sama seperti pelatih yang
+     * mengkliknya. Bentuk kuncinya "{id item}-{sisi}".
+     */
+    private function kunci(string $namaItem, string $sisi = ''): string
+    {
+        return $this->item[$namaItem]->id.'-'.$sisi;
+    }
+
     /** @return array<string, mixed> */
     private function peringkat($respons, string $namaKolom): array
     {
@@ -174,7 +186,7 @@ class StrengthTest extends TestCase
         $this->hasil($sesi, $a, '1RM Squat', 110);
         $this->berat($sesi, $a, 60.5);
 
-        $respons = $this->buka()->assertOk();
+        $respons = $this->buka(['gerakan' => $this->kunci('1RM Squat')])->assertOk();
 
         $baris = $this->peringkat($respons, '1RM Squat')['diperingkat'][0];
         $this->assertEqualsWithDelta(110 / 60.5, $baris['relatif'], 0.0001);
@@ -191,7 +203,7 @@ class StrengthTest extends TestCase
         $this->berat($tes1, $a, 60.5);
         $this->hasil($tes2, $a, '1RM Squat', 110);
 
-        $respons = $this->buka(['sesi' => $tes2->id])->assertOk();
+        $respons = $this->buka(['sesi' => $tes2->id, 'gerakan' => $this->kunci('1RM Squat')])->assertOk();
 
         $p = $this->peringkat($respons, '1RM Squat');
         $this->assertSame([], $p['diperingkat']);
@@ -212,7 +224,7 @@ class StrengthTest extends TestCase
             $this->berat($sesi, $a, $kg);
         }
 
-        $respons = $this->buka()->assertOk();
+        $respons = $this->buka(['gerakan' => $this->kunci('1RM Squat')])->assertOk();
         $baris = $this->peringkat($respons, '1RM Squat')['diperingkat'];
 
         $this->assertSame([['A05', 1], ['A07', 2]], array_map(fn ($b) => [$b['atlet']->code, $b['peringkat']], $baris));
@@ -233,19 +245,40 @@ class StrengthTest extends TestCase
         }
         $this->berat($sesi, $a, 50);
 
-        $respons = $this->buka()->assertOk();
-        $teks = preg_replace('/\s+/', ' ', $respons->getContent());
+        $terlarang = ['%Overall', 'Overall', 'peringkat keseluruhan', 'Peringkat keseluruhan', 'peringkat gabungan', 'skor gabungan'];
 
-        // Peringkat hanya per gerakan: satu bagian peringkat tiap kolom, tidak lebih.
-        $this->assertCount(8, $respons->viewData('peringkat'));
-        $this->assertSame(8, substr_count($teks, 'class="sp-peringkat-judul"'));
-        // Kata yang dicadangkan untuk peringkat gabungan tidak boleh muncul, bahkan untuk hal lain.
-        foreach (['%Overall', 'Overall', 'peringkat keseluruhan', 'Peringkat keseluruhan', 'peringkat gabungan', 'skor gabungan'] as $terlarang) {
-            $this->assertStringNotContainsString($terlarang, $teks);
+        // Tanpa gerakan terpilih: tidak ada satu pun bagian peringkat.
+        $awal = $this->buka()->assertOk();
+        $teksAwal = preg_replace('/\s+/', ' ', $awal->getContent());
+        $this->assertCount(0, $awal->viewData('peringkat'));
+        $this->assertSame(0, substr_count($teksAwal, 'class="sp-peringkat-judul"'));
+        $this->assertStringContainsString('Pilih satu gerakan', $teksAwal);
+
+        // Tiap gerakan dipilih sendiri-sendiri: SATU bagian, tidak pernah lebih.
+        // Dulu ini diuji dengan "delapan bagian sekaligus"; sekarang lebih
+        // ketat, karena ia membuktikan tiap gerakan berdiri sendiri satu per satu.
+        $kolom = $awal->viewData('kolom');
+        $this->assertCount(8, $kolom);
+
+        foreach ($kolom as $k) {
+            $respons = $this->buka(['gerakan' => $k['kunci']])->assertOk();
+            $teks = preg_replace('/\s+/', ' ', $respons->getContent());
+
+            $this->assertCount(1, $respons->viewData('peringkat'), "Gerakan {$k['nama']}");
+            $this->assertSame(1, substr_count($teks, 'class="sp-peringkat-judul"'), "Gerakan {$k['nama']}");
+            $this->assertStringContainsString('Semua posisi', $teks);
+
+            foreach ($terlarang as $kata) {
+                $this->assertStringNotContainsString($kata, $teks, "Gerakan {$k['nama']}");
+            }
+            $this->assertArrayNotHasKey('gabungan', $respons->viewData());
+            $this->assertArrayNotHasKey('overall', $respons->viewData());
         }
-        $this->assertStringContainsString('Semua posisi', $teks);
-        $this->assertArrayNotHasKey('gabungan', $respons->viewData());
-        $this->assertArrayNotHasKey('overall', $respons->viewData());
+
+        // Kata terlarang juga tidak boleh muncul di tampilan awal.
+        foreach ($terlarang as $kata) {
+            $this->assertStringNotContainsString($kata, $teksAwal);
+        }
     }
 
     // ---- D-39 ----
@@ -260,7 +293,7 @@ class StrengthTest extends TestCase
         $this->hasil($sesi, $tanpa, '1RM Squat', 110);
         $this->berat($sesi, $ada, 50);
 
-        $respons = $this->buka()->assertOk();
+        $respons = $this->buka(['gerakan' => $this->kunci('1RM Squat')])->assertOk();
 
         // Beban = 1RM x persen; berat tidak relevan.
         $kolom = $respons->viewData('kolom')[0]['kunci'];
@@ -283,7 +316,7 @@ class StrengthTest extends TestCase
             $this->berat($sesi, $x, 50);
         }
 
-        $respons = $this->buka()->assertOk();
+        $respons = $this->buka(['gerakan' => $this->kunci('1RM Squat')])->assertOk();
 
         $posisi = $this->peringkat($respons, '1RM Squat')['per_posisi'];
         $this->assertSame(['Smash', 'Tanpa posisi'], array_column($posisi, 'label'));
@@ -301,7 +334,7 @@ class StrengthTest extends TestCase
             $this->berat($sesi, $a, 50);
         }
 
-        $p = $this->peringkat($this->buka()->assertOk(), '1RM Squat');
+        $p = $this->peringkat($this->buka(['gerakan' => $this->kunci('1RM Squat')])->assertOk(), '1RM Squat');
 
         $this->assertSame([['A01', 1], ['A02', 2], ['A03', 2], ['A04', 4]], array_map(fn ($b) => [$b['atlet']->code, $b['peringkat']], $p['diperingkat']));
         $this->assertSame(4, $p['n']);
@@ -498,7 +531,7 @@ class StrengthTest extends TestCase
         $this->hasil($sesi, $a, '1RM Squat', 100.0);
         $this->berat($sesi, $a, 68.8);
 
-        $respons = $this->buka()->assertOk();
+        $respons = $this->buka(['gerakan' => $this->kunci('1RM Squat')])->assertOk();
 
         // 100,0 / 68,8 = 1,4534883..., tiga desimal "1,453". Tiga angka itu harus bisa dicek satu sama lain.
         $this->assertEqualsWithDelta(100.0 / 68.8, $this->peringkat($respons, '1RM Squat')['diperingkat'][0]['relatif'], 0.000001);
@@ -521,7 +554,7 @@ class StrengthTest extends TestCase
             $this->berat($sesi, $a, 70.0);
         }
 
-        $teks = preg_replace('/\s+/', ' ', strip_tags($this->buka()->assertOk()->getContent()));
+        $teks = preg_replace('/\s+/', ' ', strip_tags($this->buka(['gerakan' => $this->kunci('1RM Squat')])->assertOk()->getContent()));
 
         $this->assertStringContainsString('2 atlet aktif', $teks);
         $this->assertStringContainsString('Semua posisi n = 2', $teks);
@@ -539,7 +572,7 @@ class StrengthTest extends TestCase
             $this->berat($sesi, $a, 70.0);
         }
 
-        $isi = $this->buka(['posisi' => 'smash'])->assertOk()->getContent();
+        $isi = $this->buka(['posisi' => 'smash', 'gerakan' => $this->kunci('1RM Squat')])->assertOk()->getContent();
         $teks = preg_replace('/\s+/', ' ', strip_tags($isi));
 
         // Dua atlet smash, bukan tiga atlet skuad; peringkatnya sendiri tidak berubah.
@@ -561,7 +594,7 @@ class StrengthTest extends TestCase
             $this->berat($sesi, $a, 70.0);
         }
 
-        $teks = preg_replace('/\s+/', ' ', strip_tags($this->buka(['gender' => 'P'])->assertOk()->getContent()));
+        $teks = preg_replace('/\s+/', ' ', strip_tags($this->buka(['gender' => 'P', 'gerakan' => $this->kunci('1RM Squat')])->assertOk()->getContent()));
 
         $this->assertStringContainsString('1 atlet cocok dengan penyaring (Putri)', $teks);
         $this->assertStringContainsString('Semua posisi dalam penyaring ini (Putri) n = 1', $teks);
@@ -579,7 +612,7 @@ class StrengthTest extends TestCase
             $this->berat($sesi, $a, $bb);
         }
 
-        $isi = $this->buka()->assertOk()->getContent();
+        $isi = $this->buka(['gerakan' => $this->kunci('1RM Squat')])->assertOk()->getContent();
         preg_match('/<section[^>]*aria-labelledby="peringkat-[^"]*"[^>]*>.*?<\/section>/s', $isi, $bagian);
         preg_match_all('/<tr>\s*<td>\d+<\/td>\s*<th scope="row"><a[^>]*>(A\d+)<\/a><\/th>\s*<td>([\d.,]+) × BB<\/td>\s*<td[^>]*data-satu-rm>([\d.,]+) kg<\/td>\s*<td[^>]*data-berat>([\d.,]+) kg<\/td>/s', $bagian[0], $m, PREG_SET_ORDER);
         $this->assertCount(4, $m);
@@ -590,5 +623,100 @@ class StrengthTest extends TestCase
             $this->assertMatchesRegularExpression('/^\d+,\d{2}$/', $rm, $kode);
             $this->assertSame($rasio, number_format($angka($rm) / $angka($bb), 3, ',', '.'), "Rasio {$kode} tidak bisa dihitung ulang dari angka di halaman.");
         }
+    }
+
+    // ---- Pemilih gerakan ----
+
+    /**
+     * Kunci karangan berarti "belum memilih", bukan halaman kosong tanpa
+     * penjelasan dan bukan galat. Pelatih yang menerima tautan rusak harus
+     * mendarat di tampilan awal yang masih berguna.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function gerakanTakSah(): array
+    {
+        return [
+            'kunci karangan' => ['99-'],
+            'bukan kunci' => ['squat'],
+            'kosong' => [''],
+            'sisi yang tidak ada' => ['1-tengah'],
+        ];
+    }
+
+    #[DataProvider('gerakanTakSah')]
+    public function test_gerakan_tak_sah_dianggap_belum_memilih(string $gerakan): void
+    {
+        $this->tujuhGerakan();
+        $sesi = $this->sesi('2026-10-01');
+        $a = $this->atlet('A01');
+        $this->hasil($sesi, $a, '1RM Squat', 100);
+        $this->berat($sesi, $a, 50);
+
+        $respons = $this->buka(['gerakan' => $gerakan])->assertOk();
+
+        $this->assertNull($respons->viewData('gerakan'));
+        $this->assertCount(0, $respons->viewData('peringkat'));
+        $respons->assertSee('Pilih satu gerakan');
+    }
+
+    public function test_gerakan_berbentuk_larik_tidak_meledakkan_halaman(): void
+    {
+        $this->tujuhGerakan();
+        $this->sesi('2026-10-01');
+
+        $respons = $this->buka(['gerakan' => ['1-']])->assertOk();
+
+        $this->assertNull($respons->viewData('gerakan'));
+    }
+
+    /**
+     * Memilih gerakan tidak boleh diam-diam mengembalikan penyaring lain ke
+     * keadaan awal. Pelatih yang sudah menyetel sesi, posisi, dan persen lalu
+     * mengklik satu gerakan akan kehilangan ketiganya kalau tautannya polos.
+     */
+    public function test_tautan_pemilih_membawa_serta_penyaring_lain(): void
+    {
+        $this->tujuhGerakan();
+        $sesi = $this->sesi('2026-10-01');
+        $a = $this->atlet('A01', 'smash');
+        $this->hasil($sesi, $a, '1RM Squat', 100);
+        $this->berat($sesi, $a, 50);
+
+        $isi = $this->buka(['persen' => '85', 'posisi' => 'smash', 'gender' => 'L'])->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/href="[^"]*persen=85[^"]*"/', $isi);
+        $this->assertMatchesRegularExpression('/href="[^"]*posisi=smash[^"]*"/', $isi);
+        $this->assertMatchesRegularExpression('/href="[^"]*gender=L[^"]*"/', $isi);
+        $this->assertMatchesRegularExpression('/href="[^"]*gerakan='.preg_quote($this->kunci('1RM Squat'), '/').'[^"]*"/', $isi);
+    }
+
+    public function test_tombol_tutup_hanya_muncul_saat_ada_yang_terpilih(): void
+    {
+        $this->tujuhGerakan();
+        // Tanpa satu atlet pun, halaman berhenti di "tidak ada atlet yang cocok"
+        // dan bagian peringkat tidak pernah dirender sama sekali.
+        $sesi = $this->sesi('2026-10-01');
+        $a = $this->atlet('A01');
+        $this->hasil($sesi, $a, '1RM Squat', 100);
+        $this->berat($sesi, $a, 50);
+
+        $this->buka()->assertOk()->assertDontSee('Tutup peringkat');
+        $this->buka(['gerakan' => $this->kunci('1RM Squat')])->assertOk()->assertSee('Tutup peringkat');
+    }
+
+    /** Keterangan cara baca ikut dilipat; tampilan awal tidak perlu menjelaskan tabel yang belum ada. */
+    public function test_keterangan_cara_baca_hanya_muncul_bersama_tabelnya(): void
+    {
+        $this->tujuhGerakan();
+        // Tanpa satu atlet pun, halaman berhenti di "tidak ada atlet yang cocok"
+        // dan bagian peringkat tidak pernah dirender sama sekali.
+        $sesi = $this->sesi('2026-10-01');
+        $a = $this->atlet('A01');
+        $this->hasil($sesi, $a, '1RM Squat', 100);
+        $this->berat($sesi, $a, 50);
+
+        $this->buka()->assertOk()->assertDontSee('Kekuatan relatif = 1RM ÷ berat badan');
+        $this->buka(['gerakan' => $this->kunci('1RM Squat')])->assertOk()->assertSee('Kekuatan relatif = 1RM ÷ berat badan');
     }
 }

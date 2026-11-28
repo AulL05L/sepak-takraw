@@ -2262,3 +2262,42 @@
     background: var(--color-aksen);
     color: var(--color-latar);
 }
+
+/*
+ * Pemilih gerakan pada halaman kekuatan. Tautan, bukan tombol: pilihannya ikut
+ * di URL. Yang sedang terbuka ditandai latar dan tebal huruf selain warna,
+ * karena warna sendirian tidak terbaca semua orang.
+ */
+.sp-pilih-gerakan {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.sp-pilih-gerakan-item {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--color-garis);
+    border-radius: var(--radius-sp);
+    background: var(--color-kartu);
+    color: var(--color-teks);
+    font-size: 13px;
+    text-decoration: none;
+}
+
+.sp-pilih-gerakan-item:hover {
+    border-color: var(--color-aksen);
+}
+
+.sp-pilih-gerakan-item[aria-current="true"] {
+    background: var(--color-aksen);
+    border-color: var(--color-aksen);
+    color: var(--color-latar);
+    font-weight: 700;
+}
+
+.sp-pilih-gerakan-tutup {
+    color: var(--color-redup);
+}

@@ -101,6 +101,20 @@ class StrengthController extends Controller
             $beban[] = $this->barisBeban($atlet, $kolom, $nilai[$atlet->id] ?? [], $persen);
         }
 
+        /*
+         * Peringkat hanya dihitung untuk gerakan yang DIPILIH.
+         *
+         * Delapan blok peringkat sekaligus membuat halaman ini hampir sepanjang
+         * empat layar, dan pelatih yang mencari satu gerakan harus menggulung
+         * melewati tujuh yang tidak ia cari. Tabel beban tetap utuh di atas —
+         * itu yang dibaca sepanjang sesi latihan; yang dilipat adalah peringkat,
+         * yang dibuka saat satu gerakan memang sedang ditelusuri.
+         */
+        $gerakan = $this->gerakanDariPermintaan($request, $kolom);
+        $terpilih = $gerakan === null
+            ? null
+            : collect($kolom)->firstWhere('kunci', $gerakan);
+
         return view('dasbor.kekuatan', [
             'konteks' => $konteks,
             'sesiAktif' => collect($konteks->sesiTersedia)->firstWhere('id', $konteks->sesiId),
@@ -109,8 +123,31 @@ class StrengthController extends Controller
             'kolom' => $kolom,
             'grup' => $this->grup($kolom),
             'beban' => $beban,
-            'peringkat' => array_map(fn (array $k) => $this->peringkat($k, $konteks->atlet, $nilai, $berat), $kolom),
+            'gerakan' => $gerakan,
+            'peringkat' => $terpilih === null
+                ? []
+                : [$this->peringkat($terpilih, $konteks->atlet, $nilai, $berat)],
         ]);
+    }
+
+    /**
+     * Kunci gerakan yang sah, atau null kalau belum ada yang dipilih.
+     *
+     * Dicocokkan ke daftar kolom yang benar-benar ada, bukan disaring dengan
+     * pola: kunci karangan di query string harus berarti "belum memilih",
+     * bukan halaman kosong tanpa penjelasan atau galat.
+     *
+     * @param  list<array{kunci: string, nama: string}>  $kolom
+     */
+    private function gerakanDariPermintaan(Request $request, array $kolom): ?string
+    {
+        $diminta = $request->query('gerakan');
+
+        if (! is_string($diminta)) {
+            return null;
+        }
+
+        return in_array($diminta, array_column($kolom, 'kunci'), true) ? $diminta : null;
     }
 
     /**
