@@ -2301,3 +2301,125 @@
 .sp-pilih-gerakan-tutup {
     color: var(--color-redup);
 }
+
+/*
+ * Ringkasan sesi latihan.
+ *
+ * Batang di sini membantu memindai, bukan menjadi sumber angka: tiap batang
+ * punya angkanya sendiri di sebelahnya dan padanan teks untuk pembaca layar.
+ * Tingginya datang dari properti kustom --tinggi yang dihitung Blade, karena
+ * tinggi batang bergantung data dan tidak bisa ditulis sebagai kelas tetap.
+ */
+.sp-ringkas-kartu {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 768px) {
+    .sp-ringkas-kartu {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.sp-nilai-besar {
+    margin: 6px 0 4px;
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--color-teks);
+}
+
+.sp-nilai-besar .sp-redup {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.sp-sebaran,
+.sp-tren-sesi {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    margin: 0;
+    padding: 12px;
+    list-style: none;
+    background: var(--color-kartu);
+    border: 1px solid var(--color-garis);
+    border-radius: var(--radius-kartu);
+}
+
+.sp-sebaran-kolom,
+.sp-tren-kolom {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.sp-sebaran-jumlah,
+.sp-tren-nilai {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--color-teks);
+    min-height: 16px;
+}
+
+/* Beban antar sesi sering berdekatan; angkanya yang membedakan, bukan batangnya. */
+.sp-tren-nilai {
+    font-size: 11px;
+    color: var(--color-redup);
+}
+
+.sp-tren-kolom[data-ini] .sp-tren-nilai {
+    color: var(--color-teks);
+}
+
+.sp-sebaran-batang,
+.sp-tren-batang {
+    width: 100%;
+    /* Tinggi petak tetap supaya batang pendek tetap terbaca sebagai batang. */
+    height: 90px;
+    display: block;
+    position: relative;
+    background: var(--color-garis-samar);
+    border-radius: 3px;
+}
+
+.sp-sebaran-batang::after,
+.sp-tren-batang::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: var(--tinggi, 0%);
+    background: var(--color-redup);
+    border-radius: 3px;
+}
+
+.sp-sebaran-batang[data-terisi]::after {
+    background: var(--color-aksen);
+}
+
+/* Sesi yang sedang dibuka dibedakan warna DAN tebal hurufnya. */
+.sp-tren-kolom[data-ini] .sp-tren-batang::after {
+    background: var(--color-aksen);
+}
+
+.sp-tren-kolom[data-ini] .sp-tren-label {
+    color: var(--color-teks);
+    font-weight: 700;
+}
+
+.sp-sebaran-label,
+.sp-tren-label {
+    font-size: 11px;
+    color: var(--color-redup);
+    white-space: nowrap;
+}
+
+.sp-rumus-baris {
+    margin: 8px 0;
+    font-size: 15px;
+    color: var(--color-teks);
+}

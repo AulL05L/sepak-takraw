@@ -83,7 +83,127 @@ class TrainingSessionController extends Controller
             ->sortBy(fn (SessionParticipation $p) => $p->athlete->code)
             ->values();
 
-        return view('latihan.show', ['sesi' => $latihan, 'partisipasi' => $partisipasi]);
+        /*
+         * Ringkasan sesi hanya untuk pembaca yang memang melihat SELURUH baris.
+         *
+         * Atlet membuka layar ini untuk sesi yang ia ikuti, dan query di atas
+         * sudah memangkasnya menjadi satu baris: miliknya. Menghitung rerata
+         * skuad dari koleksi yang sudah dipangkas akan salah, dan menghitungnya
+         * dari seluruh baris akan memberi atlet angka tentang atlet lain —
+         * yang tidak dilakukan satu layar pun di sistem ini (bandingkan D-38
+         * pada radar profil). Jadi aturannya satu kalimat: ringkasan mencakup
+         * persis baris yang pembacanya sudah boleh lihat, atau tidak ada sama
+         * sekali.
+         */
+        $bolehTim = ! $pengguna->role->isAtlet();
+
+        return view('latihan.show', [
+            'sesi' => $latihan,
+            'partisipasi' => $partisipasi,
+            'bolehTim' => $bolehTim,
+            'ringkas' => $bolehTim ? $this->ringkasSesi($latihan, $partisipasi) : null,
+            'tren' => $bolehTim ? $this->trenBeban($latihan) : null,
+        ]);
+    }
+
+    /** Berapa sesi terakhir yang dipakai sebagai latar belakang beban sesi ini. */
+    private const SESI_TREN = 8;
+
+    /**
+     * Angka tingkat sesi, seluruhnya dihitung dari baris yang sudah dimuat —
+     * tanpa satu query tambahan pun.
+     *
+     * Beban memakai `load_au` tersimpan, bukan dihitung ulang di sini: ia
+     * snapshot saat menulis, sehingga sesi yang durasinya diubah belakangan
+     * tetap menampilkan angka yang dilihat pelatih saat itu.
+     *
+     * @param  Collection<int, SessionParticipation>  $partisipasi
+     * @return array<string, mixed>
+     */
+    private function ringkasSesi(TrainingSession $sesi, Collection $partisipasi): array
+    {
+        $hadir = $partisipasi->filter(fn (SessionParticipation $p) => $p->attendance->countsAsPresent());
+        $denganRpe = $hadir->filter(fn (SessionParticipation $p) => $p->rpe !== null);
+
+        $kehadiran = [];
+        foreach (Attendance::cases() as $kasus) {
+            $kehadiran[] = [
+                'label' => $kasus->label(),
+                'nilai' => $kasus->value,
+                'jumlah' => $partisipasi->filter(fn (SessionParticipation $p) => $p->attendance === $kasus)->count(),
+                'hadir' => $kasus->countsAsPresent(),
+            ];
+        }
+
+        // Sebaran RPE 1..10 selalu lengkap: kolom kosong adalah informasi.
+        $sebaran = [];
+        foreach (range(1, 10) as $nilai) {
+            $sebaran[] = [
+                'rpe' => $nilai,
+                'jumlah' => $denganRpe->filter(fn (SessionParticipation $p) => $p->rpe === $nilai)->count(),
+            ];
+        }
+
+        $contoh = $denganRpe->first();
+
+        return [
+            'jumlah_baris' => $partisipasi->count(),
+            'kehadiran' => $kehadiran,
+            'hadir' => $hadir->count(),
+            'terisi' => $denganRpe->count(),
+            'belum_isi' => $hadir->count() - $denganRpe->count(),
+            'total_beban' => (int) $denganRpe->sum('load_au'),
+            'rerata_beban' => $denganRpe->isEmpty() ? null : $denganRpe->avg('load_au'),
+            'rerata_rpe' => $denganRpe->isEmpty() ? null : $denganRpe->avg('rpe'),
+            'sebaran' => $sebaran,
+            'puncak' => max(array_column($sebaran, 'jumlah')),
+            // Satu baris nyata untuk memperlihatkan rumusnya bekerja pada data ini.
+            'contoh' => $contoh === null ? null : [
+                'kode' => $contoh->athlete->code,
+                'rpe' => $contoh->rpe,
+                'menit' => $sesi->duration_minutes,
+                'beban' => $contoh->load_au,
+            ],
+        ];
+    }
+
+    /**
+     * Rerata beban per atlet pada beberapa sesi terakhir, sesi ini termasuk.
+     *
+     * Reratanya memakai atlet yang BENAR-BENAR punya beban di sesi itu, bukan
+     * seluruh skuad: sesi yang separuh RPE-nya belum masuk kalau dibagi jumlah
+     * skuad akan terlihat ringan padahal hanya belum lengkap.
+     *
+     * @return array{baris: list<array{label: string, tanggal: \Carbon\Carbon, rerata: float|null, n: int, ini: bool}>, puncak: float}|null
+     */
+    private function trenBeban(TrainingSession $sesi): ?array
+    {
+        $sesiTerakhir = TrainingSession::query()
+            ->where('session_date', '<=', $sesi->session_date)
+            ->withAvg(['participations as rerata_beban' => fn ($q) => $q->whereNotNull('load_au')], 'load_au')
+            ->withCount(['participations as n_beban' => fn ($q) => $q->whereNotNull('load_au')])
+            ->orderByDesc('session_date')
+            ->orderByDesc('id')
+            ->limit(self::SESI_TREN)
+            ->get()
+            ->reverse()
+            ->values();
+
+        if ($sesiTerakhir->count() < 2) {
+            return null;
+        }
+
+        $baris = $sesiTerakhir->map(fn (TrainingSession $s) => [
+            'label' => $s->session_date->translatedFormat('j M'),
+            'tanggal' => $s->session_date,
+            'rerata' => $s->rerata_beban === null ? null : (float) $s->rerata_beban,
+            'n' => (int) $s->n_beban,
+            'ini' => $s->id === $sesi->id,
+        ])->all();
+
+        $puncak = max(array_map(fn (array $b) => $b['rerata'] ?? 0.0, $baris));
+
+        return $puncak <= 0.0 ? null : ['baris' => $baris, 'puncak' => $puncak];
     }
 
     public function edit(TrainingSession $latihan): View
