@@ -431,14 +431,25 @@ class TrainingSessionTest extends TestCase
         }
 
         $saya = User::factory()->role(Role::Atlet)->create(['athlete_id' => $milikku->athlete_id]);
-        $this->actingAs($saya)->get('/latihan')
-            ->assertOk()
-            ->assertDontSee('4 dari 4')
-            ->assertDontSee('dari 4');
+        $atlet = $this->actingAs($saya)->get('/latihan')->assertOk();
+        $atlet->assertDontSee('4 dari 4')->assertDontSee('dari 4');
 
-        // Pelatih tetap melihatnya.
-        $this->actingAs(User::factory()->role(Role::PelatihFisik)->create())->get('/latihan')
-            ->assertOk()->assertSee('4 dari 4');
+        /*
+         * Kolomnya hilang, bukan diisi tanda hubung. Satu kolom yang isinya
+         * "—" di setiap baris tetap memberi tahu bahwa ada yang disembunyikan,
+         * sambil memakan lebar yang berharga di ponsel.
+         */
+        $atlet->assertDontSee('<th>Hadir</th>', false);
+        $this->assertSame(
+            3,
+            substr_count(preg_split('/<tbody/', $atlet->getContent())[0], '<th>'),
+            'Daftar sesi untuk atlet punya tiga kolom: tanggal, jenis, durasi.',
+        );
+
+        // Pelatih tetap melihat keduanya.
+        $pelatih = $this->actingAs(User::factory()->role(Role::PelatihFisik)->create())->get('/latihan')->assertOk();
+        $pelatih->assertSee('4 dari 4');
+        $pelatih->assertSee('<th>Hadir</th>', false);
     }
 
     public function test_pelatih_teknik_hanya_melihat(): void
