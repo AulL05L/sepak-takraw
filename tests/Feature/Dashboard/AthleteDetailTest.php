@@ -5,6 +5,7 @@ namespace Tests\Feature\Dashboard;
 use App\Enums\Attendance;
 use App\Enums\ReadinessStatus;
 use App\Enums\Role;
+use App\Models\Anthropometric;
 use App\Models\Athlete;
 use App\Models\ReadinessEntry;
 use App\Models\ReadinessQuestionnaire;
@@ -520,8 +521,12 @@ class AthleteDetailTest extends TestCase
         // keduanya dihitung dari baris hasil tes yang sudah dibaca untuk kartu
         // grafik, jadi tambahannya nol query. Plafon tetap 14 dan kini juga
         // menjaga agar keduanya tidak diam-diam membuka query sendiri.
+        // Naik dari 14 ke 15 pada 28 November 2026 karena profil kondisi fisik
+        // mengambil baris antropometri atlet ini: satu query, berapa pun jumlah
+        // sesinya. Rapor benchmark TIDAK ikut menaikkan plafon -- ia dihitung
+        // dari baris hasil tes yang sudah dibaca untuk kartu grafik.
         $this->assertSame($dasar, $hitung($besar));
-        $this->assertLessThanOrEqual(14, $dasar);
+        $this->assertLessThanOrEqual(15, $dasar);
     }
 
     // ---- Radar terhadap benchmark (spesifikasi 10.2) ----
@@ -1188,5 +1193,128 @@ class AthleteDetailTest extends TestCase
         $this->assertStringContainsString("Skala 0 sampai {$maks} persen, cincin benchmark di {$setara} persen.", $m[1]);
         $this->assertStringContainsString("Benchmark {$setara}% (putus-putus)", $isi);
         $this->assertStringContainsString("benchmark ({$setara}%)", $isi);
+    }
+
+    // ---- Profil kondisi fisik dan rapor benchmark (meniru tata letak Excel klien) ----
+
+    private function antropometri(Athlete $atlet, string $tanggal, int $tinggi, float $berat): void
+    {
+        $sesi = TestSession::query()->whereDate('test_date', $tanggal)->first()
+            ?? TestSession::factory()->create(['test_date' => $tanggal, 'label' => 'Tes '.$tanggal]);
+
+        Anthropometric::factory()->create([
+            'test_session_id' => $sesi->id,
+            'athlete_id' => $atlet->id,
+            'height_cm' => $tinggi,
+            'weight_kg' => $berat,
+        ]);
+    }
+
+    /**
+     * Kartu profil memakai ukuran SESI TES terakhir, bukan ukuran pagi hari ini.
+     * Keduanya ada di layar yang sama dan gampang tertukar.
+     */
+    public function test_kartu_profil_memakai_antropometri_sesi_tes_terakhir(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        $this->antropometri($atlet, '2026-09-01', 170, 60.0);
+        $this->antropometri($atlet, '2026-10-01', 170, 64.0);
+
+        $respons = $this->buka($atlet)->assertOk();
+        $t = $respons->viewData('antropometri');
+
+        $this->assertSame(64.0, $t['terakhir']['berat']);
+        $this->assertSame(170, $t['terakhir']['tinggi']);
+        // 64 / 1,70^2 = 22,145...; kategorinya lewat Bmi::category, bukan ambang tersalin.
+        $this->assertEqualsWithDelta(22.15, $t['terakhir']['bmi'], 0.0001);
+        $this->assertSame('NORMAL', $t['terakhir']['kategori']);
+        $this->assertCount(2, $t['tren']);
+        $respons->assertSee('22,15', false)->assertSee('Normal');
+    }
+
+    /**
+     * Grafik berat badan TIDAK memakai aturan "makin tinggi makin baik" yang
+     * berlaku di seluruh grafik biomotor. Kalimat peringatannya wajib ada:
+     * tanpa itu, pelatih membacanya dengan aturan yang salah.
+     */
+    public function test_grafik_berat_menyatakan_tinggi_berarti_besar_bukan_baik(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        $this->antropometri($atlet, '2026-09-01', 170, 60.0);
+        $this->antropometri($atlet, '2026-10-01', 170, 64.0);
+
+        $respons = $this->buka($atlet)->assertOk();
+
+        $respons->assertSee('angkanya lebih besar')
+            ->assertSee('pada berat badan tidak ada arah yang lebih baik')
+            ->assertSee('data-sisi="berat"', false);
+
+        // Berat terbesar duduk paling atas; y terkecil berarti paling tinggi di layar.
+        $tren = $respons->viewData('antropometri')['tren'];
+        $this->assertLessThan($tren[0]['y'], $tren[1]['y']);
+    }
+
+    /**
+     * Rapor memakai rumus %Performance yang sama dengan heatmap: untuk item yang
+     * makin kecil makin baik, benchmark DIBAGI nilai. Menukarnya membuat atlet
+     * yang lebih lambat tampak lebih baik.
+     */
+    public function test_rapor_memakai_rumus_persentase_yang_sama_dengan_heatmap(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        $sprint = $this->acuan('Sprint 20 m', 2.8, 2.8, false, false, 'detik');
+        $this->hasil($atlet, $sprint, '2026-10-01', 3.5);
+
+        $respons = $this->buka($atlet)->assertOk();
+        $rapor = $respons->viewData('rapor');
+
+        $this->assertCount(1, $rapor['baris']);
+        $this->assertSame('Sprint 20 m', $rapor['baris'][0]['nama']);
+        $this->assertSame(2.8, $rapor['baris'][0]['benchmark']);
+        // 2,8 / 3,5 = 80% -> kuning. Rumus terbalik akan memberi 125% dan hijau.
+        $this->assertEqualsWithDelta(80.0, $rapor['baris'][0]['sel'][0]['persen'], 0.0001);
+        $this->assertSame('kuning', $rapor['baris'][0]['sel'][0]['warna']);
+        $respons->assertSee('80,0%', false);
+    }
+
+    /**
+     * Sesi yang atlet ini tidak ikuti jadi kotak kosong, bukan nol persen.
+     */
+    public function test_rapor_membedakan_belum_diuji_dari_nol(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        $item = $this->acuan('Vertical jump', 70.0);
+        $this->hasil($atlet, $item, '2026-09-01', 63.0);
+        // Sesi kedua ada karena item lain diuji; Vertical jump tidak.
+        $this->hasil($atlet, $this->acuan('Sit and reach', 28.0), '2026-10-01', 28.0);
+
+        $respons = $this->buka($atlet)->assertOk();
+        $rapor = $respons->viewData('rapor');
+
+        $this->assertCount(2, $rapor['sesi']);
+        $lompat = collect($rapor['baris'])->firstWhere('nama', 'Vertical jump');
+        $this->assertEqualsWithDelta(90.0, $lompat['sel'][0]['persen'], 0.0001);
+        $this->assertNull($lompat['sel'][1]['persen']);
+        $this->assertNull($lompat['sel'][1]['warna']);
+        $respons->assertSee('belum diuji');
+    }
+
+    /**
+     * Item tanpa benchmark disebut namanya di bawah tabel, bukan dijadikan baris
+     * berisi tanda hubung: baris kosong sepanjang tabel terbaca sebagai
+     * "atletnya belum diuji", padahal acuannya yang belum ada.
+     */
+    public function test_item_tanpa_benchmark_disebut_bukan_jadi_baris_kosong(): void
+    {
+        $atlet = Athlete::factory()->create(['gender' => 'L']);
+        $this->hasil($atlet, $this->acuan('Vertical jump', 70.0), '2026-10-01', 63.0);
+        $this->hasil($atlet, $this->item('1RM Squat', true, 'kg'), '2026-10-01', 90.0);
+
+        $respons = $this->buka($atlet)->assertOk();
+        $rapor = $respons->viewData('rapor');
+
+        $this->assertSame(['Vertical jump'], array_column($rapor['baris'], 'nama'));
+        $this->assertSame(['1RM Squat'], $rapor['tanpa_acuan']);
+        $respons->assertSee('1 item belum punya benchmark', false);
     }
 }

@@ -15,6 +15,7 @@ use App\Support\Benchmark\Persentase;
 use App\Support\Biomotor\Sparkline;
 use App\Support\Load\LoadCalculator;
 use App\Support\Readiness\ReadinessScorer;
+use App\Support\Tests\Bmi;
 use App\Support\Tests\PresisiNilai;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
@@ -91,6 +92,8 @@ class AthleteDetailController extends Controller
             ],
             'ukuran' => $this->ukuranPagi($athlete, $hariIni),
             'kartu' => $this->hasilTes($tes),
+            'rapor' => $this->rapor($tes, $athlete->gender),
+            'antropometri' => $this->antropometri($athlete),
             'asimetri' => $this->asimetri($tes),
             'catatan' => $this->catatan($tes),
             // D-38: rerata tim hanya untuk pembaca yang bukan atlet.
@@ -400,6 +403,144 @@ class AthleteDetailController extends Controller
     }
 
     /**
+     * Rapor benchmark: satu baris per item berbenchmark, satu kolom per sesi
+     * tes yang atlet ini punya, isinya nilai dan %Performance-nya.
+     *
+     * Tata letaknya meniru lembar rekap yang dipakai klien di Excel, tetapi
+     * angkanya DARI SISTEM: item dan benchmark yang dipakai adalah milik master
+     * `test_items`, bukan yang tertulis di berkas klien. Tidak ada perhitungan
+     * baru di sini — rumus %Performance-nya sama persis dengan yang dipakai
+     * heatmap Ringkasan tim dan radar di layar ini, lewat Persentase.
+     *
+     * Tidak menambah query: seluruhnya dihitung dari baris tes yang sudah
+     * dibaca sekali untuk kartu grafik, asimetri, dan catatan otomatis.
+     *
+     * Item tanpa benchmark (tujuh gerakan 1RM) TIDAK jadi baris kosong: ia
+     * disebut namanya di bawah tabel. Baris berisi tanda hubung sepanjang tabel
+     * membuat orang mengira atletnya belum diuji, padahal acuannya yang belum
+     * ada.
+     *
+     * @param  Collection<int, object>  $baris
+     * @return array{sesi: list<array<string, mixed>>, baris: list<array<string, mixed>>, tanpa_acuan: list<string>}
+     */
+    private function rapor(Collection $baris, ?string $gender): array
+    {
+        $aktif = $baris->filter(fn (object $r) => (bool) $r->is_active);
+
+        $sesi = [];
+        foreach ($aktif as $r) {
+            $sesi[$r->sesi_id] ??= [
+                'id' => (int) $r->sesi_id,
+                'label' => $r->label,
+                'tanggal' => Carbon::parse($r->test_date),
+            ];
+        }
+        uasort($sesi, fn (array $a, array $b) => $a['tanggal'] <=> $b['tanggal'] ?: $a['id'] <=> $b['id']);
+        $sesi = array_values($sesi);
+
+        $hasil = [];
+        $tanpaAcuan = [];
+
+        foreach ($aktif->groupBy('item_id') as $data) {
+            $pertama = $data->first();
+            $benchmark = Persentase::dariTarget($pertama->target_l, $pertama->target_p, $gender);
+
+            if ($benchmark === null) {
+                $tanpaAcuan[] = $pertama->name;
+
+                continue;
+            }
+
+            $sisi = (bool) $pertama->is_bilateral ? self::SISI_KAKI : [''];
+
+            foreach ($sisi as $k) {
+                $sel = [];
+                foreach ($sesi as $s) {
+                    $baris1 = $data->first(
+                        fn (object $r) => (int) $r->sesi_id === $s['id'] && $r->side === $k && $r->value !== null,
+                    );
+                    $nilai = $baris1 === null ? null : (float) $baris1->value;
+                    $persen = Persentase::banding($nilai, $benchmark, (bool) $pertama->higher_is_better);
+
+                    $sel[] = [
+                        'nilai' => $nilai,
+                        'persen' => $persen,
+                        'warna' => $persen === null ? null : Persentase::warna($persen),
+                    ];
+                }
+
+                $hasil[] = [
+                    'nama' => $pertama->name.($k === '' ? '' : ' '.ucfirst($k)),
+                    'satuan' => $pertama->unit,
+                    'desimal' => PresisiNilai::desimal($pertama->unit),
+                    'tinggi_baik' => (bool) $pertama->higher_is_better,
+                    'benchmark' => $benchmark,
+                    'sel' => $sel,
+                ];
+            }
+        }
+
+        return ['sesi' => $sesi, 'baris' => $hasil, 'tanpa_acuan' => $tanpaAcuan];
+    }
+
+    /**
+     * Tinggi, berat, dan BMI atlet ini per sesi tes, plus grafik berat badan.
+     *
+     * Satu query, berapa pun jumlah sesinya.
+     *
+     * Grafik berat SENGAJA berbeda aturan dari grafik biomotor. Di sana titik
+     * yang lebih tinggi selalu berarti lebih baik; pada berat badan tidak ada
+     * arah yang lebih baik — naik bisa berarti massa otot bertambah, bisa juga
+     * tidak — jadi titik yang lebih tinggi di sini berarti ANGKANYA lebih
+     * besar, titik. Itu ditulis di layar supaya tidak terbaca dengan aturan
+     * yang salah.
+     *
+     * @return array{terakhir: array<string, mixed>|null, tren: list<array<string, mixed>>, ruas: list<string>}
+     */
+    private function antropometri(Athlete $athlete): array
+    {
+        $baris = DB::table('anthropometrics as a')
+            ->join('test_sessions as s', 's.id', '=', 'a.test_session_id')
+            ->where('a.athlete_id', $athlete->id)
+            ->orderBy('s.test_date')
+            ->orderBy('s.id')
+            ->get(['a.height_cm', 'a.weight_kg', 'a.bmi', 's.label', 's.test_date'])
+            ->all();
+
+        if ($baris === []) {
+            return ['terakhir' => null, 'tren' => [], 'ruas' => []];
+        }
+
+        $berat = array_map(fn (object $b) => (float) $b->weight_kg, $baris);
+        $min = min($berat);
+        $maks = max($berat);
+
+        $tren = [];
+        foreach ($baris as $n => $b) {
+            // Sparkline::baik dengan tinggiBaik=true di sini bukan penilaian
+            // baik-buruk, melainkan posisi nilai dalam rentangnya sendiri.
+            $posisi = Sparkline::baik((float) $b->weight_kg, $min, $maks, true);
+
+            $tren[] = [
+                'label' => $b->label,
+                'tanggal' => Carbon::parse($b->test_date),
+                'tinggi' => (int) $b->height_cm,
+                'berat' => (float) $b->weight_kg,
+                'bmi' => (float) $b->bmi,
+                'kategori' => Bmi::category((float) $b->bmi),
+                'x' => Sparkline::x($n, count($baris)),
+                'y' => Sparkline::y($posisi),
+            ];
+        }
+
+        return [
+            'terakhir' => $tren[count($tren) - 1],
+            'tren' => $tren,
+            'ruas' => Sparkline::ruas($tren),
+        ];
+    }
+
+    /**
      * Seluruh hasil tes atlet ini, satu query, dipakai bersama kartu grafik,
      * asimetri, dan catatan otomatis. Satu sumber berarti ketiganya tidak bisa
      * berselisih tentang apa yang atlet itu punya, dan jumlah query tidak ikut
@@ -419,7 +560,7 @@ class AthleteDetailController extends Controller
             ->orderBy('s.id')
             ->get([
                 'i.id as item_id', 'i.name', 'i.biomotor', 'i.unit', 'i.higher_is_better',
-                'i.is_bilateral', 'i.calc_type', 'i.is_active',
+                'i.is_bilateral', 'i.calc_type', 'i.is_active', 'i.target_l', 'i.target_p',
                 'r.side', 'r.value', 'r.extra', 's.id as sesi_id', 's.test_date', 's.label',
             ]);
     }

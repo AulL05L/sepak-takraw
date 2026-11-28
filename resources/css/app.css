@@ -799,6 +799,108 @@
         color: var(--color-redup);
     }
 
+    /*
+     * Kartu ukuran di profil atlet: tinggi, berat, BMI, kategori. Bentuknya
+     * sama dengan kartu hitungan di dasbor, tetapi bukan tombol -- tidak ada
+     * yang bisa disaring dari satu angka milik satu atlet.
+     */
+    .sp-kartu-ukuran {
+        display: grid;
+        gap: 1px;
+        min-width: 150px;
+        padding: 10px 14px;
+        background: var(--color-kartu);
+        border: 1px solid var(--color-garis);
+        border-radius: 10px;
+    }
+
+    /* Kata, bukan angka: ukurannya diturunkan supaya "Normal" tidak melebar. */
+    .sp-kategori-bmi {
+        font-size: 19px;
+    }
+
+    .sp-kartu-ukuran[data-kategori='normal'] .sp-kategori-bmi {
+        color: var(--color-sukses);
+    }
+
+    .sp-kartu-ukuran[data-kategori='rendah'] .sp-kategori-bmi,
+    .sp-kartu-ukuran[data-kategori='tinggi'] .sp-kategori-bmi {
+        color: var(--color-galat);
+    }
+
+    /* Garis berat badan dibedakan warnanya dari grafik biomotor, karena
+       aturan bacanya memang berbeda: tinggi berarti besar, bukan baik. */
+    .sp-grafik-berat {
+        max-width: 420px;
+    }
+
+    .sp-grafik-garis[data-sisi='berat'] {
+        stroke: var(--color-seri-lalu);
+    }
+
+    .sp-grafik-titik[data-sisi='berat'] {
+        fill: var(--color-seri-lalu);
+    }
+
+    /*
+     * Rapor benchmark per sesi di profil atlet. Memakai .sp-sel yang sama
+     * dengan heatmap Ringkasan tim, jadi hijau, kuning, dan merah di dua layar
+     * itu selalu warna yang sama untuk persen yang sama.
+     */
+    .sp-rapor {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+    }
+
+    .sp-rapor th,
+    .sp-rapor td {
+        text-align: left;
+        padding: 6px 10px;
+        border-bottom: 1px solid var(--color-garis-samar);
+        vertical-align: top;
+        white-space: nowrap;
+    }
+
+    .sp-rapor thead th {
+        font-size: 11px;
+        color: var(--color-redup);
+        border-bottom-color: var(--color-garis);
+    }
+
+    .sp-rapor tbody th {
+        font-weight: 600;
+    }
+
+    .sp-rapor-tanggal,
+    .sp-rapor-satuan {
+        display: block;
+        font-size: 10px;
+        font-weight: 400;
+        color: var(--color-redup);
+    }
+
+    .sp-rapor-acuan {
+        color: var(--color-redup);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .sp-rapor-sel {
+        text-align: right;
+    }
+
+    .sp-rapor-nilai {
+        display: block;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Persen selalu didampingi simbol; warna bukan satu-satunya pembawa makna. */
+    .sp-rapor-persen {
+        display: block;
+        font-size: 11px;
+        font-weight: 400;
+    }
+
     /* Chip kelompok biomotor. */
     .sp-saring {
         display: flex;

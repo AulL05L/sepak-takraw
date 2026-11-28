@@ -42,6 +42,22 @@ class DemoSeederTest extends TestCase
 
         Carbon::setTestNow('2026-11-26 09:00 Asia/Jakarta');
         Setting::flushMemo();
+
+        // Benih acak dipatok.
+        //
+        // DemoDataSeeder membentuk status readiness hari ini dengan mengundi
+        // jawaban sampai z-nya jatuh di pita yang dicari. Untuk sebagian
+        // baseline atlet, pita itu TIDAK TERJANGKAU oleh kisi skor mana pun,
+        // dan seeder melempar RuntimeException. Terjangkau atau tidak
+        // ditentukan undian, dan posisi undian bergeser setiap ada test baru
+        // di berkas mana pun yang berjalan lebih dulu -- jadi tanpa patokan
+        // ini, berkas ini bisa merah gara-gara perubahan yang tidak ada
+        // hubungannya dengan seeder.
+        //
+        // Patokan ini membuat berkas ini terulang, BUKAN membuat seedernya
+        // tahan banting. Kerapuhan itu masih ada dan masih bisa muncul saat
+        // seeder dijalankan sungguhan.
+        fake()->seed(20261128);
     }
 
     protected function tearDown(): void

@@ -64,8 +64,19 @@ final class Persentase
      */
     public static function benchmark(TestItem $item, ?string $gender): ?float
     {
-        $putra = $item->target_l === null ? null : (float) $item->target_l;
-        $putri = $item->target_p === null ? null : (float) $item->target_p;
+        return self::dariTarget($item->target_l, $item->target_p, $gender);
+    }
+
+    /**
+     * Aturan yang sama untuk pemanggil yang memegang baris mentah, bukan model.
+     * Dipisah supaya aturan "tanpa gender, hanya bila kedua target sama" hidup
+     * di satu tempat: dua salinan akan menjawab berbeda pada atlet tanpa gender
+     * dan dua layar akan berselisih atas atlet yang sama.
+     */
+    public static function dariTarget(mixed $targetL, mixed $targetP, ?string $gender): ?float
+    {
+        $putra = $targetL === null ? null : (float) $targetL;
+        $putri = $targetP === null ? null : (float) $targetP;
 
         return match ($gender) {
             'L' => $putra,

@@ -191,6 +191,10 @@
         @include('atlet._asimetri')
     @endif
 
+    @include('atlet._antropometri')
+
+    @include('atlet._rapor')
+
     {{-- Hasil tes: satu item, satu grafik --}}
     <h2 class="sp-kepala-bagian mt-8">Hasil tes</h2>
     @if ($kartu === [])
