@@ -57,6 +57,12 @@ class RingkasSesiTest extends TestCase
         ]);
     }
 
+    /** Atlet tanpa baris di sesi mana pun, seperti yang masuk daftar sesudah sesi dicatat. */
+    private function atletTanpaBaris(string $kode): Athlete
+    {
+        return Athlete::factory()->create(['code' => $kode]);
+    }
+
     private function pelatih(Role $peran = Role::PelatihFisik): User
     {
         return User::factory()->role($peran)->create();
@@ -118,14 +124,63 @@ class RingkasSesiTest extends TestCase
         $this->assertStringContainsString('1 sakit, 1 alfa.', $teks);
     }
 
-    public function test_seluruh_skuad_hadir_dikatakan_begitu(): void
+    public function test_semua_yang_tercatat_hadir_dikatakan_begitu_dan_penyebutnya_dilabeli(): void
     {
         $sesi = $this->sesi('2026-11-23');
         $this->baris($sesi, 'A01', Attendance::Hadir, 7);
         $this->baris($sesi, 'A02', Attendance::Hadir, 6);
 
-        $this->actingAs($this->pelatih())->get('/latihan/'.$sesi->id)
-            ->assertOk()->assertSee('Seluruh skuad hadir.');
+        $teks = preg_replace('/\s+/', ' ', strip_tags(
+            $this->actingAs($this->pelatih())->get('/latihan/'.$sesi->id)->assertOk()->getContent(),
+        ));
+
+        $this->assertStringContainsString('Semua atlet yang tercatat hadir.', $teks);
+        $this->assertStringContainsString('2 dari 2 atlet tercatat', $teks, 'Penyebutnya harus dinamai.');
+        $this->assertStringNotContainsString('Seluruh skuad', $teks);
+    }
+
+    /**
+     * Baris tidak diciptakan untuk atlet yang tidak mengirim kehadiran, jadi
+     * sesi bisa punya baris lebih sedikit daripada skuad aktif. Kartu tidak
+     * boleh mengaku seluruh skuad hadir padahal ada atlet yang tidak punya baris.
+     */
+    public function test_sesi_yang_barisnya_lebih_sedikit_dari_skuad_tidak_mengaku_seluruh_skuad_hadir(): void
+    {
+        $sesi = $this->sesi('2026-11-23');
+        $this->baris($sesi, 'A01', Attendance::Hadir, 7);
+        $this->baris($sesi, 'A02', Attendance::Hadir, 6);
+        $this->atletTanpaBaris('A03'); // masuk daftar setelah sesi dicatat
+
+        $teks = preg_replace('/\s+/', ' ', strip_tags(
+            $this->actingAs($this->pelatih())->get('/latihan/'.$sesi->id)->assertOk()->getContent(),
+        ));
+
+        $this->assertStringNotContainsString('Seluruh skuad', $teks);
+        $this->assertStringNotContainsString('A03', $teks);
+        // Yang dikatakan hanya yang bisa dihitung di tabel: dua baris, keduanya hadir.
+        $this->assertStringContainsString('2 dari 2 atlet tercatat', $teks);
+        $this->assertStringContainsString('Semua atlet yang tercatat hadir.', $teks);
+    }
+
+    /**
+     * Rerata dicetak satu desimal. 1081 AU atas 3 atlet = 360,33: dicetak nol
+     * desimal ("360") pembaca yang membagi sendiri tidak mendapat angka yang sama.
+     */
+    public function test_rerata_beban_yang_tidak_habis_dibagi_dicetak_satu_desimal(): void
+    {
+        // 47 menit x (8 + 8 + 7) = 1081 AU, seluruhnya beban yang sah dari model.
+        $sesi = $this->sesi('2026-11-23', 47);
+        $this->baris($sesi, 'A01', Attendance::Hadir, 8);
+        $this->baris($sesi, 'A02', Attendance::Hadir, 8);
+        $this->baris($sesi, 'A03', Attendance::Hadir, 7);
+
+        $respons = $this->actingAs($this->pelatih())->get('/latihan/'.$sesi->id)->assertOk();
+        $this->assertSame(1081, $respons->viewData('ringkas')['total_beban']);
+
+        $teks = preg_replace('/\s+/', ' ', strip_tags($respons->getContent()));
+
+        $this->assertStringContainsString('1.081 AU', $teks);
+        $this->assertStringContainsString('Rerata 360,3 AU per atlet, dari 3 atlet', $teks);
     }
 
     /**
@@ -171,8 +226,12 @@ class RingkasSesiTest extends TestCase
 
         $this->assertNull($r['rerata_beban'], 'Belum diisi bukan nol.');
         $this->assertNull($r['rerata_rpe']);
-        $this->assertNull($r['contoh']);
         $this->assertSame(0, $r['total_beban']);
+
+        // Tanpa RPE tidak ada baris contoh; kalimat yang tampil menyatakannya.
+        $this->actingAs($this->pelatih())->get('/latihan/'.$sesi->id)
+            ->assertSee('Belum ada RPE yang masuk di sesi ini')
+            ->assertDontSee('Dari sesi ini:');
     }
 
     // ---- Rumus di layar ----
@@ -330,5 +389,10 @@ class RingkasSesiTest extends TestCase
         // Kesetaraan inilah invariannya: ringkasan dihitung dari baris yang
         // sudah dimuat, dan tren satu query agregat berapa pun sesinya.
         $this->assertSame($dasar, $besar, 'Jumlah query tidak boleh tumbuh bersama data.');
+
+        // Yang menjaga dari N+1 adalah kesamaan di atas; plafon hanya mencegah
+        // jumlahnya merayap naik tanpa disadari (misalnya eager load yang selalu
+        // menyala). Terukur 4: pengguna, sesi, baris, tren. Pembagian tugas sama dengan StrengthTest.
+        $this->assertLessThanOrEqual(5, $dasar);
     }
 }

@@ -112,6 +112,10 @@ document.addEventListener('click', (event) => {
 
     // SameSite=Lax: kue tampilan, tidak pernah dipakai untuk otorisasi.
     // Setahun supaya pilihan pelatih tidak hilang di tengah musim.
+    // Secure hanya di HTTPS: kue Secure ditolak di server dev HTTP lokal dan
+    // fiturnya diam-diam berhenti bekerja di sana.
+    const aman = location.protocol === 'https:' ? '; Secure' : '';
+
     document.cookie = 'nav=' + (tutup ? 'tutup' : 'buka')
-        + '; path=/; max-age=31536000; SameSite=Lax';
+        + '; path=/; max-age=31536000; SameSite=Lax' + aman;
 });

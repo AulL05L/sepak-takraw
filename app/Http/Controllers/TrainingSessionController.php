@@ -41,7 +41,11 @@ class TrainingSessionController extends Controller
             ->orderByDesc('id')
             ->paginate(20);
 
-        return view('latihan.index', ['sesi' => $sesi]);
+        return view('latihan.index', [
+            'sesi' => $sesi,
+            // Hitungannya seluruh skuad; atlet tidak boleh melihat angka tentang atlet lain.
+            'bolehTim' => ! $pengguna->role->isAtlet(),
+        ]);
     }
 
     public function create(): View
@@ -101,6 +105,10 @@ class TrainingSessionController extends Controller
             'sesi' => $latihan,
             'partisipasi' => $partisipasi,
             'bolehTim' => $bolehTim,
+            // Satu baris nyata untuk kartu rumus: milik pembacanya sendiri bila atlet.
+            'contoh' => $partisipasi->first(
+                fn (SessionParticipation $p) => $p->attendance->countsAsPresent() && $p->rpe !== null && $p->load_au !== null,
+            ),
             'ringkas' => $bolehTim ? $this->ringkasSesi($latihan, $partisipasi) : null,
             'tren' => $bolehTim ? $this->trenBeban($latihan) : null,
         ]);
@@ -113,9 +121,12 @@ class TrainingSessionController extends Controller
      * Angka tingkat sesi, seluruhnya dihitung dari baris yang sudah dimuat —
      * tanpa satu query tambahan pun.
      *
-     * Beban memakai `load_au` tersimpan, bukan dihitung ulang di sini: ia
-     * snapshot saat menulis, sehingga sesi yang durasinya diubah belakangan
-     * tetap menampilkan angka yang dilihat pelatih saat itu.
+     * Beban memakai `load_au` tersimpan, bukan dihitung ulang di sini, karena
+     * `load_au` selalu sejalan dengan durasi sesi saat ini: model menghitung
+     * ulangnya pada setiap penyimpanan, dan mengubah durasi menyimpan ulang
+     * tiap baris yang mengirim kehadiran. Kartu rumus mencetak
+     * durasi × RPE = beban sebagai persamaan dan bergantung pada kesejalanan
+     * itu; kalau ada jalur tulis yang melewati model, persamaannya patah.
      *
      * @param  Collection<int, SessionParticipation>  $partisipasi
      * @return array<string, mixed>
@@ -144,8 +155,6 @@ class TrainingSessionController extends Controller
             ];
         }
 
-        $contoh = $denganRpe->first();
-
         return [
             'jumlah_baris' => $partisipasi->count(),
             'kehadiran' => $kehadiran,
@@ -157,13 +166,6 @@ class TrainingSessionController extends Controller
             'rerata_rpe' => $denganRpe->isEmpty() ? null : $denganRpe->avg('rpe'),
             'sebaran' => $sebaran,
             'puncak' => max(array_column($sebaran, 'jumlah')),
-            // Satu baris nyata untuk memperlihatkan rumusnya bekerja pada data ini.
-            'contoh' => $contoh === null ? null : [
-                'kode' => $contoh->athlete->code,
-                'rpe' => $contoh->rpe,
-                'menit' => $sesi->duration_minutes,
-                'beban' => $contoh->load_au,
-            ],
         ];
     }
 

@@ -32,7 +32,14 @@
                         </td>
                         <td>{{ $item->label }}</td>
                         <td>{{ $item->duration_minutes }} menit</td>
-                        <td>{{ $item->hadir_count }} dari {{ $item->participations_count }}</td>
+                        <td>
+                            @if ($bolehTim)
+                                {{ $item->hadir_count }} dari {{ $item->participations_count }}
+                            @else
+                                {{-- Kedua angka menghitung seluruh skuad; atlet tidak melihatnya (lihat show). --}}
+                                —
+                            @endif
+                        </td>
                     </tr>
                 @empty
                     <tr>

@@ -98,11 +98,19 @@ class NavigasiTest extends TestCase
      */
     public function test_tidak_ada_kue_lain_yang_dikecualikan(): void
     {
-        $middleware = app(\Illuminate\Cookie\Middleware\EncryptCookies::class);
+        $kelas = \Illuminate\Cookie\Middleware\EncryptCookies::class;
+        $middleware = app($kelas);
 
-        $this->assertFalse($middleware->isDisabled('laravel_session'));
-        $this->assertFalse($middleware->isDisabled('XSRF-TOKEN'));
-        $this->assertFalse($middleware->isDisabled('remember_web'));
+        // Daftarnya sendiri yang diperiksa, bukan beberapa nama yang kita
+        // duga ada di dalamnya: nama kue "ingat saya" Laravel memuat hash
+        // (remember_web_<hash>), jadi memeriksanya dengan nama tetap tidak
+        // pernah bisa gagal. Penambahan apa pun ke daftar harus menggagalkan ini.
+        $dikecualikan = array_merge(
+            (new \ReflectionProperty($kelas, 'except'))->getValue($middleware),
+            (new \ReflectionProperty($kelas, 'neverEncrypt'))->getValue(),
+        );
+
+        $this->assertSame(['nav'], array_values(array_unique($dikecualikan)));
     }
 
     public function test_tombol_lebar_menunjuk_ke_navigasinya(): void

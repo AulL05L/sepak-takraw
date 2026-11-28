@@ -44,6 +44,12 @@
 @layer base {
     html {
         background: var(--color-latar);
+        /*
+         * Kepala menempel setinggi --tinggi-kepala; tanpa ruang ini tiap
+         * tautan #jangkar menggulir judulnya ke bawah kepala dan tidak
+         * terlihat. Delapan piksel supaya judul tidak menempel di tepinya.
+         */
+        scroll-padding-top: calc(var(--tinggi-kepala) + 8px);
     }
 
     body {
@@ -1284,7 +1290,8 @@
         gap: 4px;
     }
 
-    .sp-laci-pemicu:focus-visible + .sp-kepala .sp-laci-tombol {
+    .sp-laci-pemicu:focus-visible + .sp-kepala .sp-laci-tombol,
+    .sp-laci-lebar:focus-visible {
         outline: 2px solid var(--color-latar);
         outline-offset: 2px;
     }
@@ -1939,10 +1946,15 @@
 
         /*
          * Sidebar ditutup atas permintaan pelatih, bukan karena lebarnya.
+         * Selektor kedua menyamai kekhususan aturan laci sempit
+         * (.sp-laci-pemicu:checked ...): kotak centang yang masih tercentang
+         * sejak layar sempit tidak hilang saat jendela dilebarkan, dan tanpa
+         * ini tombol tutup melapor berhasil sementara sidebarnya tak bergerak.
          * Keadaannya datang dari kue yang dirender server, jadi halaman
          * berikutnya langsung tampil benar tanpa berkedip.
          */
-        html[data-nav="tutup"] .sp-nav {
+        html[data-nav="tutup"] .sp-badan .sp-nav,
+        html[data-nav="tutup"] .sp-laci-pemicu:checked ~ .sp-badan .sp-nav {
             display: none;
         }
 
@@ -2189,6 +2201,216 @@
     .sp-catatan-angka {
         font-size: 12px;
     }
+
+    /*
+     * Tombol pindah antara dua layar ringkasan. Bukan tab: keduanya halaman
+     * sendiri dengan hak akses sendiri, dan hanya peran yang berhak atas keduanya
+     * yang melihatnya. Yang sedang terbuka ditandai aria-current, dan penandanya
+     * dibawa latar dan tebal huruf, bukan warna saja.
+     */
+    .sp-pindah {
+        display: inline-flex;
+        gap: 4px;
+        padding: 4px;
+        background: var(--color-kartu);
+        border: 1px solid var(--color-garis);
+        border-radius: var(--radius-kartu);
+    }
+
+    .sp-pindah-item {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 14px;
+        border-radius: var(--radius-sp);
+        color: var(--color-redup);
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    .sp-pindah-item:hover {
+        color: var(--color-teks);
+    }
+
+    .sp-pindah-item[aria-current="page"] {
+        background: var(--color-aksen);
+        color: var(--color-latar);
+        font-weight: 700;
+    }
+
+    /*
+     * Pemilih gerakan pada halaman kekuatan. Tautan, bukan tombol: pilihannya ikut
+     * di URL. Yang sedang terbuka ditandai latar dan tebal huruf selain warna,
+     * karena warna sendirian tidak terbaca semua orang.
+     */
+    .sp-pilih-gerakan {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .sp-pilih-gerakan-item {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 12px;
+        border: 1px solid var(--color-garis);
+        border-radius: var(--radius-sp);
+        background: var(--color-kartu);
+        color: var(--color-teks);
+        font-size: 13px;
+        text-decoration: none;
+    }
+
+    .sp-pilih-gerakan-item:hover {
+        border-color: var(--color-aksen);
+    }
+
+    .sp-pilih-gerakan-item[aria-current="true"] {
+        background: var(--color-aksen);
+        border-color: var(--color-aksen);
+        color: var(--color-latar);
+        font-weight: 700;
+    }
+
+    .sp-pilih-gerakan-tutup {
+        color: var(--color-redup);
+    }
+
+    /*
+     * Ringkasan sesi latihan.
+     *
+     * Batang di sini membantu memindai, bukan menjadi sumber angka: tiap batang
+     * punya angkanya sendiri di sebelahnya dan padanan teks untuk pembaca layar.
+     * Tingginya datang dari properti kustom --tinggi yang dihitung Blade, karena
+     * tinggi batang bergantung data dan tidak bisa ditulis sebagai kelas tetap.
+     */
+    .sp-ringkas-kartu {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    @media (min-width: 768px) {
+        .sp-ringkas-kartu {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+
+    .sp-nilai-besar {
+        margin: 6px 0 4px;
+        font-size: 30px;
+        font-weight: 800;
+        line-height: 1.1;
+        color: var(--color-teks);
+    }
+
+    .sp-nilai-besar .sp-redup {
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .sp-sebaran,
+    .sp-tren-sesi {
+        display: flex;
+        align-items: flex-end;
+        gap: 6px;
+        margin: 0;
+        padding: 12px;
+        list-style: none;
+        background: var(--color-kartu);
+        border: 1px solid var(--color-garis);
+        border-radius: var(--radius-kartu);
+    }
+
+    .sp-sebaran-kolom,
+    .sp-tren-kolom {
+        flex: 1 1 0;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .sp-sebaran-jumlah,
+    .sp-tren-nilai {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--color-teks);
+        min-height: 16px;
+    }
+
+    /* Beban antar sesi sering berdekatan; angkanya yang membedakan, bukan batangnya. */
+    .sp-tren-nilai {
+        font-size: 11px;
+        color: var(--color-redup);
+    }
+
+    .sp-tren-kolom[data-ini] .sp-tren-nilai {
+        color: var(--color-teks);
+    }
+
+    .sp-sebaran-batang,
+    .sp-tren-batang {
+        width: 100%;
+        /* Tinggi petak tetap supaya batang pendek tetap terbaca sebagai batang. */
+        height: 90px;
+        display: block;
+        position: relative;
+        background: var(--color-garis-samar);
+        border-radius: 3px;
+    }
+
+    .sp-sebaran-batang::after,
+    .sp-tren-batang::after {
+        content: "";
+        position: absolute;
+        inset: auto 0 0 0;
+        height: var(--tinggi, 0%);
+        background: var(--color-redup);
+        border-radius: 3px;
+    }
+
+    .sp-sebaran-batang[data-terisi]::after {
+        background: var(--color-aksen);
+    }
+
+    /* Sesi yang sedang dibuka dibedakan warna DAN tebal hurufnya. */
+    .sp-tren-kolom[data-ini] .sp-tren-batang::after {
+        background: var(--color-aksen);
+    }
+
+    .sp-tren-kolom[data-ini] .sp-tren-label {
+        color: var(--color-teks);
+        font-weight: 700;
+    }
+
+    .sp-sebaran-label,
+    .sp-tren-label {
+        font-size: 11px;
+        color: var(--color-redup);
+        white-space: nowrap;
+    }
+
+    /*
+     * Delapan label "19 Nov" selebar 34,8px tidak muat di kolom 32,5px pada
+     * 360px, jadi saling menyentuh. Di bawah 768px hanya angka tanggal yang
+     * tampil; bulannya ada di padanan teks dan daftar "Angka tiap sesi".
+     * Tanpa gulir mendatar: lantai 360px harus tetap berlaku.
+     */
+    @media (max-width: 767.98px) {
+        .sp-tren-bulan {
+            display: none;
+        }
+    }
+
+    .sp-rumus-baris {
+        margin: 8px 0;
+        font-size: 15px;
+        color: var(--color-teks);
+    }
 }
 
 /*
@@ -2227,199 +2449,3 @@
     }
 }
 
-/*
- * Tombol pindah antara dua layar ringkasan. Bukan tab: keduanya halaman
- * sendiri dengan hak akses sendiri, dan hanya peran yang berhak atas keduanya
- * yang melihatnya. Yang sedang terbuka ditandai aria-current, dan penandanya
- * dibawa latar dan tebal huruf, bukan warna saja.
- */
-.sp-pindah {
-    display: inline-flex;
-    gap: 4px;
-    padding: 4px;
-    background: var(--color-kartu);
-    border: 1px solid var(--color-garis);
-    border-radius: var(--radius-kartu);
-}
-
-.sp-pindah-item {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 14px;
-    border-radius: var(--radius-sp);
-    color: var(--color-redup);
-    font-size: 13px;
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.sp-pindah-item:hover {
-    color: var(--color-teks);
-}
-
-.sp-pindah-item[aria-current="page"] {
-    background: var(--color-aksen);
-    color: var(--color-latar);
-}
-
-/*
- * Pemilih gerakan pada halaman kekuatan. Tautan, bukan tombol: pilihannya ikut
- * di URL. Yang sedang terbuka ditandai latar dan tebal huruf selain warna,
- * karena warna sendirian tidak terbaca semua orang.
- */
-.sp-pilih-gerakan {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-.sp-pilih-gerakan-item {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 12px;
-    border: 1px solid var(--color-garis);
-    border-radius: var(--radius-sp);
-    background: var(--color-kartu);
-    color: var(--color-teks);
-    font-size: 13px;
-    text-decoration: none;
-}
-
-.sp-pilih-gerakan-item:hover {
-    border-color: var(--color-aksen);
-}
-
-.sp-pilih-gerakan-item[aria-current="true"] {
-    background: var(--color-aksen);
-    border-color: var(--color-aksen);
-    color: var(--color-latar);
-    font-weight: 700;
-}
-
-.sp-pilih-gerakan-tutup {
-    color: var(--color-redup);
-}
-
-/*
- * Ringkasan sesi latihan.
- *
- * Batang di sini membantu memindai, bukan menjadi sumber angka: tiap batang
- * punya angkanya sendiri di sebelahnya dan padanan teks untuk pembaca layar.
- * Tingginya datang dari properti kustom --tinggi yang dihitung Blade, karena
- * tinggi batang bergantung data dan tidak bisa ditulis sebagai kelas tetap.
- */
-.sp-ringkas-kartu {
-    display: grid;
-    gap: 12px;
-    grid-template-columns: minmax(0, 1fr);
-}
-
-@media (min-width: 768px) {
-    .sp-ringkas-kartu {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-}
-
-.sp-nilai-besar {
-    margin: 6px 0 4px;
-    font-size: 30px;
-    font-weight: 800;
-    line-height: 1.1;
-    color: var(--color-teks);
-}
-
-.sp-nilai-besar .sp-redup {
-    font-size: 15px;
-    font-weight: 600;
-}
-
-.sp-sebaran,
-.sp-tren-sesi {
-    display: flex;
-    align-items: flex-end;
-    gap: 6px;
-    margin: 0;
-    padding: 12px;
-    list-style: none;
-    background: var(--color-kartu);
-    border: 1px solid var(--color-garis);
-    border-radius: var(--radius-kartu);
-}
-
-.sp-sebaran-kolom,
-.sp-tren-kolom {
-    flex: 1 1 0;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-}
-
-.sp-sebaran-jumlah,
-.sp-tren-nilai {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--color-teks);
-    min-height: 16px;
-}
-
-/* Beban antar sesi sering berdekatan; angkanya yang membedakan, bukan batangnya. */
-.sp-tren-nilai {
-    font-size: 11px;
-    color: var(--color-redup);
-}
-
-.sp-tren-kolom[data-ini] .sp-tren-nilai {
-    color: var(--color-teks);
-}
-
-.sp-sebaran-batang,
-.sp-tren-batang {
-    width: 100%;
-    /* Tinggi petak tetap supaya batang pendek tetap terbaca sebagai batang. */
-    height: 90px;
-    display: block;
-    position: relative;
-    background: var(--color-garis-samar);
-    border-radius: 3px;
-}
-
-.sp-sebaran-batang::after,
-.sp-tren-batang::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 0 0;
-    height: var(--tinggi, 0%);
-    background: var(--color-redup);
-    border-radius: 3px;
-}
-
-.sp-sebaran-batang[data-terisi]::after {
-    background: var(--color-aksen);
-}
-
-/* Sesi yang sedang dibuka dibedakan warna DAN tebal hurufnya. */
-.sp-tren-kolom[data-ini] .sp-tren-batang::after {
-    background: var(--color-aksen);
-}
-
-.sp-tren-kolom[data-ini] .sp-tren-label {
-    color: var(--color-teks);
-    font-weight: 700;
-}
-
-.sp-sebaran-label,
-.sp-tren-label {
-    font-size: 11px;
-    color: var(--color-redup);
-    white-space: nowrap;
-}
-
-.sp-rumus-baris {
-    margin: 8px 0;
-    font-size: 15px;
-    color: var(--color-teks);
-}

@@ -40,18 +40,15 @@
         memeriksa rumusnya pada data yang sedang ia lihat, bukan pada contoh
         karangan.
     --}}
-    @php
-        $contohBaris = $partisipasi->first(fn ($p) => $p->rpe !== null && $p->load_au !== null);
-    @endphp
     <section class="sp-kartu sp-rumus mt-6" aria-labelledby="judul-rumus">
         <h2 id="judul-rumus" class="sp-kepala-bagian">Cara beban dihitung</h2>
         <p class="sp-rumus-baris"><strong>Beban (AU) = durasi sesi (menit) × RPE atlet</strong></p>
-        @if ($contohBaris !== null)
+        @if ($contoh !== null)
             <p class="sp-bantuan">
-                Dari sesi ini: {{ $contohBaris->athlete->code }} mengisi RPE {{ $contohBaris->rpe }},
+                Dari sesi ini: {{ $contoh->athlete->code }} mengisi RPE {{ $contoh->rpe }},
                 sesinya {{ $sesi->duration_minutes }} menit, jadi
-                {{ $sesi->duration_minutes }} × {{ $contohBaris->rpe }} =
-                <strong>{{ number_format($contohBaris->load_au, 0, ',', '.') }} AU</strong>.
+                {{ $sesi->duration_minutes }} × {{ $contoh->rpe }} =
+                <strong>{{ number_format($contoh->load_au, 0, ',', '.') }} AU</strong>.
             </p>
         @else
             <p class="sp-bantuan">

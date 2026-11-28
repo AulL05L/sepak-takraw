@@ -485,10 +485,10 @@ class StrengthTest extends TestCase
         $this->tujuhGerakan();
         $akun = User::factory()->role(Role::PelatihFisik)->create();
 
-        $hitung = function () use ($akun): int {
+        $hitung = function (array $query = []) use ($akun): int {
             DB::flushQueryLog();
             DB::enableQueryLog();
-            $this->actingAs($akun)->get(route('dasbor.kekuatan'))->assertOk();
+            $this->actingAs($akun)->get(route('dasbor.kekuatan', $query))->assertOk();
             $n = count(DB::getQueryLog());
             DB::disableQueryLog();
 
@@ -499,6 +499,7 @@ class StrengthTest extends TestCase
         $satu = $this->atlet('A01');
         $this->hasil($sesi, $satu, '1RM Squat', 100);
         $dasar = $hitung();
+        $dasarPeringkat = $hitung(['gerakan' => $this->kunci('1RM Squat')]);
 
         $lain = $this->sesi('2026-11-01');
         foreach (range(2, 25) as $n) {
@@ -519,6 +520,12 @@ class StrengthTest extends TestCase
         // Terukur 5: sesi, atlet, item, hasil tes sesi itu, antropometri sesi itu (spesifikasi 12).
         $this->assertSame($dasar, $hitung());
         $this->assertLessThanOrEqual(5, $dasar);
+
+        // Keadaan kedua: satu gerakan dibuka, jadi blok peringkat dirender.
+        // peringkat() bekerja dari larik di memori; ia tidak boleh menambah query.
+        $this->assertSame($dasar, $dasarPeringkat, 'Membuka peringkat tidak menambah query.');
+        $this->assertSame($dasarPeringkat, $hitung(['gerakan' => $this->kunci('1RM Squat')]));
+        $this->assertLessThanOrEqual(5, $dasarPeringkat);
     }
 
     // ---- Fix 4: penyebut kekuatan relatif harus terbaca di halaman yang mencetak rasionya ----
@@ -694,8 +701,8 @@ class StrengthTest extends TestCase
     public function test_tombol_tutup_hanya_muncul_saat_ada_yang_terpilih(): void
     {
         $this->tujuhGerakan();
-        // Tanpa satu atlet pun, halaman berhenti di "tidak ada atlet yang cocok"
-        // dan bagian peringkat tidak pernah dirender sama sekali.
+        // Tanpa gerakan terpilih bagian peringkat tidak dirender; tombol tutup
+        // hanya punya arti sesudah satu gerakan dibuka.
         $sesi = $this->sesi('2026-10-01');
         $a = $this->atlet('A01');
         $this->hasil($sesi, $a, '1RM Squat', 100);
@@ -709,8 +716,8 @@ class StrengthTest extends TestCase
     public function test_keterangan_cara_baca_hanya_muncul_bersama_tabelnya(): void
     {
         $this->tujuhGerakan();
-        // Tanpa satu atlet pun, halaman berhenti di "tidak ada atlet yang cocok"
-        // dan bagian peringkat tidak pernah dirender sama sekali.
+        // Tanpa gerakan terpilih tabel peringkat tidak dirender, jadi
+        // keterangan cara bacanya pun tidak boleh ada.
         $sesi = $this->sesi('2026-10-01');
         $a = $this->atlet('A01');
         $this->hasil($sesi, $a, '1RM Squat', 100);

@@ -8,6 +8,11 @@
      * baris akan salah, dan rerata skuad yang benar akan memberinya angka
      * tentang atlet lain.
      *
+     * Penyebut "dari N" dilabeli: N adalah jumlah BARIS kehadiran sesi ini,
+     * bukan skuad. Atlet yang masuk daftar setelah sesi dicatat tidak punya
+     * baris, jadi kalimat "seluruh skuad hadir" bisa dibantah dengan
+     * menghitung tabel di bawahnya; yang benar hanya "yang tercatat".
+     *
      * Tiap grafik di sini punya padanan teks. Batangnya hiasan yang membantu;
      * angkanya yang menjadi jawaban.
      */
@@ -21,7 +26,7 @@
     <div class="sp-ringkas-kartu mt-3">
         <div class="sp-kartu sp-kartu-angka">
             <span class="sp-kicker">Kehadiran</span>
-            <p class="sp-nilai-besar">{{ $ringkas['hadir'] }} <span class="sp-redup">dari {{ $ringkas['jumlah_baris'] }}</span></p>
+            <p class="sp-nilai-besar">{{ $ringkas['hadir'] }} <span class="sp-redup">dari {{ $ringkas['jumlah_baris'] }} atlet tercatat</span></p>
             @php
                 /*
                  * Dirangkai di PHP, bukan dengan $loop->last di Blade: yang
@@ -36,7 +41,7 @@
             @endphp
             <p class="sp-bantuan">
                 @if ($ringkas['hadir'] === $ringkas['jumlah_baris'])
-                    Seluruh skuad hadir.
+                    Semua atlet yang tercatat hadir.
                 @elseif ($tidakHadir !== '')
                     {{ $tidakHadir }}.
                 @endif
@@ -47,7 +52,7 @@
             <span class="sp-kicker">Beban sesi</span>
             <p class="sp-nilai-besar">{{ $f0((float) $ringkas['total_beban']) }} <span class="sp-redup">AU</span></p>
             <p class="sp-bantuan">
-                Rerata {{ $f0($ringkas['rerata_beban']) }} AU per atlet, dari
+                Rerata {{ $f1($ringkas['rerata_beban']) }} AU per atlet, dari
                 {{ $ringkas['terisi'] }} atlet yang RPE-nya sudah masuk.
             </p>
         </div>
@@ -77,11 +82,11 @@
         <ul class="sp-sebaran mt-3">
             @foreach ($ringkas['sebaran'] as $s)
                 <li class="sp-sebaran-kolom">
-                    <span class="sp-sebaran-jumlah">{{ $s['jumlah'] > 0 ? $s['jumlah'] : '' }}</span>
+                    <span class="sp-sebaran-jumlah" aria-hidden="true">{{ $s['jumlah'] > 0 ? $s['jumlah'] : '' }}</span>
                     <span class="sp-sebaran-batang"
                           style="--tinggi: {{ $ringkas['puncak'] > 0 ? round($s['jumlah'] / $ringkas['puncak'] * 100) : 0 }}%"
                           @if ($s['jumlah'] > 0) data-terisi @endif></span>
-                    <span class="sp-sebaran-label">{{ $s['rpe'] }}</span>
+                    <span class="sp-sebaran-label" aria-hidden="true">{{ $s['rpe'] }}</span>
                     <span class="sr-only">RPE {{ $s['rpe'] }}: {{ $s['jumlah'] }} atlet</span>
                 </li>
             @endforeach
@@ -107,10 +112,10 @@
                         karena beban nol memang berarti tidak berlatih, dan
                         memotong sumbu akan membesar-besarkan selisih kecil.
                     --}}
-                    <span class="sp-tren-nilai">{{ $b['rerata'] === null ? '—' : $f0($b['rerata']) }}</span>
+                    <span class="sp-tren-nilai" aria-hidden="true">{{ $b['rerata'] === null ? '—' : $f0($b['rerata']) }}</span>
                     <span class="sp-tren-batang"
                           style="--tinggi: {{ $b['rerata'] === null ? 0 : round($b['rerata'] / $tren['puncak'] * 100) }}%"></span>
-                    <span class="sp-tren-label">{{ $b['label'] }}</span>
+                    <span class="sp-tren-label" aria-hidden="true"><span class="sp-tren-hari">{{ $b['tanggal']->format('j') }}</span><span class="sp-tren-bulan"> {{ $b['tanggal']->translatedFormat('M') }}</span></span>
                     <span class="sr-only">
                         {{ $b['label'] }}: {{ $b['rerata'] === null ? 'belum ada beban' : $f0($b['rerata']).' AU rerata dari '.$b['n'].' atlet' }}@if ($b['ini']) , sesi ini @endif
                     </span>
