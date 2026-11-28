@@ -72,19 +72,29 @@
             @endcan
 
             @can('viewTeam', App\Models\TestResult::class)
-                <a href="/dasbor/ringkasan-tim" class="sp-nav-item"
-                   @if (request()->is('dasbor/ringkasan-tim')) aria-current="page" @endif>Ringkasan tim</a>
-            @endcan
-
-            @can('viewTeam', App\Models\TestResult::class)
                 <a href="/dasbor/kekuatan" class="sp-nav-item"
                    @if (request()->is('dasbor/kekuatan')) aria-current="page" @endif>Kekuatan</a>
             @endcan
 
-            @can('viewSummary', App\Models\ReadinessEntry::class)
-                <a href="/ringkasan" class="sp-nav-item"
-                   @if (request()->is('ringkasan')) aria-current="page" @endif>Ringkasan</a>
-            @endcan
+            {{--
+                Satu butir untuk DUA layar ringkasan, bukan dua butir.
+
+                Isinya tetap terpisah dan hak aksesnya tidak berubah: agregat
+                skuad terbuka untuk manajemen dan tertutup untuk pelatih
+                teknik; heatmap per atlet kebalikannya (CB-4). Yang digabung
+                hanya pintunya, dan tiap peran masuk ke layar yang memang
+                boleh ia lihat. Pelatih fisik — satu-satunya yang berhak atas
+                keduanya — mendarat di layar per atlet dan berpindah lewat
+                tombol di dalam halaman.
+            --}}
+            @php
+                $bolehRingkasanTim = auth()->user()->can('viewTeam', App\Models\TestResult::class);
+                $bolehRingkasanAgregat = auth()->user()->can('viewSummary', App\Models\ReadinessEntry::class);
+            @endphp
+            @if ($bolehRingkasanTim || $bolehRingkasanAgregat)
+                <a href="{{ $bolehRingkasanTim ? '/dasbor/ringkasan-tim' : '/ringkasan' }}" class="sp-nav-item"
+                   @if (request()->is('dasbor/ringkasan-tim') || request()->is('ringkasan')) aria-current="page" @endif>Ringkasan</a>
+            @endif
 
             @can('viewAny', App\Models\Athlete::class)
                 <a href="/atlet" class="sp-nav-item"

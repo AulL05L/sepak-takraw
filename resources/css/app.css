@@ -2226,3 +2226,39 @@
         break-inside: avoid;
     }
 }
+
+/*
+ * Tombol pindah antara dua layar ringkasan. Bukan tab: keduanya halaman
+ * sendiri dengan hak akses sendiri, dan hanya peran yang berhak atas keduanya
+ * yang melihatnya. Yang sedang terbuka ditandai aria-current, dan penandanya
+ * dibawa latar dan tebal huruf, bukan warna saja.
+ */
+.sp-pindah {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    background: var(--color-kartu);
+    border: 1px solid var(--color-garis);
+    border-radius: var(--radius-kartu);
+}
+
+.sp-pindah-item {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: var(--radius-sp);
+    color: var(--color-redup);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.sp-pindah-item:hover {
+    color: var(--color-teks);
+}
+
+.sp-pindah-item[aria-current="page"] {
+    background: var(--color-aksen);
+    color: var(--color-latar);
+}

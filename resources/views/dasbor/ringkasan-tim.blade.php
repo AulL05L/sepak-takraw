@@ -18,6 +18,9 @@
 @section('content')
     <span class="sp-kicker">Dasbor tim</span>
     <h1 class="sp-judul mt-1">Ringkasan tim</h1>
+
+    @include('dasbor._pindah-ringkasan')
+
     <p class="sp-bantuan">
         Seberapa dekat tiap atlet dengan benchmark pada satu sesi tes. Persen yang lebih besar selalu
         berarti lebih baik, termasuk Sprint 20 m dan T Test yang makin kecil makin baik: untuk dua item
