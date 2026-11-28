@@ -121,17 +121,28 @@ document.addEventListener('click', (event) => {
 });
 
 /**
- * Penyaring tabel ringkas di dasbor Biomotor.
+ * Penyaring tabel di dasbor: Biomotor, Ringkasan tim, dan Kekuatan.
  *
- * Dua sumbu yang bekerja bersamaan: arah perubahan (kartu hitungan di atas
- * tabel) dan kelompok biomotor (chip di bawahnya). Dalam satu sumbu, pilihan
- * bersifat "atau" -- menekan memburuk dan membaik menampilkan keduanya. Antar
- * sumbu bersifat "dan".
+ * Satu mekanisme untuk ketiganya, digerakkan atribut saja:
+ *
+ *   wilayah  <div data-saring-wilayah>            membungkus tombol dan tabel
+ *   tombol   <button data-saring="arah" data-nilai="membaik" aria-pressed>
+ *   tabel    <table data-saring-tabel="item">     nilainya kata benda barisnya
+ *   baris    <tr data-arah="membaik" data-tanda="merah|belum-diuji">
+ *
+ * Nama dimensi pada tombol (data-saring="arah") menunjuk atribut baris dengan
+ * nama yang sama (data-arah). Satu baris boleh memikul beberapa nilai dalam
+ * satu dimensi, dipisah garis tegak -- BUKAN spasi, karena nilainya sendiri
+ * boleh mengandung spasi, seperti kelompok biomotor "Leg Power".
+ *
+ * Dalam satu dimensi pilihan bersifat "atau": menekan memburuk dan membaik
+ * menampilkan keduanya. Antar dimensi bersifat "dan".
  *
  * Penyaringan terjadi di peramban, bukan lewat query string, karena seluruh
- * tujuh belas baris memang sudah dimuat dan dirender server. Memuat ulang
- * halaman hanya untuk menyembunyikan empat belas baris berarti menunggu tiga
- * query basis data demi sesuatu yang sudah ada di layar.
+ * baris memang sudah dimuat dan dirender server. Memuat ulang halaman hanya
+ * untuk menyembunyikan sebagian baris berarti menunggu query basis data demi
+ * sesuatu yang sudah ada di layar. Penyaring sesi, posisi, dan gender berbeda:
+ * yang itu mengubah data yang diambil, jadi tetap lewat formulir GET.
  *
  * Kalau berkas ini gagal dimuat, seluruh baris tetap terlihat dan tak satu
  * angka pun hilang; yang hilang cuma kemampuan menyaringnya. Karena itu pula
@@ -141,25 +152,39 @@ document.addEventListener('click', (event) => {
  * Di berkas terpisah, bukan atribut onclick, karena Content-Security-Policy
  * aplikasi memakai script-src 'self' dan memblokir handler inline.
  */
-const sepakSaringTabel = (bagian) => {
-    const tabel = bagian.querySelector('[data-tabel-ringkas]');
+const sepakSaringTabel = (wilayah) => {
+    const tabel = wilayah.querySelector('[data-saring-tabel]');
 
     if (!tabel) {
         return;
     }
 
-    const terpilih = (atribut) => [...bagian.querySelectorAll(`[${atribut}][aria-pressed="true"]`)]
-        .map((tombol) => tombol.getAttribute(atribut));
+    const pilihan = new Map();
 
-    const arah = terpilih('data-saring-arah');
-    const kelompok = terpilih('data-saring-biomotor');
+    wilayah.querySelectorAll('[data-saring][aria-pressed="true"]').forEach((tombol) => {
+        const dimensi = tombol.dataset.saring;
+
+        if (!pilihan.has(dimensi)) {
+            pilihan.set(dimensi, new Set());
+        }
+
+        pilihan.get(dimensi).add(tombol.dataset.nilai);
+    });
+
     const baris = [...tabel.querySelectorAll('tbody tr')];
 
     let tampil = 0;
 
     baris.forEach((tr) => {
-        const cocok = (arah.length === 0 || arah.includes(tr.dataset.arahItem))
-            && (kelompok.length === 0 || kelompok.includes(tr.dataset.biomotor));
+        let cocok = true;
+
+        pilihan.forEach((dicari, dimensi) => {
+            const dimiliki = (tr.dataset[dimensi] || '').split('|').filter(Boolean);
+
+            if (!dimiliki.some((nilai) => dicari.has(nilai))) {
+                cocok = false;
+            }
+        });
 
         tr.hidden = !cocok;
 
@@ -168,53 +193,43 @@ const sepakSaringTabel = (bagian) => {
         }
     });
 
-    const kosong = bagian.querySelector('[data-tabel-kosong]');
+    const kosong = wilayah.querySelector('[data-tabel-kosong]');
 
     if (kosong) {
         kosong.hidden = tampil !== 0;
     }
 
-    const hitung = bagian.querySelector('[data-saring-hitung]');
+    const hitung = wilayah.querySelector('[data-saring-hitung]');
 
     if (!hitung) {
         return;
     }
 
-    if (arah.length === 0 && kelompok.length === 0) {
-        hitung.textContent = `Menampilkan semua ${baris.length} item.`
-            + ' Tekan kartu hitungan atau nama kelompok untuk menyaring tabel.';
+    const benda = tabel.dataset.saringTabel || 'baris';
 
-        return;
-    }
-
-    hitung.textContent = `Menampilkan ${tampil} dari ${baris.length} item.`
-        + ' Tekan lagi tombol yang menyala untuk melepas penyaring.';
+    hitung.textContent = pilihan.size === 0
+        ? `Menampilkan semua ${baris.length} ${benda}. Tekan tombol hitungan di atas untuk menyaring tabel.`
+        : `Menampilkan ${tampil} dari ${baris.length} ${benda}. Tekan lagi tombol yang menyala untuk melepas penyaring.`;
 };
 
 document.addEventListener('click', (event) => {
-    const tombol = event.target.closest('[data-saring-arah], [data-saring-biomotor]');
+    const tombol = event.target.closest('[data-saring]');
 
     if (!tombol) {
         return;
     }
 
-    const bagian = tombol.closest('section');
+    const wilayah = tombol.closest('[data-saring-wilayah]');
 
-    if (!bagian) {
+    if (!wilayah) {
         return;
     }
 
     tombol.setAttribute('aria-pressed', tombol.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
 
-    sepakSaringTabel(bagian);
+    sepakSaringTabel(wilayah);
 });
 
 document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('[data-tabel-ringkas]').forEach((tabel) => {
-        const bagian = tabel.closest('section');
-
-        if (bagian) {
-            sepakSaringTabel(bagian);
-        }
-    });
+    document.querySelectorAll('[data-saring-wilayah]').forEach(sepakSaringTabel);
 });

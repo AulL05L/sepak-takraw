@@ -690,11 +690,11 @@ class BiomotorTest extends TestCase
 
         $respons = $this->buka()->assertOk();
 
-        $respons->assertSee('data-biomotor="Strength"', false)
-            ->assertSee('data-arah-item="membaik"', false)
-            ->assertSee('data-saring-biomotor="Strength"', false)
-            ->assertSee('data-saring-biomotor="Leg Power"', false)
-            ->assertSee('data-saring-arah="membaik"', false);
+        $respons->assertSee('data-kelompok="Strength"', false)
+            ->assertSee('data-arah="membaik"', false)
+            ->assertSee('data-nilai="Strength"', false)
+            ->assertSee('data-nilai="Leg Power"', false)
+            ->assertSee('data-saring="arah"', false);
         $this->assertSame(['Strength', 'Leg Power'], $respons->viewData('kelompok'));
     }
 
@@ -738,8 +738,8 @@ class BiomotorTest extends TestCase
         }
 
         $this->buka()->assertOk()
-            ->assertSee('data-saring-arah="membaik"', false)
-            ->assertDontSee('data-saring-arah="memburuk"', false)
+            ->assertSee('data-nilai="membaik"', false)
+            ->assertDontSee('data-nilai="memburuk"', false)
             ->assertDontSee('memburuk');
     }
 

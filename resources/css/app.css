@@ -838,7 +838,9 @@
     /* Baris yang disembunyikan penyaring. Tanpa aturan ini, display:table-row
        dari tabel mengalahkan atribut hidden dan penyaring tidak terlihat
        bekerja sama sekali. */
-    .sp-tabel-ringkas tbody tr[hidden] {
+    .sp-tabel-ringkas tbody tr[hidden],
+    .sp-heatmap tbody tr[hidden],
+    .sp-beban tbody tr[hidden] {
         display: none;
     }
 
@@ -2587,7 +2589,9 @@
         background: #ffffff;
     }
 
-    .sp-tabel-ringkas tbody tr[hidden] {
+    .sp-tabel-ringkas tbody tr[hidden],
+    .sp-heatmap tbody tr[hidden],
+    .sp-beban tbody tr[hidden] {
         display: table-row !important;
     }
 

@@ -123,6 +123,11 @@ class StrengthController extends Controller
             'kolom' => $kolom,
             'grup' => $this->grup($kolom),
             'beban' => $beban,
+            // Cacah per penanda, untuk label chip. Chip tanpa baris tidak dibuat.
+            'tandaHitung' => [
+                'ada-kosong' => count(array_filter($beban, fn (array $b) => $b['tanda'] === ['ada-kosong'])),
+                'lengkap' => count(array_filter($beban, fn (array $b) => $b['tanda'] === ['lengkap'])),
+            ],
             'gerakan' => $gerakan,
             'peringkat' => $terpilih === null
                 ? []
@@ -229,7 +234,17 @@ class StrengthController extends Controller
             $sel[$k['kunci']] = ['nilai' => $v, 'beban' => $v === null ? null : $v * $persen / 100];
         }
 
-        return ['atlet' => $atlet, 'sel' => $sel];
+        // Penanda baris untuk penyaring di peramban. Yang penting saat menyiapkan
+        // sesi angkat adalah siapa yang datanya bolong: barisnya tetap tercetak,
+        // tetapi sebagian kotaknya "belum diuji" dan pelatih tidak punya beban
+        // untuk diberikan. Penanda ini cuma membaca kotak yang sudah tampil.
+        $kosong = count(array_filter($sel, fn (array $x) => $x['beban'] === null));
+
+        return [
+            'atlet' => $atlet,
+            'sel' => $sel,
+            'tanda' => $kosong === 0 ? ['lengkap'] : ['ada-kosong'],
+        ];
     }
 
     /**

@@ -215,7 +215,42 @@ class TeamSummaryController extends Controller
             'jumlah_persen' => count($persen),
             'jumlah_merah' => count(array_filter($persen, fn (float $p) => Persentase::warna($p) === 'merah')),
             'diuji' => $punyaNilai || $bmi !== null,
+            'tanda' => $this->tanda(
+                $persen === [] ? null : array_sum($persen) / count($persen),
+                count(array_filter($persen, fn (float $p) => Persentase::warna($p) === 'merah')),
+                $punyaNilai || $bmi !== null,
+            ),
         ];
+    }
+
+    /**
+     * Penanda baris untuk penyaring di peramban. Bukan pengetahuan baru: tiap
+     * penanda membaca angka yang sudah tampil di barisnya sendiri, jadi apa pun
+     * yang disaring tetap bisa dicocokkan dengan mata di tabel yang sama.
+     *
+     * Satu baris boleh memikul lebih dari satu penanda -- atlet bisa sekaligus
+     * di atas benchmark dan punya satu sel merah -- dan itu memang maksudnya:
+     * rerata yang bagus tidak menghapus satu item yang jeblok.
+     *
+     * @return list<string>
+     */
+    private function tanda(?float $rerata, int $jumlahMerah, bool $diuji): array
+    {
+        $tanda = [];
+
+        if (! $diuji) {
+            $tanda[] = 'belum-diuji';
+        }
+
+        if ($rerata !== null && $rerata >= Persentase::SETARA) {
+            $tanda[] = 'di-atas';
+        }
+
+        if ($jumlahMerah > 0) {
+            $tanda[] = 'merah';
+        }
+
+        return $tanda;
     }
 
     /**
@@ -263,6 +298,10 @@ class TeamSummaryController extends Controller
             'di_atas' => count(array_filter($punya, fn (array $b) => $b['rerata'] >= Persentase::SETARA)),
             'sel_merah' => array_sum(array_column($punya, 'jumlah_merah')),
             'teratas' => $teratas,
+            // Cacah per penanda, untuk label chip penyaring. Chip tanpa baris
+            // tidak pernah dibuat, jadi angkanya selalu lebih dari nol.
+            'bermerah' => count($bermerah),
+            'belum_diuji' => count(array_filter($baris, fn (array $b) => ! $b['diuji'])),
         ];
     }
 }

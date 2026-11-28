@@ -56,7 +56,7 @@
             angka baru yang diperkenalkan di sini. Kartunya tetap di bawah untuk
             item yang ingin dilihat lebih dalam.
         --}}
-        <section class="sp-ikhtisar sp-hanya-lebar mt-6" aria-labelledby="ikhtisar-judul">
+        <section class="sp-ikhtisar sp-hanya-lebar mt-6" aria-labelledby="ikhtisar-judul" data-saring-wilayah>
             <h2 class="sp-kepala-bagian" id="ikhtisar-judul">Seluruh item, sesi terakhir</h2>
 
             {{--
@@ -74,7 +74,7 @@
                     @foreach ($kartuRingkas as $kunci => $r)
                         <li>
                             <button type="button" class="sp-ikhtisar-tombol"
-                                    data-saring-arah="{{ str_replace('_', '-', $kunci) }}" aria-pressed="false">
+                                    data-saring="arah" data-nilai="{{ str_replace('_', '-', $kunci) }}" aria-pressed="false">
                                 <span class="sp-ikhtisar-angka" data-arah="{{ str_replace('_', '-', $kunci) }}">{{ $ringkas[$kunci] }}</span>
                                 <span class="sp-ikhtisar-label">item {{ $r['kata'] }}</span>
                                 <span class="sp-ikhtisar-ket">{{ $r['ket'] }}</span>
@@ -87,7 +87,7 @@
             @if (count($kelompok) > 1)
                 <div class="sp-saring mt-3" role="group" aria-label="Saring menurut kelompok biomotor">
                     @foreach ($kelompok as $g)
-                        <button type="button" class="sp-chip" data-saring-biomotor="{{ $g }}" aria-pressed="false">{{ $g }}</button>
+                        <button type="button" class="sp-chip" data-saring="kelompok" data-nilai="{{ $g }}" aria-pressed="false">{{ $g }}</button>
                     @endforeach
                 </div>
             @endif
@@ -100,7 +100,7 @@
             --}}
             <p class="sp-saring-hitung" data-saring-hitung role="status" aria-live="polite"></p>
 
-            <table class="sp-tabel-ringkas mt-3" data-tabel-ringkas>
+            <table class="sp-tabel-ringkas mt-3" data-saring-tabel="item">
                 <thead>
                     <tr>
                         <th scope="col">Item</th>
@@ -111,7 +111,7 @@
                 </thead>
                 <tbody>
                     @foreach ($aktif as $k)
-                        <tr data-biomotor="{{ $k['biomotor'] }}" data-arah-item="{{ $k['arah_item'] ?? 'tanpa-pembanding' }}">
+                        <tr data-kelompok="{{ $k['biomotor'] }}" data-arah="{{ $k['arah_item'] ?? 'tanpa-pembanding' }}">
                             <th scope="row">
                                 <a href="#kartu-{{ $k['id'] }}">{{ $k['nama'] }}</a>
                                 <span>{{ $k['satuan'] }}</span>
@@ -189,7 +189,7 @@
                 </tbody>
             </table>
 
-            <p class="sp-tabel-kosong" data-tabel-kosong hidden>Tidak ada item yang cocok dengan penyaring itu.</p>
+            <p class="sp-tabel-kosong" data-tabel-kosong hidden>Tidak ada item dengan penanda itu.</p>
         </section>
 
         <h2 class="sp-kepala-bagian sp-hanya-lebar mt-8">Rincian tiap item</h2>

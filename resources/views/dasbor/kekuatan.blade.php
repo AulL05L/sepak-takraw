@@ -77,8 +77,32 @@
                     itu keputusan pelatih. Kotak "—" berarti atlet belum diuji pada gerakan itu, bukan beban nol.
                 </p>
 
+                @php
+                    $chip = array_filter([
+                        'ada-kosong' => ['label' => 'Ada kotak belum diuji', 'n' => $tandaHitung['ada-kosong']],
+                        'lengkap' => ['label' => 'Lengkap', 'n' => $tandaHitung['lengkap']],
+                    ], fn (array $c) => $c['n'] > 0);
+                @endphp
+
+                <div data-saring-wilayah>
+                {{--
+                    Chip ini menyaring baris yang sudah dimuat, di peramban.
+                    Berbeda dari penyaring sesi, posisi, gender, dan pemilih
+                    persen di atas, yang mengubah angka yang dihitung server
+                    dan karena itu tetap formulir GET yang bisa ditautkan.
+                --}}
+                @if (count($chip) > 1)
+                    <div class="sp-saring mt-3" role="group" aria-label="Saring baris atlet">
+                        @foreach ($chip as $kunci => $c)
+                            <button type="button" class="sp-chip" data-saring="tanda" data-nilai="{{ $kunci }}"
+                                    aria-pressed="false">{{ $c['label'] }} <span class="sp-redup">{{ $c['n'] }}</span></button>
+                        @endforeach
+                    </div>
+                    <p class="sp-saring-hitung" data-saring-hitung role="status" aria-live="polite"></p>
+                @endif
+
                 <div class="sp-kartu sp-gulung mt-3">
-                    <table class="sp-beban">
+                    <table class="sp-beban" data-saring-tabel="atlet">
                         <caption class="sr-only">Beban latihan pada {{ $persen }}% dari 1RM, satu baris per atlet, dalam kilogram</caption>
                         <thead>
                             <tr>
@@ -98,7 +122,7 @@
                         <tbody>
                             @foreach ($beban as $b)
                                 @php $atlet = $b['atlet']; @endphp
-                                <tr>
+                                <tr data-tanda="{{ implode('|', $b['tanda']) }}">
                                     <th scope="row" class="sp-beban-atlet">
                                         <a href="{{ route('athletes.detail', $atlet) }}" class="sp-heatmap-kode">{{ $atlet->code }}</a>
                                         <span class="sp-heatmap-meta">
@@ -123,6 +147,9 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                <p class="sp-tabel-kosong" data-tabel-kosong hidden>Tidak ada atlet dengan penanda itu.</p>
                 </div>
             </section>
 

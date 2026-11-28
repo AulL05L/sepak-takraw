@@ -896,4 +896,51 @@ class TeamSummaryTest extends TestCase
         $this->assertStringContainsString('2 atlet cocok dengan penyaring (Smash).', $dengan);
         $this->assertStringNotContainsString('2 atlet aktif', $dengan);
     }
+
+    // ---- Penyaring baris di peramban ----
+
+    /**
+     * Penanda baris tidak saling meniadakan. Atlet bisa sekaligus di atas
+     * benchmark dan punya sel merah, dan memang harus terbaca begitu: rerata
+     * yang bagus tidak menghapus satu item yang jeblok.
+     */
+    public function test_penanda_baris_menggabungkan_di_atas_benchmark_dan_sel_merah(): void
+    {
+        $this->sepuluhItem();
+        $sesi = $this->sesi('2026-10-01');
+
+        // Semua tepat di benchmark: rerata 100%, tidak ada sel merah.
+        $this->isiSemua($sesi, $this->atlet('A01'));
+
+        // Satu item jauh di atas (210 dari 70 = 300%) dan satu jauh di bawah
+        // (5 dari 28 = 17,9%, merah). Reratanya tetap di atas 100%.
+        $this->isiSemua($sesi, $this->atlet('A02'), ['Vertical jump' => 210.0, 'Sit and reach' => 5.0]);
+
+        // Tidak ikut tes sama sekali.
+        $this->atlet('A03');
+
+        $respons = $this->buka()->assertOk();
+
+        $this->assertSame(['di-atas'], $this->barisAtlet($respons, 'A01')['tanda']);
+        $this->assertSame(['di-atas', 'merah'], $this->barisAtlet($respons, 'A02')['tanda']);
+        $this->assertSame(['belum-diuji'], $this->barisAtlet($respons, 'A03')['tanda']);
+        $respons->assertSee('data-tanda="di-atas|merah"', false);
+    }
+
+    /**
+     * Chip hanya dibuat untuk penanda yang punya minimal satu atlet. Chip yang
+     * menyaring nol baris tidak berguna.
+     */
+    public function test_chip_penyaring_hanya_untuk_penanda_yang_ada(): void
+    {
+        $this->sepuluhItem();
+        $sesi = $this->sesi('2026-10-01');
+        $this->isiSemua($sesi, $this->atlet('A01'));
+
+        $respons = $this->buka()->assertOk();
+
+        $respons->assertSee('data-nilai="di-atas"', false)
+            ->assertDontSee('data-nilai="merah"', false)
+            ->assertDontSee('data-nilai="belum-diuji"', false);
+    }
 }

@@ -11,6 +11,15 @@
 
     $namaGender = ['L' => 'Putra', 'P' => 'Putri'];
 
+    // Chip penyaring baris. Hanya dibuat untuk penanda yang punya minimal satu
+    // atlet: chip yang menyaring nol baris tidak berguna, dan "punya sel merah"
+    // terpampang saat tidak ada satu pun sel merah cuma bikin orang mencari.
+    $chip = array_filter([
+        'merah' => ['label' => 'Punya sel merah', 'n' => $kartu['bermerah'] ?? 0],
+        'di-atas' => ['label' => 'Di atas benchmark', 'n' => $kartu['di_atas'] ?? 0],
+        'belum-diuji' => ['label' => 'Belum diuji', 'n' => $kartu['belum_diuji'] ?? 0],
+    ], fn (array $c) => $c['n'] > 0);
+
     $ada = $kartu['jumlah_atlet'] > 0;
     $keadaanPerhatian = ! $ada ? 'pokok' : ($kartu['teratas'] !== [] ? 'perhatian' : 'aman');
 @endphp
@@ -104,11 +113,28 @@
             belum bersumber pada rujukan. BMI tidak masuk ketiga kartu.
         </p>
 
+        <div data-saring-wilayah>
+        {{--
+            Chip ini menyaring baris yang SUDAH dimuat, di peramban. Berbeda
+            dari penyaring sesi, posisi, dan gender di atas, yang mengubah data
+            yang diambil server dan karena itu tetap formulir GET yang bisa
+            ditautkan.
+        --}}
+        @if ($baris !== [] && $chip !== [])
+            <div class="sp-saring mt-4" role="group" aria-label="Saring baris atlet">
+                @foreach ($chip as $kunci => $c)
+                    <button type="button" class="sp-chip" data-saring="tanda" data-nilai="{{ $kunci }}"
+                            aria-pressed="false">{{ $c['label'] }} <span class="sp-redup">{{ $c['n'] }}</span></button>
+                @endforeach
+            </div>
+            <p class="sp-saring-hitung" data-saring-hitung role="status" aria-live="polite"></p>
+        @endif
+
         @if ($baris === [])
             <p class="sp-pesan mt-6">Tidak ada atlet yang cocok dengan penyaring ini.</p>
         @else
             <section class="sp-kartu sp-gulung mt-6" aria-label="Heatmap benchmark per atlet">
-                <table class="sp-heatmap">
+                <table class="sp-heatmap" data-saring-tabel="atlet">
                     <thead>
                         <tr>
                             <th scope="col" rowspan="3" class="sp-heatmap-atlet">Atlet</th>
@@ -133,7 +159,7 @@
                     <tbody>
                         @foreach ($baris as $b)
                             @php $atlet = $b['atlet']; @endphp
-                            <tr>
+                            <tr data-tanda="{{ implode('|', $b['tanda']) }}">
                                 <th scope="row" class="sp-heatmap-atlet">
                                     <a href="{{ route('athletes.detail', $atlet) }}" class="sp-heatmap-kode">{{ $atlet->code }}</a>
                                     <span class="sp-heatmap-meta">
@@ -197,7 +223,10 @@
                     </tbody>
                 </table>
             </section>
+
+            <p class="sp-tabel-kosong" data-tabel-kosong hidden>Tidak ada atlet dengan penanda itu.</p>
         @endif
+        </div>
 
         <ul class="sp-legenda mt-4">
             <li><span aria-hidden="true">✓</span> hijau: {{ $f($ambangHijau, 0) }}% benchmark atau lebih</li>

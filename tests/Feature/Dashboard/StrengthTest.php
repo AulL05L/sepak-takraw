@@ -726,4 +726,59 @@ class StrengthTest extends TestCase
         $this->buka()->assertOk()->assertDontSee('Kekuatan relatif = 1RM ÷ berat badan');
         $this->buka(['gerakan' => $this->kunci('1RM Squat')])->assertOk()->assertSee('Kekuatan relatif = 1RM ÷ berat badan');
     }
+
+    // ---- Penyaring baris di peramban ----
+
+    /**
+     * Saat menyiapkan sesi angkat, yang dicari pelatih adalah atlet yang
+     * datanya bolong: barisnya tetap tercetak, tetapi sebagian kotaknya "belum
+     * diuji" dan tidak ada beban yang bisa diberikan.
+     */
+    public function test_penanda_baris_membedakan_data_lengkap_dan_bolong(): void
+    {
+        $this->tujuhGerakan();
+        $sesi = $this->sesi('2026-10-01');
+
+        $lengkap = $this->atlet('A01');
+        foreach ($this->item as $nama => $item) {
+            foreach ($item->isBilateral() ? ['kanan', 'kiri'] : [''] as $sisi) {
+                $this->hasil($sesi, $lengkap, $nama, 100.0, $sisi);
+            }
+        }
+
+        // Hanya satu gerakan terisi: tujuh kotak lainnya kosong.
+        $this->hasil($sesi, $this->atlet('A02'), '1RM Squat', 90.0);
+
+        $respons = $this->buka()->assertOk();
+
+        $this->assertSame(['lengkap'], $this->barisBeban($respons, 'A01')['tanda']);
+        $this->assertSame(['ada-kosong'], $this->barisBeban($respons, 'A02')['tanda']);
+        $this->assertSame(
+            ['ada-kosong' => 1, 'lengkap' => 1],
+            $respons->viewData('tandaHitung'),
+        );
+        $respons->assertSee('data-tanda="lengkap"', false)
+            ->assertSee('data-tanda="ada-kosong"', false)
+            ->assertSee('data-saring="tanda"', false);
+    }
+
+    /**
+     * Kalau seluruh atlet sama keadaannya, chip tidak dibuat sama sekali:
+     * menyaring ke "semua" dan "tidak ada" bukan pilihan yang berguna.
+     */
+    public function test_chip_tidak_dibuat_saat_seluruh_baris_sama(): void
+    {
+        $this->tujuhGerakan();
+        $sesi = $this->sesi('2026-10-01');
+        $this->hasil($sesi, $this->atlet('A01'), '1RM Squat', 90.0);
+        $this->hasil($sesi, $this->atlet('A02'), '1RM Squat', 95.0);
+
+        $respons = $this->buka()->assertOk();
+
+        $this->assertSame(
+            ['ada-kosong' => 2, 'lengkap' => 0],
+            $respons->viewData('tandaHitung'),
+        );
+        $respons->assertDontSee('data-saring="tanda"', false);
+    }
 }
