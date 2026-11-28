@@ -73,8 +73,17 @@ class BiomotorController extends Controller
             $kartu[] = $this->kartu($i, $data?->all() ?? [], $sesi);
         }
 
+        // Kelompok biomotor yang benar-benar ada di tabel, urut seperti tabelnya.
+        // Chip penyaring untuk kelompok tanpa baris tidak pernah dibuat.
+        $kelompok = array_values(array_unique(array_map(
+            fn (array $k) => $k['biomotor'],
+            array_filter($kartu, fn (array $k) => $k['aktif']),
+        )));
+
         return view('dasbor.biomotor', [
             'kartu' => $kartu,
+            'ringkas' => $this->ringkas($kartu),
+            'kelompok' => $kelompok,
             'sesi' => $sesi,
             'jumlahAtlet' => Athlete::query()->where('is_active', true)->count(),
             'ambang' => ManagementController::AMBANG_KELOMPOK,
@@ -133,6 +142,7 @@ class BiomotorController extends Controller
             'jumlah' => 0,
             'terakhir' => null,
             'perubahan' => null,
+            'arah_item' => null,
             'pasang' => array_fill_keys($sisi, 0),
             'posisi' => [],
             'grafik' => $this->grafik($item, $sisi, $sesi, $perSesi),
@@ -165,9 +175,65 @@ class BiomotorController extends Controller
                 array_map(fn ($k) => $perAtlet[$k][$sebelumnya['id']] ?? [], array_combine($sisi, $sisi)),
                 array_map(fn ($k) => $perAtlet[$k][$terakhir['id']] ?? [], array_combine($sisi, $sisi)),
             );
+            $kartu['arah_item'] = $this->arahItem($kartu['perubahan']);
         }
 
         return $kartu;
+    }
+
+    /**
+     * Satu arah untuk seluruh item, dipakai kartu ringkas dan penyaring.
+     *
+     * Pada item dua sisi, SISI TERBURUK yang menang: kanan membaik dan kiri
+     * memburuk dihitung memburuk. Alasannya praktis, bukan statistik — penyaring
+     * "memburuk" gunanya menemukan yang perlu ditangani, dan kaki kiri yang
+     * mundur tetap perlu ditangani walau kanannya maju. Aturan sebaliknya akan
+     * menyembunyikannya.
+     *
+     * Ini BUKAN skor gabungan lintas item (K-18): tidak ada nilai dari dua item
+     * berbeda yang pernah dijumlahkan atau dirata-ratakan di sini, hanya kata
+     * arah milik satu item yang sama.
+     *
+     * @param  array<string, array<string, mixed>>|null  $perubahan
+     */
+    private function arahItem(?array $perubahan): ?string
+    {
+        if ($perubahan === null || $perubahan === []) {
+            return null;
+        }
+
+        $arah = array_column($perubahan, 'arah');
+
+        return match (true) {
+            in_array('memburuk', $arah, true) => 'memburuk',
+            in_array('membaik', $arah, true) => 'membaik',
+            default => 'tetap',
+        };
+    }
+
+    /**
+     * Berapa item yang membaik, memburuk, tetap, dan belum punya pembanding.
+     *
+     * Hanya item aktif, karena hanya item aktif yang masuk tabel; angka di kartu
+     * ringkas harus bisa dihitung ulang dengan tangan dari baris yang terlihat.
+     * Item dihitung satu kali, bukan satu kali per sisi.
+     *
+     * @param  list<array<string, mixed>>  $kartu
+     * @return array{membaik: int, memburuk: int, tetap: int, tanpa_pembanding: int}
+     */
+    private function ringkas(array $kartu): array
+    {
+        $hitung = ['membaik' => 0, 'memburuk' => 0, 'tetap' => 0, 'tanpa_pembanding' => 0];
+
+        foreach ($kartu as $k) {
+            if (! $k['aktif']) {
+                continue;
+            }
+
+            $hitung[$k['arah_item'] ?? 'tanpa_pembanding']++;
+        }
+
+        return $hitung;
     }
 
     /**

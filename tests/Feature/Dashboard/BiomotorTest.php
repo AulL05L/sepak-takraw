@@ -425,8 +425,11 @@ class BiomotorTest extends TestCase
         $this->assertSame(32.0, $kartu['rerata']['kanan']);
         $this->assertSame(50.0, $kartu['rerata']['kiri']);
         $this->assertArrayNotHasKey('', $kartu['rerata']);
-        $this->assertSame(1, substr_count($respons->getContent(), '<polyline data-sisi="kanan"'));
-        $this->assertSame(1, substr_count($respons->getContent(), '<polyline data-sisi="kiri"'));
+        // Dua kali masing-masing: sparkline di tabel ringkas dan grafik di kartu,
+        // keduanya dari koordinat yang sama. Yang dijaga tetap sama: kanan dan
+        // kiri punya garisnya sendiri dan tidak pernah dirata-ratakan jadi satu.
+        $this->assertSame(2, substr_count($respons->getContent(), '<polyline data-sisi="kanan"'));
+        $this->assertSame(2, substr_count($respons->getContent(), '<polyline data-sisi="kiri"'));
         $this->assertSame('membaik', $kartu['perubahan']['kiri']['arah']);
     }
 
@@ -602,6 +605,142 @@ class BiomotorTest extends TestCase
             }
         }
         $this->assertSame(3, $this->hitungQuery());
+    }
+
+    /**
+     * Kartu ringkas di atas tabel. Angkanya harus bisa dihitung ulang dengan
+     * tangan: hitung saja kata berwarna di kolom "Sejak sesi sebelumnya".
+     */
+    public function test_kartu_ringkas_menghitung_item_menurut_arahnya(): void
+    {
+        $lompat = $this->item('Vertical jump');
+        $sprint = $this->item('Sprint 20 m', false, ['unit' => 'detik']);
+        $pushup = $this->item('Push up 1 menit', true, ['unit' => 'repetisi']);
+        $belum = $this->item('Bleep test', true, ['unit' => 'ml/kg/menit']);
+        $awal = $this->sesi('2026-09-01');
+        $akhir = $this->sesi('2026-10-01');
+
+        foreach (['A01', 'A02'] as $kode) {
+            $a = $this->atlet($kode);
+            $this->hasil($awal, $a, $lompat, 60);
+            $this->hasil($akhir, $a, $lompat, 70);
+            $this->hasil($awal, $a, $sprint, 3.30);
+            $this->hasil($akhir, $a, $sprint, 3.20);
+            $this->hasil($awal, $a, $pushup, 50);
+            $this->hasil($akhir, $a, $pushup, 40);
+            // Hanya ada di sesi terakhir: tidak punya pembanding.
+            $this->hasil($akhir, $a, $belum, 51);
+        }
+
+        $respons = $this->buka()->assertOk();
+
+        $this->assertSame(
+            ['membaik' => 2, 'memburuk' => 1, 'tetap' => 0, 'tanpa_pembanding' => 1],
+            $respons->viewData('ringkas'),
+        );
+        $respons->assertSee('item membaik')->assertSee('item memburuk')
+            ->assertSee('item belum berpembanding');
+    }
+
+    /**
+     * Item dua sisi: sisi terburuk yang menentukan. Kanan membaik dan kiri
+     * memburuk berarti item itu memburuk, supaya penyaring "memburuk" tidak
+     * pernah menyembunyikan sisi yang perlu dilihat pelatih.
+     */
+    public function test_item_dua_sisi_dihitung_memburuk_bila_satu_sisinya_memburuk(): void
+    {
+        $item = $this->item('1 Leg Balance', true, ['unit' => 'detik', 'is_bilateral' => true]);
+        $awal = $this->sesi('2026-09-01');
+        $akhir = $this->sesi('2026-10-01');
+
+        foreach (['A01', 'A02'] as $kode) {
+            $a = $this->atlet($kode);
+            $this->hasil($awal, $a, $item, 30, 'kanan');
+            $this->hasil($akhir, $a, $item, 38, 'kanan');
+            $this->hasil($awal, $a, $item, 30, 'kiri');
+            $this->hasil($akhir, $a, $item, 22, 'kiri');
+        }
+
+        $respons = $this->buka()->assertOk();
+
+        $this->assertSame('membaik', $this->kartu($respons, '1 Leg Balance')['perubahan']['kanan']['arah']);
+        $this->assertSame('memburuk', $this->kartu($respons, '1 Leg Balance')['perubahan']['kiri']['arah']);
+        $this->assertSame('memburuk', $this->kartu($respons, '1 Leg Balance')['arah_item']);
+        $this->assertSame(1, $respons->viewData('ringkas')['memburuk']);
+        $this->assertSame(0, $respons->viewData('ringkas')['membaik']);
+    }
+
+    /**
+     * Penyaring bekerja di peramban dengan menyembunyikan baris, jadi tiap baris
+     * harus membawa kelompok biomotor dan arahnya sendiri.
+     */
+    public function test_baris_tabel_membawa_penanda_kelompok_dan_arah(): void
+    {
+        $squat = $this->item('1RM Squat', true, ['unit' => 'kg', 'biomotor' => 'Strength']);
+        $lompat = $this->item('Vertical jump', true, ['biomotor' => 'Leg Power']);
+        $awal = $this->sesi('2026-09-01');
+        $akhir = $this->sesi('2026-10-01');
+        foreach (['A01', 'A02'] as $kode) {
+            $a = $this->atlet($kode);
+            $this->hasil($awal, $a, $squat, 88);
+            $this->hasil($akhir, $a, $squat, 92);
+            $this->hasil($awal, $a, $lompat, 60);
+            $this->hasil($akhir, $a, $lompat, 70);
+        }
+
+        $respons = $this->buka()->assertOk();
+
+        $respons->assertSee('data-biomotor="Strength"', false)
+            ->assertSee('data-arah-item="membaik"', false)
+            ->assertSee('data-saring-biomotor="Strength"', false)
+            ->assertSee('data-saring-biomotor="Leg Power"', false)
+            ->assertSee('data-saring-arah="membaik"', false);
+        $this->assertSame(['Strength', 'Leg Power'], $respons->viewData('kelompok'));
+    }
+
+    /**
+     * Sparkline di tiap baris memakai geometri yang sama persis dengan grafik
+     * kartunya: satu perhitungan, dua tempat tampil, tidak ada angka baru.
+     */
+    public function test_tiap_baris_tabel_punya_sparkline_tren(): void
+    {
+        $item = $this->item('Vertical jump');
+        foreach (['2026-09-01', '2026-10-01'] as $n => $tanggal) {
+            $sesi = $this->sesi($tanggal);
+            foreach (['A01', 'A02'] as $kode) {
+                $this->hasil($sesi, $this->atlet($kode.$n), $item, 60 + $n * 10);
+            }
+        }
+
+        $respons = $this->buka()->assertOk();
+
+        $kartu = $this->kartu($respons, 'Vertical jump');
+        $ruas = $kartu['grafik']['ruas'][''][0];
+        // Ruas yang sama muncul dua kali: sekali di tabel, sekali di kartu.
+        $respons->assertSee('sp-sparkline', false)
+            ->assertSeeInOrder(['sp-sparkline', $ruas], false);
+    }
+
+    /**
+     * Kartu ringkas dan chip hanya ada untuk arah yang benar-benar ada di tabel.
+     * Chip yang menyaring nol baris tidak berguna, dan kata "memburuk" di layar
+     * saat tidak ada satu pun item memburuk membuat pelatih mencari-cari.
+     */
+    public function test_kartu_ringkas_hanya_untuk_arah_yang_ada(): void
+    {
+        $item = $this->item('Vertical jump');
+        $awal = $this->sesi('2026-09-01');
+        $akhir = $this->sesi('2026-10-01');
+        foreach (['A01', 'A02'] as $kode) {
+            $a = $this->atlet($kode);
+            $this->hasil($awal, $a, $item, 60);
+            $this->hasil($akhir, $a, $item, 70);
+        }
+
+        $this->buka()->assertOk()
+            ->assertSee('data-saring-arah="membaik"', false)
+            ->assertDontSee('data-saring-arah="memburuk"', false)
+            ->assertDontSee('memburuk');
     }
 
     private function hitungQuery(): int

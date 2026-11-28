@@ -727,6 +727,138 @@
     }
 
     /*
+     * Kartu hitungan di atas tabel ringkas, sekaligus tombol penyaring.
+     *
+     * Bukan skor gabungan: tiap kartu cuma MENGHITUNG item, dan angkanya bisa
+     * dicek ulang dengan menghitung kata di kolom "Sejak sesi sebelumnya".
+     */
+    .sp-ikhtisar-kartu {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .sp-ikhtisar-tombol {
+        display: grid;
+        gap: 1px;
+        min-width: 150px;
+        min-height: 44px;
+        padding: 10px 14px;
+        text-align: left;
+        cursor: pointer;
+        background: var(--color-kartu);
+        border: 1px solid var(--color-garis);
+        border-radius: 10px;
+        color: var(--color-teks);
+        font: inherit;
+    }
+
+    .sp-ikhtisar-tombol:hover {
+        background: var(--color-sorot);
+    }
+
+    /* Keadaan tertekan tidak ditandai warna saja: garis tepinya menebal jadi
+       dua piksel dan latarnya terisi, supaya tetap terbaca tanpa membedakan
+       warna. aria-pressed membawa keadaan yang sama ke pembaca layar. */
+    .sp-ikhtisar-tombol[aria-pressed='true'],
+    .sp-chip[aria-pressed='true'] {
+        border-width: 2px;
+        border-color: var(--color-aksen);
+        background: var(--color-aksen-latar);
+    }
+
+    .sp-ikhtisar-angka {
+        font-size: 26px;
+        font-weight: 700;
+        line-height: 1.1;
+    }
+
+    .sp-ikhtisar-angka[data-arah='memburuk'] {
+        color: var(--color-galat);
+    }
+
+    .sp-ikhtisar-angka[data-arah='membaik'] {
+        color: var(--color-sukses);
+    }
+
+    .sp-ikhtisar-angka[data-arah='tetap'],
+    .sp-ikhtisar-angka[data-arah='tanpa-pembanding'] {
+        color: var(--color-redup);
+    }
+
+    .sp-ikhtisar-label {
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .sp-ikhtisar-ket {
+        font-size: 11px;
+        color: var(--color-redup);
+    }
+
+    /* Chip kelompok biomotor. */
+    .sp-saring {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .sp-chip {
+        min-height: 44px;
+        padding: 6px 14px;
+        cursor: pointer;
+        background: var(--color-kartu);
+        border: 1px solid var(--color-garis);
+        border-radius: 999px;
+        color: var(--color-teks);
+        font: inherit;
+        font-size: 13px;
+    }
+
+    .sp-chip:hover {
+        background: var(--color-sorot);
+    }
+
+    .sp-saring-hitung {
+        font-size: 12px;
+        color: var(--color-redup);
+        margin: 10px 0 0;
+        min-height: 1em;
+    }
+
+    .sp-tabel-kosong {
+        font-size: 13px;
+        color: var(--color-redup);
+        padding: 14px 0 0;
+    }
+
+    /* Baris yang disembunyikan penyaring. Tanpa aturan ini, display:table-row
+       dari tabel mengalahkan atribut hidden dan penyaring tidak terlihat
+       bekerja sama sekali. */
+    .sp-tabel-ringkas tbody tr[hidden] {
+        display: none;
+    }
+
+    /*
+     * Sparkline sebaris di dalam tabel. Memakai kelas garis dan titik yang sama
+     * dengan grafik kartu, jadi kalau warna seri berubah, keduanya ikut berubah
+     * bersama-sama.
+     */
+    .sp-sparkline-sel {
+        width: 1%;
+        padding-right: 18px;
+    }
+
+    .sp-sparkline {
+        width: 104px;
+        height: auto;
+        display: block;
+    }
+
+    /*
      * Disembunyikan di layar sempit, berikut judulnya.
      *
      * Gunanya tabel ini adalah melihat tujuh belas item sekaligus, dan layar
@@ -736,6 +868,7 @@
      */
     @media (max-width: 767px) {
         .sp-tabel-ringkas,
+        .sp-ikhtisar.sp-hanya-lebar,
         .sp-kepala-bagian.sp-hanya-lebar {
             display: none;
         }
@@ -2436,6 +2569,26 @@
     .sp-tombol,
     .sp-tautan-bahaya {
         display: none !important;
+    }
+
+    /* Penyaring tidak ikut tercetak: tombol di atas kertas tidak bisa ditekan,
+       dan kalimat petunjuknya jadi menyesatkan. Barisnya tercetak seluruhnya,
+       apa pun penyaring yang sedang menyala di layar. */
+    .sp-saring,
+    .sp-saring-hitung {
+        display: none !important;
+    }
+
+    /* Kartu hitungan tetap tercetak -- angkanya berguna di atas kertas -- tapi
+       tanpa penanda tertekan, yang di kertas tidak berarti apa-apa. */
+    .sp-ikhtisar-tombol[aria-pressed='true'] {
+        border-width: 1px;
+        border-color: #cccccc;
+        background: #ffffff;
+    }
+
+    .sp-tabel-ringkas tbody tr[hidden] {
+        display: table-row !important;
     }
 
     .sp-isi {
