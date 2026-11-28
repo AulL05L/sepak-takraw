@@ -28,7 +28,7 @@ class TestItemSeeder extends Seeder
     /**
      * [biomotor, nama, satuan, tipe hitung, bilateral, tinggi baik, target L, target P, aktif]
      *
-     * @return list<array{string, string, string, CalcType, bool, bool, int|null, int|null, bool}>
+     * @return list<array{string, string, string, CalcType, bool, bool, float|null, float|null, bool}>
      */
     private function items(): array
     {

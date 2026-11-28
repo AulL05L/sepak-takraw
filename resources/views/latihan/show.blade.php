@@ -27,6 +27,42 @@
         </div>
     @endif
 
+    @if ($bolehTim && $ringkas !== null)
+        @include('latihan._ringkas')
+    @endif
+
+    {{--
+        Rumusnya ditulis di layar, bukan disembunyikan di kode.
+
+        Aturan pokok sistem ini: tiap angka harus bisa dihitung ulang dengan
+        tangan dan hasilnya sama. Contohnya diambil dari baris NYATA di sesi
+        ini — milik pembacanya sendiri kalau ia atlet — jadi yang membaca bisa
+        memeriksa rumusnya pada data yang sedang ia lihat, bukan pada contoh
+        karangan.
+    --}}
+    <section class="sp-kartu sp-rumus mt-6" aria-labelledby="judul-rumus">
+        <h2 id="judul-rumus" class="sp-kepala-bagian">Cara beban dihitung</h2>
+        <p class="sp-rumus-baris"><strong>Beban (AU) = durasi sesi (menit) × RPE atlet</strong></p>
+        @if ($contoh !== null)
+            <p class="sp-bantuan">
+                Dari sesi ini: {{ $contoh->athlete->code }} mengisi RPE {{ $contoh->rpe }},
+                sesinya {{ $sesi->duration_minutes }} menit, jadi
+                {{ $sesi->duration_minutes }} × {{ $contoh->rpe }} =
+                <strong>{{ number_format($contoh->load_au, 0, ',', '.') }} AU</strong>.
+            </p>
+        @else
+            <p class="sp-bantuan">
+                Belum ada RPE yang masuk di sesi ini, jadi belum ada beban yang bisa dihitung.
+                Beban muncul begitu atlet yang hadir mengisi RPE-nya.
+            </p>
+        @endif
+        <p class="sp-bantuan">
+            AU singkatan dari <em>arbitrary unit</em>: satuan tanpa dimensi yang hanya berarti
+            dibandingkan dengan beban sesi lain pada atlet yang sama. Durasi dipakai apa adanya dari
+            sesi, bukan dari lama tiap atlet berlatih.
+        </p>
+    </section>
+
     <section class="sp-kartu sp-gulung mt-6">
         <table class="sp-tabel">
             <thead>

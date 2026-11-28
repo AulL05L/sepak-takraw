@@ -19,6 +19,21 @@ return Application::configure(basePath: dirname(__DIR__))
             SecurityHeaders::class,
         ]);
 
+        /*
+         * Kue 'nav' menyimpan satu hal: sidebar di layar lebar sedang dibuka
+         * atau ditutup. Ia DIKECUALIKAN dari enkripsi karena yang menulisnya
+         * JavaScript di browser dan yang membacanya Blade saat merender; kue
+         * terenkripsi tidak bisa ditulis dari sisi browser, dan tanpa dibaca
+         * server sidebarnya berkedip tiap pindah halaman.
+         *
+         * Aman dikecualikan justru karena isinya tidak bernilai: ia tidak
+         * pernah dipakai untuk otorisasi, tidak menyimpan identitas, dan satu-
+         * satunya akibat kalau seseorang memalsukannya adalah sidebar miliknya
+         * sendiri tertutup. Jangan tambahkan kue lain ke daftar ini tanpa
+         * alasan yang sama kuatnya.
+         */
+        $middleware->encryptCookies(except: ['nav']);
+
         $middleware->alias([
             'password.changed' => EnsurePasswordChanged::class,
         ]);

@@ -21,7 +21,17 @@
                     <th>Tanggal</th>
                     <th>Jenis</th>
                     <th>Durasi</th>
-                    <th>Hadir</th>
+                    {{--
+                        Kolom kehadiran dihilangkan untuk atlet, bukan diisi
+                        tanda hubung. Kedua angkanya menghitung seluruh skuad,
+                        jadi ia memang tidak boleh ia lihat (lihat layar sesi);
+                        tetapi satu kolom yang isinya "—" di setiap baris hanya
+                        memberi tahu bahwa ada sesuatu yang disembunyikan,
+                        sambil memakan lebar yang berharga di ponsel.
+                    --}}
+                    @if ($bolehTim)
+                        <th>Hadir</th>
+                    @endif
                 </tr>
             </thead>
             <tbody>
@@ -32,11 +42,13 @@
                         </td>
                         <td>{{ $item->label }}</td>
                         <td>{{ $item->duration_minutes }} menit</td>
-                        <td>{{ $item->hadir_count }} dari {{ $item->participations_count }}</td>
+                        @if ($bolehTim)
+                            <td>{{ $item->hadir_count }} dari {{ $item->participations_count }}</td>
+                        @endif
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="4" class="text-center text-redup">Belum ada sesi latihan.</td>
+                        <td colspan="{{ $bolehTim ? 4 : 3 }}" class="text-center text-redup">Belum ada sesi latihan.</td>
                     </tr>
                 @endforelse
             </tbody>

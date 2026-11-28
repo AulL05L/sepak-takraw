@@ -15,7 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * Item yang diganti klien tidak dihapus tetapi dinonaktifkan (is_active),
  * supaya hasil lamanya tetap terbaca. higher_is_better menentukan arah
- * perbaikan; target_l dan target_p opsional dan tidak ditampilkan (K-5).
+ * perbaikan; target_l dan target_p adalah benchmark klien per gender (K-25,
+ * membalik K-5), null bila belum ada acuan, dan dibaca lewat Persentase.
  *
  * Tipe hitung (calc_type) dan sifat bilateral adalah dua dimensi terpisah:
  * 1RM Leg Extension memakai Epley sekaligus diukur per sisi, sesuatu yang

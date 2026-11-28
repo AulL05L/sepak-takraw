@@ -18,6 +18,9 @@
 @section('content')
     <span class="sp-kicker">Ringkasan</span>
     <h1 class="sp-judul mt-1">Kondisi skuad</h1>
+
+    @include('dasbor._pindah-ringkasan')
+
     <p class="sp-bantuan">
         Gambaran skuad secara keseluruhan, {{ $tanggal->translatedFormat('l, j F Y') }}.
         Layar ini tidak memuat data per atlet. Setiap angka kelompok hanya tampil bila dihitung

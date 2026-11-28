@@ -46,6 +46,7 @@ class DatabaseSeeder extends Seeder
         // Data acuan, bukan data contoh: idempoten, jadi aman dan perlu jalan
         // di produksi. Harus di atas penjagaan di bawah.
         $this->call(TestItemSeeder::class);
+        $this->call(TestItemBenchmarkSeeder::class);
 
         if (app()->isProduction()) {
             throw new RuntimeException('Seeder data contoh tidak boleh dijalankan di produksi.');

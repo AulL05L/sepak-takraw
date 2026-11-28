@@ -178,6 +178,19 @@
         </div>
     </div>
 
+    {{-- Yang berubah dulu, karena itu yang pelatih tanyakan pertama; baru bentuk dan asimetri. --}}
+    @if ($catatan['dibandingkan'] > 0)
+        @include('atlet._catatan')
+    @endif
+
+    @if ($radar['sumbu'] !== [])
+        @include('atlet._radar')
+    @endif
+
+    @if ($asimetri !== [])
+        @include('atlet._asimetri')
+    @endif
+
     {{-- Hasil tes: satu item, satu grafik --}}
     <h2 class="sp-kepala-bagian mt-8">Hasil tes</h2>
     @if ($kartu === [])

@@ -408,6 +408,50 @@ class TrainingSessionTest extends TestCase
         $this->assertSame(720, $baru->load_au);
     }
 
+    /**
+     * Hitungan "hadir dari total" di daftar sesi mencakup seluruh skuad. Atlet
+     * hanya melihat sesinya sendiri, tetapi tidak boleh melihat angka tentang
+     * atlet lain di sesi itu: layar detail sudah menahannya, dan daftar tidak
+     * boleh membocorkannya satu klik sebelumnya.
+     */
+    public function test_atlet_tidak_melihat_hitungan_skuad_di_daftar_sesi(): void
+    {
+        $sesi = TrainingSession::factory()->create(['session_date' => '2026-11-23']);
+        $milikku = SessionParticipation::factory()->create([
+            'training_session_id' => $sesi->id,
+            'athlete_id' => Athlete::factory()->create()->id,
+            'attendance' => Attendance::Hadir,
+        ]);
+        foreach (range(1, 3) as $_) {
+            SessionParticipation::factory()->create([
+                'training_session_id' => $sesi->id,
+                'athlete_id' => Athlete::factory()->create()->id,
+                'attendance' => Attendance::Hadir,
+            ]);
+        }
+
+        $saya = User::factory()->role(Role::Atlet)->create(['athlete_id' => $milikku->athlete_id]);
+        $atlet = $this->actingAs($saya)->get('/latihan')->assertOk();
+        $atlet->assertDontSee('4 dari 4')->assertDontSee('dari 4');
+
+        /*
+         * Kolomnya hilang, bukan diisi tanda hubung. Satu kolom yang isinya
+         * "—" di setiap baris tetap memberi tahu bahwa ada yang disembunyikan,
+         * sambil memakan lebar yang berharga di ponsel.
+         */
+        $atlet->assertDontSee('<th>Hadir</th>', false);
+        $this->assertSame(
+            3,
+            substr_count(preg_split('/<tbody/', $atlet->getContent())[0], '<th>'),
+            'Daftar sesi untuk atlet punya tiga kolom: tanggal, jenis, durasi.',
+        );
+
+        // Pelatih tetap melihat keduanya.
+        $pelatih = $this->actingAs(User::factory()->role(Role::PelatihFisik)->create())->get('/latihan')->assertOk();
+        $pelatih->assertSee('4 dari 4');
+        $pelatih->assertSee('<th>Hadir</th>', false);
+    }
+
     public function test_pelatih_teknik_hanya_melihat(): void
     {
         $sesi = TrainingSession::factory()->create();
