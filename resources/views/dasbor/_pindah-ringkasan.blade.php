@@ -24,6 +24,6 @@
         <a href="{{ route('dasbor.ringkasan-tim') }}" class="sp-pindah-item"
            @if ($diTim) aria-current="page" @endif>Per atlet</a>
         <a href="{{ route('ringkasan') }}" class="sp-pindah-item"
-           @unless ($diTim) aria-current="page" @endunless>Agregat skuad</a>
+           @unless ($diTim) aria-current="page" @endunless>Ringkasan skuad</a>
     </nav>
 @endif

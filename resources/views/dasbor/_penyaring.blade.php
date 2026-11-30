@@ -23,7 +23,7 @@
     $namaPosisi = array_combine(\App\Models\Athlete::POSITIONS, array_map('ucfirst', \App\Models\Athlete::POSITIONS));
 @endphp
 
-<form method="get" action="{{ route($aksi) }}" class="sp-penyaring">
+<form method="get" action="{{ route($aksi) }}" class="sp-penyaring" data-kirim-otomatis>
     @foreach ($sembunyi as $nama => $nilai)
         <input type="hidden" name="{{ $nama }}" value="{{ $nilai }}">
     @endforeach
@@ -56,5 +56,5 @@
         </select>
     </div>
 
-    <button type="submit" class="sp-tombol sp-tombol-utama">Terapkan</button>
+    <button type="submit" class="sp-tombol sp-tombol-utama sp-penyaring-kirim">Terapkan</button>
 </form>

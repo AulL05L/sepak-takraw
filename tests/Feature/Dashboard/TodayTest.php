@@ -309,6 +309,60 @@ class TodayTest extends TestCase
         $this->buka(Role::PelatihFisik)->assertOk()->assertDontSee('Ambang warna masih sementara');
     }
 
+    public function test_hero_menghitung_yang_sudah_mengisi_dan_tombol_ingatkan(): void
+    {
+        $this->entri($this->atlet('A01'), ReadinessStatus::Merah);
+        $this->entri($this->atlet('A02'), ReadinessStatus::Hijau);
+        $this->atlet('A03');
+
+        $respons = $this->buka(Role::PelatihFisik)->assertOk();
+
+        $respons->assertSee('2 dari 3 atlet sudah mengisi hari ini');
+        $respons->assertSee('1 atlet berstatus merah.');
+        $respons->assertSee('1 atlet belum mengisi, jadi statusnya belum diketahui.');
+        $respons->assertSee('Ingatkan 1 atlet');
+        $respons->assertSee('data-salin="Pengingat kesiapan harian: A03 belum mengisi', false);
+        $respons->assertSee('href="#perlu-dilihat"', false);
+    }
+
+    public function test_tanpa_isian_hero_menunggu_data(): void
+    {
+        $this->atlet('A01');
+
+        $respons = $this->buka(Role::PelatihFisik)->assertOk();
+
+        $respons->assertSee('Menunggu data');
+        $respons->assertSee('0 dari 1 atlet sudah mengisi hari ini');
+        $respons->assertSee('href="#belum-mengisi"', false);
+        $respons->assertDontSee('id="perlu-dilihat"', false);
+    }
+
+    public function test_kartu_perhatian_menyebut_selisih_skor_dari_kemarin(): void
+    {
+        $a = $this->atlet('A01');
+        $this->entri($a, ReadinessStatus::Hijau, null, ['entry_date' => '2026-11-22', 'score' => 4.20]);
+        $this->entri($a, ReadinessStatus::Merah, null, ['score' => 3.40]);
+
+        $this->buka(Role::PelatihFisik)->assertOk()
+            ->assertSee('Skor turun 0,80 poin dari kemarin.')
+            ->assertSee('Buka profil A01');
+    }
+
+    public function test_tanpa_perhatian_beban_yang_menonjol_ditandai(): void
+    {
+        $tinggi = $this->atlet('A01');
+        $this->atlet('A02');
+        $this->atlet('A03');
+
+        $sesi = TrainingSession::factory()->create(['session_date' => '2026-11-23', 'duration_minutes' => 100]);
+        SessionParticipation::factory()->create(['training_session_id' => $sesi->id, 'athlete_id' => $tinggi->id, 'rpe' => 9]);
+
+        $this->buka(Role::PelatihFisik)->assertOk()
+            ->assertSee('Beban latihan 7 hari')
+            ->assertSee('Beban tinggi')
+            ->assertSee('Beban rendah');
+    }
+
     /**
      * Skuad dengan beban latihan dan keluhan, supaya N+1 pada beban (sesi),
      * pada entri, atau pada pengecekan hak keluhan per atlet ikut terhitung.

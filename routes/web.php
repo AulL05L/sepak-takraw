@@ -65,6 +65,7 @@ Route::middleware('auth')->group(function () {
 
         // Kekuatan: peringkat kekuatan relatif dan beban latihan menurut %1RM.
         Route::get('/dasbor/kekuatan', StrengthController::class)->name('dasbor.kekuatan');
+        Route::put('/dasbor/kekuatan/target', App\Http\Controllers\Dashboard\StrengthTargetController::class)->name('dasbor.kekuatan.target');
 
         // Ringkasan manajemen: agregat skuad, tanpa data per atlet (CB-4).
         Route::get('/ringkasan', ManagementController::class)->name('ringkasan');

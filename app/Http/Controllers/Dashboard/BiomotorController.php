@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Athlete;
 use App\Models\TestItem;
 use App\Models\TestResult;
+use App\Support\Benchmark\Persentase;
 use App\Support\Biomotor\Sparkline;
 use App\Support\Tests\PresisiNilai;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -29,10 +31,27 @@ class BiomotorController extends Controller
 {
     private const SISI_KAKI = ['kanan', 'kiri'];
 
-    public function __invoke(): View
+    /**
+     * Perubahan di bawah ambang ini (persen dari nilai pembanding) disebut
+     * stabil: selisih sekecil itu belum tentu berarti. Sementara, belum
+     * dikonfirmasi pelatih.
+     */
+    public const AMBANG_STABIL = 2.0;
+
+    /** Selisih kanan-kiri yang ditandai, sama dengan halaman Kekuatan. */
+    public const AMBANG_ASIMETRI = 10.0;
+
+    public function __invoke(Request $request): View
     {
         // Otorisasi sebelum satu baris pun dimuat.
         $this->authorize('viewTeam', TestResult::class);
+
+        // Penyaring: posisi dan gender mempersempit atlet; banding memilih sesi pembanding.
+        $posisi = $request->query('posisi');
+        $posisi = is_string($posisi) && in_array($posisi, Athlete::POSITIONS, true) ? $posisi : null;
+        $gender = $request->query('gender');
+        $gender = is_string($gender) && in_array($gender, ['L', 'P'], true) ? $gender : null;
+        $banding = $request->query('banding') === 'awal' ? 'awal' : 'sebelumnya';
 
         $item = TestItem::query()->orderByDesc('is_active')->orderBy('order')->get();
 
@@ -40,6 +59,8 @@ class BiomotorController extends Controller
             ->join('test_sessions as s', 's.id', '=', 'r.test_session_id')
             ->join('athletes as a', 'a.id', '=', 'r.athlete_id')
             ->where('a.is_active', true)
+            ->when($posisi !== null, fn ($q) => $q->where('a.position', $posisi))
+            ->when($gender !== null, fn ($q) => $q->where('a.gender', $gender))
             ->whereNotNull('r.value')
             ->orderBy('s.test_date')
             ->orderBy('s.id')
@@ -70,7 +91,7 @@ class BiomotorController extends Controller
                 continue;
             }
 
-            $kartu[] = $this->kartu($i, $data?->all() ?? [], $sesi);
+            $kartu[] = $this->kartu($i, $data?->all() ?? [], $sesi, $banding, $gender);
         }
 
         // Kelompok biomotor yang benar-benar ada di tabel, urut seperti tabelnya.
@@ -80,12 +101,30 @@ class BiomotorController extends Controller
             array_filter($kartu, fn (array $k) => $k['aktif']),
         )));
 
+        // Cakupan sesi terakhir dan sesi pembanding, untuk kalimat di bawah judul.
+        $sesiAkhir = $sesi === [] ? null : $sesi[count($sesi) - 1];
+        $sesiBanding = count($sesi) < 2 ? null : ($banding === 'awal' ? $sesi[0] : $sesi[count($sesi) - 2]);
+        $atletDi = fn (?array $s) => $s === null ? [] : $baris->where('test_session_id', $s['id'])->pluck('athlete_id')->unique()->all();
+
         return view('dasbor.biomotor', [
             'kartu' => $kartu,
             'ringkas' => $this->ringkas($kartu),
+            'status' => $this->ringkasStatus($kartu),
+            'posisi' => $posisi,
+            'gender' => $gender,
+            'banding' => $banding,
+            'sesiAkhir' => $sesiAkhir,
+            'sesiBanding' => $sesiBanding,
+            'nAkhir' => count($atletDi($sesiAkhir)),
+            'nKedua' => count(array_intersect($atletDi($sesiAkhir), $atletDi($sesiBanding))),
+            'ambangStabil' => self::AMBANG_STABIL,
+            'ambangAsimetri' => self::AMBANG_ASIMETRI,
             'kelompok' => $kelompok,
             'sesi' => $sesi,
-            'jumlahAtlet' => Athlete::query()->where('is_active', true)->count(),
+            'jumlahAtlet' => Athlete::query()->where('is_active', true)
+                ->when($posisi !== null, fn ($q) => $q->where('position', $posisi))
+                ->when($gender !== null, fn ($q) => $q->where('gender', $gender))
+                ->count(),
             'ambang' => ManagementController::AMBANG_KELOMPOK,
         ]);
     }
@@ -95,7 +134,7 @@ class BiomotorController extends Controller
      * @param  list<array{id: int, tanggal: Carbon, label: string}>  $sesi
      * @return array<string, mixed>
      */
-    private function kartu(TestItem $item, array $data, array $sesi): array
+    private function kartu(TestItem $item, array $data, array $sesi, string $banding = 'sebelumnya', ?string $gender = null): array
     {
         $sisi = $item->isBilateral() ? self::SISI_KAKI : [''];
         $desimal = PresisiNilai::desimal($item->unit);
@@ -133,6 +172,8 @@ class BiomotorController extends Controller
             'satuan' => $item->unit,
             'aktif' => $item->is_active,
             'tinggi_baik' => $item->higher_is_better,
+            // 1RM dihitung dari beban dan repetisi (Epley): estimasi, bukan pengukuran langsung.
+            'estimasi' => $item->calc_type === \App\Enums\CalcType::Epley,
             'bilateral' => $item->isBilateral(),
             'sisi' => $sisi,
             'desimal' => $desimal,
@@ -143,6 +184,9 @@ class BiomotorController extends Controller
             'terakhir' => null,
             'perubahan' => null,
             'arah_item' => null,
+            'status_item' => null,
+            'target' => null,
+            'asimetri' => null,
             'pasang' => array_fill_keys($sisi, 0),
             'posisi' => [],
             'grafik' => $this->grafik($item, $sisi, $sesi, $perSesi),
@@ -165,8 +209,26 @@ class BiomotorController extends Controller
         $kartu['jumlah'] = count(array_unique(array_map(fn ($d) => $d->athlete_id, $nilaiTerakhir)));
         $kartu['posisi'] = $this->perPosisi($nilaiTerakhir, $sisi);
 
+        // Persen dari target (benchmark) untuk rerata tim. Hanya bila targetnya
+        // satu angka untuk seluruh atlet yang tampil: target putra dan putri
+        // yang berbeda tidak bisa dibandingkan dengan satu rerata campuran.
+        $target = $gender !== null
+            ? Persentase::benchmark($item, $gender)
+            : ($item->target_l !== null && (float) $item->target_l === (float) ($item->target_p ?? $item->target_l) ? (float) $item->target_l : null);
+        if ($target !== null) {
+            foreach ($sisi as $k) {
+                $r = $kartu['rerata'][$k];
+                $kartu['target'][$k] = $r === null ? null : Persentase::banding($r, $target, $item->higher_is_better);
+            }
+        }
+
+        if ($item->isBilateral() && $kartu['rerata']['kanan'] !== null && $kartu['rerata']['kiri'] !== null) {
+            $lebihBesar = max($kartu['rerata']['kanan'], $kartu['rerata']['kiri']);
+            $kartu['asimetri'] = $lebihBesar > 0 ? abs($kartu['rerata']['kanan'] - $kartu['rerata']['kiri']) / $lebihBesar * 100 : null;
+        }
+
         if (count($sesiItem) >= 2) {
-            $sebelumnya = $sesiItem[count($sesiItem) - 2];
+            $sebelumnya = $banding === 'awal' ? $sesiItem[0] : $sesiItem[count($sesiItem) - 2];
             $kartu['sebelumnya'] = $sebelumnya;
             [$kartu['perubahan'], $kartu['pasang']] = $this->perubahan(
                 $item,
@@ -176,6 +238,7 @@ class BiomotorController extends Controller
                 array_map(fn ($k) => $perAtlet[$k][$terakhir['id']] ?? [], array_combine($sisi, $sisi)),
             );
             $kartu['arah_item'] = $this->arahItem($kartu['perubahan']);
+            $kartu['status_item'] = $this->statusItem($kartu['perubahan']);
         }
 
         return $kartu;
@@ -209,6 +272,48 @@ class BiomotorController extends Controller
             in_array('membaik', $arah, true) => 'membaik',
             default => 'tetap',
         };
+    }
+
+    /**
+     * Status satu item dengan ambang stabil: menurun bila ada sisi yang turun
+     * melewati ambang (sisi terburuk menang, seperti arahItem), membaik bila
+     * ada sisi yang naik melewati ambang, selain itu stabil.
+     *
+     * @param  array<string, array<string, mixed>>|null  $perubahan
+     */
+    private function statusItem(?array $perubahan): ?string
+    {
+        if ($perubahan === null || $perubahan === []) {
+            return null;
+        }
+
+        $status = array_column($perubahan, 'status');
+
+        return match (true) {
+            in_array('menurun', $status, true) => 'menurun',
+            in_array('membaik', $status, true) => 'membaik',
+            default => 'stabil',
+        };
+    }
+
+    /**
+     * Cacah item aktif per status (ambang stabil), plus nama item yang stabil
+     * untuk kalimat di kartunya.
+     *
+     * @param  list<array<string, mixed>>  $kartu
+     * @return array<string, mixed>
+     */
+    private function ringkasStatus(array $kartu): array
+    {
+        $hitung = ['membaik' => [], 'stabil' => [], 'menurun' => [], 'tanpa_pembanding' => []];
+
+        foreach ($kartu as $k) {
+            if ($k['aktif']) {
+                $hitung[$k['status_item'] ?? 'tanpa_pembanding'][] = $k['nama'];
+            }
+        }
+
+        return $hitung;
     }
 
     /**
@@ -279,7 +384,18 @@ class BiomotorController extends Controller
                 default => 'memburuk',
             };
 
-            $hasil[$k] = ['sebelumnya' => $lalu, 'selisih' => $selisih, 'naik' => $selisih > 0, 'arah' => $arah, 'pasang' => $pasang[$k]];
+            // Persen dari nilai pembanding, untuk ambang stabil 2%. Pembanding nol tidak punya persen.
+            $persen = $lalu == 0.0 ? null : $selisih / abs($lalu) * 100;
+            $status = match (true) {
+                $arah === 'tetap' || ($persen !== null && abs($persen) < self::AMBANG_STABIL) => 'stabil',
+                $arah === 'membaik' => 'membaik',
+                default => 'menurun',
+            };
+
+            $hasil[$k] = [
+                'sebelumnya' => $lalu, 'selisih' => $selisih, 'naik' => $selisih > 0, 'arah' => $arah,
+                'pasang' => $pasang[$k], 'persen' => $persen, 'status' => $status,
+            ];
         }
 
         return [$hasil === [] ? null : $hasil, $pasang];

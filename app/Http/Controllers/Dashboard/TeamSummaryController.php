@@ -60,32 +60,18 @@ class TeamSummaryController extends Controller
 
         $kolom = $this->kolom($berbenchmark->all());
 
-        $hasil = [];
-        $bmi = [];
-        if ($konteks->sesiId !== null && $konteks->atlet !== []) {
-            $idAtlet = array_map(fn (Athlete $a) => $a->id, $konteks->atlet);
-
-            foreach (DB::table('test_results')
-                ->where('test_session_id', $konteks->sesiId)
-                ->whereIn('athlete_id', $idAtlet)
-                ->whereIn('test_item_id', $berbenchmark->modelKeys())
-                ->whereNotNull('value')
-                ->get(['athlete_id', 'test_item_id', 'side', 'value']) as $r) {
-                $hasil[$r->athlete_id][$r->test_item_id][$r->side] = (float) $r->value;
-            }
-
-            foreach (DB::table('anthropometrics')
-                ->where('test_session_id', $konteks->sesiId)
-                ->whereIn('athlete_id', $idAtlet)
-                ->get(['athlete_id', 'bmi']) as $a) {
-                $bmi[$a->athlete_id] = (float) $a->bmi;
-            }
-        }
-
         $perId = $berbenchmark->keyBy('id')->all();
-        $baris = [];
-        foreach ($konteks->atlet as $atlet) {
-            $baris[] = $this->baris($atlet, $kolom, $perId, $hasil[$atlet->id] ?? [], $bmi[$atlet->id] ?? null);
+        $baris = $this->barisSesi($konteks->sesiId, $konteks->atlet, $kolom, $berbenchmark, $perId);
+
+        // Sesi sebelumnya (lebih tua satu langkah) untuk "dibanding Tes N".
+        // Dihitung dengan cara yang sama persis dari atlet yang sama, jadi
+        // selisihnya membandingkan apel dengan apel. Dua query tetap.
+        $posisiSesi = array_search($konteks->sesiId, array_column($konteks->sesiTersedia, 'id'), true);
+        $sesiLalu = $posisiSesi === false ? null : ($konteks->sesiTersedia[$posisiSesi + 1] ?? null);
+        $rerataLalu = null;
+        if ($sesiLalu !== null) {
+            $barisLalu = $this->barisSesi($sesiLalu['id'], $konteks->atlet, $kolom, $berbenchmark, $perId);
+            $rerataLalu = $this->kartu($barisLalu, count($kolom), $berbenchmark->count())['rerata_tim'];
         }
 
         return view('dasbor.ringkasan-tim', [
@@ -96,9 +82,52 @@ class TeamSummaryController extends Controller
             'baris' => $baris,
             'kartu' => $this->kartu($baris, count($kolom), $berbenchmark->count()),
             'tanpaAcuan' => $tanpaAcuan->pluck('name')->values()->all(),
+            'sesiLalu' => $sesiLalu,
+            'rerataLalu' => $rerataLalu,
             'ambangHijau' => Persentase::AMBANG_HIJAU,
             'ambangKuning' => Persentase::AMBANG_KUNING,
         ]);
+    }
+
+    /**
+     * Baris heatmap seluruh atlet pada satu sesi. Dua query tetap: hasil tes
+     * dan antropometri, berapa pun banyaknya atlet.
+     *
+     * @param  list<Athlete>  $atlet
+     * @param  list<array<string, mixed>>  $kolom
+     * @param  array<int, TestItem>  $perId
+     * @return list<array<string, mixed>>
+     */
+    private function barisSesi(?int $sesiId, array $atlet, array $kolom, $berbenchmark, array $perId): array
+    {
+        $hasil = [];
+        $bmi = [];
+        if ($sesiId !== null && $atlet !== []) {
+            $idAtlet = array_map(fn (Athlete $a) => $a->id, $atlet);
+
+            foreach (DB::table('test_results')
+                ->where('test_session_id', $sesiId)
+                ->whereIn('athlete_id', $idAtlet)
+                ->whereIn('test_item_id', $berbenchmark->modelKeys())
+                ->whereNotNull('value')
+                ->get(['athlete_id', 'test_item_id', 'side', 'value']) as $r) {
+                $hasil[$r->athlete_id][$r->test_item_id][$r->side] = (float) $r->value;
+            }
+
+            foreach (DB::table('anthropometrics')
+                ->where('test_session_id', $sesiId)
+                ->whereIn('athlete_id', $idAtlet)
+                ->get(['athlete_id', 'bmi']) as $a) {
+                $bmi[$a->athlete_id] = (float) $a->bmi;
+            }
+        }
+
+        $baris = [];
+        foreach ($atlet as $a) {
+            $baris[] = $this->baris($a, $kolom, $perId, $hasil[$a->id] ?? [], $bmi[$a->id] ?? null);
+        }
+
+        return $baris;
     }
 
     /**

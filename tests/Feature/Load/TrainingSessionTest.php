@@ -439,17 +439,17 @@ class TrainingSessionTest extends TestCase
          * "—" di setiap baris tetap memberi tahu bahwa ada yang disembunyikan,
          * sambil memakan lebar yang berharga di ponsel.
          */
-        $atlet->assertDontSee('<th>Hadir</th>', false);
+        $atlet->assertDontSee('>Hadir <span', false);
         $this->assertSame(
             3,
-            substr_count(preg_split('/<tbody/', $atlet->getContent())[0], '<th>'),
+            substr_count(preg_split('/<tbody/', $atlet->getContent())[0], '<th scope="col">'),
             'Daftar sesi untuk atlet punya tiga kolom: tanggal, jenis, durasi.',
         );
 
         // Pelatih tetap melihat keduanya.
         $pelatih = $this->actingAs(User::factory()->role(Role::PelatihFisik)->create())->get('/latihan')->assertOk();
         $pelatih->assertSee('4 dari 4');
-        $pelatih->assertSee('<th>Hadir</th>', false);
+        $pelatih->assertSee('>Hadir <span', false);
     }
 
     public function test_pelatih_teknik_hanya_melihat(): void

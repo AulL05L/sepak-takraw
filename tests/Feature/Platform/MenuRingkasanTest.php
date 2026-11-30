@@ -100,7 +100,7 @@ class MenuRingkasanTest extends TestCase
             $respons->assertOk();
             $respons->assertSee('Pilih tampilan ringkasan', false);
             $respons->assertSee('Per atlet');
-            $respons->assertSee('Agregat skuad');
+            $respons->assertSee('Ringkasan skuad');
         }
     }
 
@@ -111,7 +111,7 @@ class MenuRingkasanTest extends TestCase
         $respons->assertOk();
         // Tombol yang menuju layar yang akan memberinya 403 adalah jalan buntu.
         $respons->assertDontSee('Pilih tampilan ringkasan', false);
-        $respons->assertDontSee('Agregat skuad');
+        $respons->assertDontSee('Ringkasan skuad');
     }
 
     public function test_manajemen_tidak_melihat_tombol_pindah(): void

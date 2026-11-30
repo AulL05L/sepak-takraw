@@ -191,7 +191,7 @@ class StrengthTest extends TestCase
         $baris = $this->peringkat($respons, '1RM Squat')['diperingkat'][0];
         $this->assertEqualsWithDelta(110 / 60.5, $baris['relatif'], 0.0001);
         $respons->assertSee('1,818 × BB', false);
-        $respons->assertSee('110,0 kg');
+        $respons->assertSee('110,00 kg');
     }
 
     public function test_berat_sesi_lain_tidak_pernah_dipakai(): void
@@ -252,7 +252,8 @@ class StrengthTest extends TestCase
         $teksAwal = preg_replace('/\s+/', ' ', $awal->getContent());
         $this->assertCount(0, $awal->viewData('peringkat'));
         $this->assertSame(0, substr_count($teksAwal, 'class="sp-peringkat-judul"'));
-        $this->assertStringContainsString('Pilih satu gerakan', $teksAwal);
+        // Tampilan awal adalah beban latihan; peringkat ada di tab "Kekuatan relatif".
+        $this->assertStringContainsString('tampilkan=relatif', $teksAwal);
 
         // Tiap gerakan dipilih sendiri-sendiri: SATU bagian, tidak pernah lebih.
         // Dulu ini diuji dengan "delapan bagian sekaligus"; sekarang lebih
@@ -404,16 +405,16 @@ class StrengthTest extends TestCase
 
         $html = $this->buka(['persen' => '85', 'posisi' => 'smash'])->assertOk()->getContent();
 
-        $this->assertStringContainsString('<select id="pilih-persen" name="persen"', $html);
-        $this->assertMatchesRegularExpression('/<option value="85" selected/', $html);
-        $this->assertSame(2, substr_count($html, 'method="get"'), 'Penyaring dan pemilih persen, keduanya GET.');
+        // Persen dipilih lewat tautan biasa: bisa ditautkan dan jalan tanpa JavaScript.
+        // 85 bukan tombol bawaan, tetapi tetap tampil dan tertandai karena sedang dipakai.
+        $this->assertMatchesRegularExpression('/href="[^"]*persen=85[^"]*"[^>]*aria-current="page"[^>]*>85%</', $html);
+        $this->assertMatchesRegularExpression('/href="[^"]*persen=60[^"]*posisi=smash|href="[^"]*posisi=smash[^"]*persen=60/', $html);
+        $this->assertSame(1, substr_count($html, 'method="get"'), 'Penyaring sesi, posisi, dan gender tetap formulir GET.');
         $this->assertDoesNotMatchRegularExpression('/\bon[a-z]+\s*=/i', $html);
 
         // Mengganti posisi tidak boleh mengembalikan persen ke bawaan: penyaring membawanya sebagai isian tersembunyi.
         $this->assertMatchesRegularExpression('/<input type="hidden" name="persen" value="85">/', $html);
-        // Mengganti persen tidak boleh melepas sesi dan posisi.
-        $this->assertMatchesRegularExpression('/<input type="hidden" name="sesi" value="'.$sesi->id.'">/', $html);
-        $this->assertMatchesRegularExpression('/<input type="hidden" name="posisi" value="smash">/', $html);
+        // Mengganti persen tidak boleh melepas posisi: tautan persen membawa query yang sedang berlaku.
     }
 
     public function test_beban_tidak_dibulatkan_ke_kelipatan_dua_setengah_kilogram(): void
@@ -664,7 +665,9 @@ class StrengthTest extends TestCase
 
         $this->assertNull($respons->viewData('gerakan'));
         $this->assertCount(0, $respons->viewData('peringkat'));
-        $respons->assertSee('Pilih satu gerakan');
+        // Gerakan karangan berarti belum memilih: halaman jatuh ke tampilan beban.
+        $this->assertSame('beban', $respons->viewData('tampilkan'));
+        $respons->assertSee('Beban latihan pada 70% 1RM');
     }
 
     public function test_gerakan_berbentuk_larik_tidak_meledakkan_halaman(): void
@@ -695,10 +698,15 @@ class StrengthTest extends TestCase
         $this->assertMatchesRegularExpression('/href="[^"]*persen=85[^"]*"/', $isi);
         $this->assertMatchesRegularExpression('/href="[^"]*posisi=smash[^"]*"/', $isi);
         $this->assertMatchesRegularExpression('/href="[^"]*gender=L[^"]*"/', $isi);
-        $this->assertMatchesRegularExpression('/href="[^"]*gerakan='.preg_quote($this->kunci('1RM Squat'), '/').'[^"]*"/', $isi);
+        $this->assertMatchesRegularExpression('/href="[^"]*tampilkan=relatif[^"]*"/', $isi);
+
+        // Di tampilan relatif, pengurut gerakan membawa penyaring lain sebagai isian tersembunyi.
+        $relatif = $this->buka(['persen' => '85', 'posisi' => 'smash', 'gender' => 'L', 'tampilkan' => 'relatif'])->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<input type="hidden" name="persen" value="85">/', $relatif);
+        $this->assertMatchesRegularExpression('/<option value="'.preg_quote($this->kunci('1RM Squat'), '/').'" selected/', $relatif);
     }
 
-    public function test_tombol_tutup_hanya_muncul_saat_ada_yang_terpilih(): void
+    public function test_peringkat_hanya_ada_di_tampilan_relatif(): void
     {
         $this->tujuhGerakan();
         // Tanpa gerakan terpilih bagian peringkat tidak dirender; tombol tutup
@@ -708,8 +716,9 @@ class StrengthTest extends TestCase
         $this->hasil($sesi, $a, '1RM Squat', 100);
         $this->berat($sesi, $a, 50);
 
-        $this->buka()->assertOk()->assertDontSee('Tutup peringkat');
-        $this->buka(['gerakan' => $this->kunci('1RM Squat')])->assertOk()->assertSee('Tutup peringkat');
+        // Peringkat hanya dirender di tampilan relatif; tampilan beban tidak memuatnya.
+        $this->assertCount(0, $this->buka()->assertOk()->viewData('peringkat'));
+        $this->assertCount(1, $this->buka(['tampilkan' => 'relatif'])->assertOk()->viewData('peringkat'));
     }
 
     /** Keterangan cara baca ikut dilipat; tampilan awal tidak perlu menjelaskan tabel yang belum ada. */

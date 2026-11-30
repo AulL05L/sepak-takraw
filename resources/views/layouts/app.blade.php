@@ -61,73 +61,73 @@
 
     <div class="sp-badan">
         <nav id="nav-utama" class="sp-nav" aria-label="Navigasi utama">
-            @can('viewTeam', App\Models\ReadinessEntry::class)
-                <a href="/dasbor" class="sp-nav-item"
-                   @if (request()->is('dasbor')) aria-current="page" @endif>Hari ini</a>
-            @endcan
-
-            @can('viewTeam', App\Models\TestResult::class)
-                <a href="/dasbor/biomotor" class="sp-nav-item"
-                   @if (request()->is('dasbor/biomotor')) aria-current="page" @endif>Biomotor</a>
-            @endcan
-
-            @can('viewTeam', App\Models\TestResult::class)
-                <a href="/dasbor/kekuatan" class="sp-nav-item"
-                   @if (request()->is('dasbor/kekuatan')) aria-current="page" @endif>Kekuatan</a>
-            @endcan
-
             {{--
-                Satu butir untuk DUA layar ringkasan, bukan dua butir.
+                Menu dikelompokkan menurut maksud: PANTAU (dibuka tiap hari),
+                INPUT DATA (tempat mencatat), dan ANALISIS (dibuka sesekali).
+                Kelompok yang tidak punya satu butir pun untuk peran ini tidak
+                ditampilkan judulnya.
 
-                Isinya tetap terpisah dan hak aksesnya tidak berubah: agregat
-                skuad terbuka untuk manajemen dan tertutup untuk pelatih
-                teknik; heatmap per atlet kebalikannya (CB-4). Yang digabung
-                hanya pintunya, dan tiap peran masuk ke layar yang memang
-                boleh ia lihat. Pelatih fisik — satu-satunya yang berhak atas
-                keduanya — mendarat di layar per atlet dan berpindah lewat
-                tombol di dalam halaman.
+                "Ringkasan" adalah satu butir untuk DUA layar: hak aksesnya
+                tidak berubah, agregat skuad terbuka untuk manajemen dan
+                tertutup untuk pelatih teknik; heatmap per atlet kebalikannya
+                (CB-4). Tiap peran masuk ke layar yang memang boleh ia lihat.
             --}}
             @php
-                $bolehRingkasanTim = auth()->user()->can('viewTeam', App\Models\TestResult::class);
-                $bolehRingkasanAgregat = auth()->user()->can('viewSummary', App\Models\ReadinessEntry::class);
+                $u = auth()->user();
+                $bolehRingkasanTim = $u->can('viewTeam', App\Models\TestResult::class);
+                $bolehRingkasanAgregat = $u->can('viewSummary', App\Models\ReadinessEntry::class);
+
+                $kelompokNav = [
+                    'Pantau' => array_filter([
+                        $u->can('viewTeam', App\Models\ReadinessEntry::class)
+                            ? ['/dasbor', 'Hari ini', request()->is('dasbor')] : null,
+                        ($bolehRingkasanTim || $bolehRingkasanAgregat)
+                            ? [$bolehRingkasanTim ? '/dasbor/ringkasan-tim' : '/ringkasan', 'Ringkasan', request()->is('dasbor/ringkasan-tim') || request()->is('ringkasan')] : null,
+                        $u->can('viewAny', App\Models\Athlete::class)
+                            ? ['/atlet', 'Atlet', request()->is('atlet*')] : null,
+                    ]),
+                    'Input data' => array_filter([
+                        $u->can('viewAny', App\Models\ReadinessQuestionnaire::class)
+                            ? ['/kuesioner', 'Kuesioner', request()->is('kuesioner*')] : null,
+                        $u->can('viewAny', App\Models\TrainingSession::class)
+                            ? ['/latihan', 'Latihan', request()->is('latihan*')] : null,
+                        $u->can('viewAny', App\Models\TestSession::class)
+                            ? ['/tes', 'Tes', request()->is('tes*')] : null,
+                        $u->can('create', App\Models\ReadinessEntry::class)
+                            ? ['/readiness', 'Readiness', request()->is('readiness*')] : null,
+                    ]),
+                    'Analisis' => array_filter([
+                        $u->can('viewTeam', App\Models\TestResult::class)
+                            ? ['/dasbor/biomotor', 'Biomotor', request()->is('dasbor/biomotor')] : null,
+                        $u->can('viewTeam', App\Models\TestResult::class)
+                            ? ['/dasbor/kekuatan', 'Kekuatan', request()->is('dasbor/kekuatan')] : null,
+                    ]),
+                    'Akun' => array_filter([
+                        $u->role->isAtlet() && $u->athlete_id
+                            ? ['/atlet/'.$u->athlete_id, 'Data saya', request()->is('atlet/*')] : null,
+                        ['/ganti-sandi', 'Ganti sandi', request()->is('ganti-sandi')],
+                    ]),
+                ];
             @endphp
-            @if ($bolehRingkasanTim || $bolehRingkasanAgregat)
-                <a href="{{ $bolehRingkasanTim ? '/dasbor/ringkasan-tim' : '/ringkasan' }}" class="sp-nav-item"
-                   @if (request()->is('dasbor/ringkasan-tim') || request()->is('ringkasan')) aria-current="page" @endif>Ringkasan</a>
-            @endif
 
-            @can('viewAny', App\Models\Athlete::class)
-                <a href="/atlet" class="sp-nav-item"
-                   @if (request()->is('atlet*')) aria-current="page" @endif>Atlet</a>
-            @endcan
+            {{-- Merek di kepala sidebar. Logo dan ikon menu digambar CSS (data-ikon), bukan <svg> di HTML. --}}
+            <a href="{{ $u->homePath() }}" class="sp-nav-merek">
+                <span class="sp-nav-logo" aria-hidden="true"></span>
+                <span class="sp-nav-merek-teks">
+                    <strong>{{ config('app.name') }}</strong>
+                    <span>Sepak Takraw PPLM</span>
+                </span>
+            </a>
 
-            @can('viewAny', App\Models\ReadinessQuestionnaire::class)
-                <a href="/kuesioner" class="sp-nav-item"
-                   @if (request()->is('kuesioner*')) aria-current="page" @endif>Kuesioner</a>
-            @endcan
-
-            @can('viewAny', App\Models\TrainingSession::class)
-                <a href="/latihan" class="sp-nav-item"
-                   @if (request()->is('latihan*')) aria-current="page" @endif>Latihan</a>
-            @endcan
-
-            @can('viewAny', App\Models\TestSession::class)
-                <a href="/tes" class="sp-nav-item"
-                   @if (request()->is('tes*')) aria-current="page" @endif>Tes</a>
-            @endcan
-
-            @can('create', App\Models\ReadinessEntry::class)
-                <a href="/readiness" class="sp-nav-item"
-                   @if (request()->is('readiness*')) aria-current="page" @endif>Readiness</a>
-            @endcan
-
-            @if (auth()->user()->role->isAtlet() && auth()->user()->athlete_id)
-                <a href="/atlet/{{ auth()->user()->athlete_id }}" class="sp-nav-item"
-                   @if (request()->is('atlet/*')) aria-current="page" @endif>Data saya</a>
-            @endif
-
-            <a href="/ganti-sandi" class="sp-nav-item"
-               @if (request()->is('ganti-sandi')) aria-current="page" @endif>Ganti sandi</a>
+            @foreach ($kelompokNav as $judulKelompok => $butir)
+                @if ($butir !== [])
+                    <span class="sp-nav-kelompok" aria-hidden="true">{{ $judulKelompok }}</span>
+                    @foreach ($butir as [$href, $label, $aktif])
+                        <a href="{{ $href }}" class="sp-nav-item" data-ikon="{{ \Illuminate\Support\Str::slug($label) }}"
+                           @if ($aktif) aria-current="page" @endif>{{ $label }}</a>
+                    @endforeach
+                @endif
+            @endforeach
         </nav>
 
         <main class="sp-isi">

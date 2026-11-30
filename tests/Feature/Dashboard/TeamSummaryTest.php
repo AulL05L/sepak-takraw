@@ -204,7 +204,9 @@ class TeamSummaryTest extends TestCase
         $this->sepuluhItem();
         $this->isiSemua($this->sesi('2026-10-01'), $this->atlet('A01'));
 
-        $this->buka()->assertOk()->assertSee('12 nilai dari 10 item');
+        $respons = $this->buka()->assertOk()->assertSee('Dihitung dari 1 atlet.');
+        $this->assertSame(12, $respons->viewData('kartu')['jumlah_nilai']);
+        $this->assertSame(10, $respons->viewData('kartu')['jumlah_item']);
     }
 
     public function test_atlet_yang_tidak_ikut_sesi_tetap_punya_baris_bertanda_belum_diuji(): void
@@ -261,7 +263,8 @@ class TeamSummaryTest extends TestCase
         $kartu = $respons->viewData('kartu');
         $this->assertSame(1, $kartu['sel_merah']);
         $this->assertSame([['A01', 1]], array_map(fn (array $t) => [$t['atlet']->code, $t['merah']], $kartu['teratas']));
-        $respons->assertSee('1 sel merah dari 12 sel');
+        $respons->assertSee('◆ 1 dari 12 tes di bawah 75%');
+        $respons->assertSee('1 dari 12 hasil tes tim di bawah 75%');
     }
 
     /**
@@ -323,7 +326,8 @@ class TeamSummaryTest extends TestCase
         // Kartu 1: rerata atlet, lalu rerata atlet-atlet itu; semua 96 nilai terisi dari 8 atlet.
         $rerata = array_map(fn (array $p) => (array_sum($p) + 200) / 12, $sebaran);
         $this->assertEqualsWithDelta(array_sum($rerata) / 8, $kartu['rerata_tim'], 0.0001);
-        $respons->assertSee('96 nilai terisi dari 8 atlet');
+        $respons->assertSee('Dihitung dari 8 atlet.');
+        $this->assertSame(96, $kartu['nilai_terisi']);
 
         // Kartu 2: hanya A01 (tepat 100%); A05 punya sel 110% tetapi reratanya 90,8%.
         $this->assertSame(1, $kartu['di_atas']);
@@ -331,7 +335,7 @@ class TeamSummaryTest extends TestCase
 
         // Kartu 3: bukan "8 atlet merah", melainkan peringkat jumlah sel merah dan totalnya.
         $respons->assertDontSee('8 atlet merah');
-        $respons->assertSee('25 sel merah dari 96 sel');
+        $respons->assertSee('25 dari 96 hasil tes tim di bawah 75%');
         $this->assertSame(25, $kartu['sel_merah']);
         $this->assertSame(96, $kartu['nilai_terisi']);
         $this->assertSame(
@@ -339,7 +343,7 @@ class TeamSummaryTest extends TestCase
             array_map(fn (array $t) => [$t['atlet']->code, $t['merah']], $kartu['teratas']),
         );
 
-        preg_match('/aria-label="Perlu perhatian".*?<\/section>/s', $respons->getContent(), $bagian);
+        preg_match('/aria-labelledby="kartu-perlu-dicek".*?<\/section>/s', $respons->getContent(), $bagian);
         $teks = $bagian[0] ?? '';
         $this->assertSame(1, preg_match_all('/A06.*A08.*A04.*A05/s', $teks), 'Urutan peringkat di kartu salah.');
         foreach (['A01', 'A02', 'A03', 'A07'] as $tidak) {
@@ -355,7 +359,7 @@ class TeamSummaryTest extends TestCase
         $respons = $this->buka()->assertOk();
 
         $this->assertSame([], $respons->viewData('kartu')['teratas']);
-        $respons->assertSee('0 sel merah dari 12 sel');
+        $respons->assertSee('Tidak ada tes di bawah 75%');
     }
 
     public function test_kartu_rerata_menyebut_nilai_yang_benar_benar_terisi(): void
@@ -370,7 +374,7 @@ class TeamSummaryTest extends TestCase
         $respons = $this->buka()->assertOk();
 
         // Struktur tetap "12 nilai dari 10 item", tetapi rerata hanya memakai dua nilai dari satu atlet.
-        $respons->assertSee('12 nilai dari 10 item, 2 nilai terisi dari 1 atlet');
+        $respons->assertSee('Dihitung dari 1 atlet.')->assertSee('1 atlet belum punya data.');
         $this->assertSame(2, $respons->viewData('kartu')['nilai_terisi']);
     }
 
@@ -440,7 +444,7 @@ class TeamSummaryTest extends TestCase
         $this->assertSame(0, $kartu['sel_merah']);
         $this->assertSame([], $kartu['teratas']);
         $this->assertSame(1, $kartu['di_atas']);
-        $respons->assertSee('BMI tidak masuk ketiga kartu');
+        $respons->assertSee('BMI hanya informasi dan tidak masuk rerata');
     }
 
     public function test_atlet_yang_hanya_punya_bmi_tidak_dihitung_di_penyebut_kartu(): void
@@ -720,9 +724,12 @@ class TeamSummaryTest extends TestCase
         $sesi = $this->sesi('2026-10-01');
         $satu = $this->atlet('A01');
         $this->hasil($sesi, $satu, 'Vertical jump', 70);
+        // Dua sesi sejak awal: sesi terbaru selalu punya sesi pembanding, jadi
+        // kedua pengukuran memakai jalur query yang sama.
+        $sesiLain = $this->sesi('2026-11-01');
+        $this->hasil($sesiLain, $satu, 'Vertical jump', 72);
         $dasar = $hitung();
 
-        $sesiLain = $this->sesi('2026-11-01');
         foreach (range(2, 25) as $n) {
             $atlet = $this->atlet('A'.str_pad((string) $n, 2, '0', STR_PAD_LEFT), $n % 2 ? 'umpan' : 'tekong', $n % 3 === 0 ? null : 'P');
             $this->isiSemua($sesi, $atlet);
@@ -738,7 +745,9 @@ class TeamSummaryTest extends TestCase
         // sesi itu, dan antropometri sesi itu. Tidak ada query pengguna: actingAs
         // memasang pengguna tanpa membaca basis data.
         $this->assertSame($dasar, $hitung());
-        $this->assertLessThanOrEqual(5, $dasar);
+        // Revisi tampilan menambah dua query tetap untuk sesi sebelumnya
+        // (hasil tes dan antropometri), demi kalimat "dibanding Tes N".
+        $this->assertLessThanOrEqual(7, $dasar);
     }
 
     // ---- Warna bukan satu-satunya pembawa makna (anti-goal 5) ----
@@ -755,8 +764,8 @@ class TeamSummaryTest extends TestCase
         $html = $this->buka()->assertOk()->getContent();
 
         preg_match_all('/<td class="sp-sel"[^>]*>(.*?)<\/td>/s', $html, $sel);
-        // 3 atlet x 13 kolom.
-        $this->assertCount(39, $sel[1]);
+        // 3 atlet x 12 kolom. BMI kini kolom info tersendiri, bukan sel berwarna.
+        $this->assertCount(36, $sel[1]);
 
         foreach ($sel[1] as $isi) {
             $teks = trim(preg_replace('/\s+/', ' ', strip_tags($isi)));
@@ -783,7 +792,7 @@ class TeamSummaryTest extends TestCase
         $this->isiSemua($this->sesi('2026-10-01'), $this->atlet('A01'));
 
         $this->buka()->assertOk()
-            ->assertSee('belum berujukan')
+            ->assertSee('Ambang masih sementara')
             ->assertSee('90%')
             ->assertSee('75%');
     }
@@ -799,7 +808,7 @@ class TeamSummaryTest extends TestCase
         $respons = $this->buka()->assertOk();
 
         $respons->assertSee('7 item 1RM');
-        $respons->assertSee('belum ada acuan');
+        $respons->assertSee('belum punya target');
         $respons->assertSee('1RM Squat');
         // Tidak menjadi kolom: kolomnya tetap dua belas.
         $this->assertCount(12, $respons->viewData('kolom'));
@@ -889,11 +898,11 @@ class TeamSummaryTest extends TestCase
         }
 
         $tanpa = preg_replace('/\s+/', ' ', strip_tags($this->buka()->assertOk()->getContent()));
-        $this->assertStringContainsString('3 atlet aktif.', $tanpa);
+        $this->assertStringContainsString('3 atlet aktif &middot;', $tanpa);
         $this->assertStringNotContainsString('cocok dengan penyaring', $tanpa);
 
         $dengan = preg_replace('/\s+/', ' ', strip_tags($this->buka(['posisi' => 'smash'])->assertOk()->getContent()));
-        $this->assertStringContainsString('2 atlet cocok dengan penyaring (Smash).', $dengan);
+        $this->assertStringContainsString('2 atlet cocok dengan penyaring (Smash) &middot;', $dengan);
         $this->assertStringNotContainsString('2 atlet aktif', $dengan);
     }
 
@@ -939,8 +948,8 @@ class TeamSummaryTest extends TestCase
 
         $respons = $this->buka()->assertOk();
 
-        $respons->assertSee('data-nilai="di-atas"', false)
-            ->assertDontSee('data-nilai="merah"', false)
+        // Tidak ada tes di bawah ambang: tombol "Hanya yang punya ✕" tidak dibuat.
+        $respons->assertDontSee('data-nilai="merah"', false)
             ->assertDontSee('data-nilai="belum-diuji"', false);
     }
 }

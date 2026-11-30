@@ -638,8 +638,11 @@ class BiomotorTest extends TestCase
             ['membaik' => 2, 'memburuk' => 1, 'tetap' => 0, 'tanpa_pembanding' => 1],
             $respons->viewData('ringkas'),
         );
-        $respons->assertSee('item membaik')->assertSee('item memburuk')
-            ->assertSee('item belum berpembanding');
+        // Kartu memakai ambang stabil 2%: lompat +16,7% dan sprint -3% membaik, push up -20% menurun.
+        $status = $respons->viewData('status');
+        $this->assertSame(['membaik' => 2, 'stabil' => 0, 'menurun' => 1, 'tanpa_pembanding' => 1], array_map('count', $status));
+        $respons->assertSee('↑ 2 item')->assertSee('↓ 1 item')
+            ->assertSee('1 item belum punya pembanding');
     }
 
     /**
@@ -694,7 +697,7 @@ class BiomotorTest extends TestCase
             ->assertSee('data-arah="membaik"', false)
             ->assertSee('data-nilai="Strength"', false)
             ->assertSee('data-nilai="Leg Power"', false)
-            ->assertSee('data-saring="arah"', false);
+            ->assertSee('data-saring="status"', false);
         $this->assertSame(['Strength', 'Leg Power'], $respons->viewData('kelompok'));
     }
 
@@ -738,8 +741,9 @@ class BiomotorTest extends TestCase
         }
 
         $this->buka()->assertOk()
-            ->assertSee('data-nilai="membaik"', false)
-            ->assertDontSee('data-nilai="memburuk"', false)
+            // Kartu "Menurun" tetap tampil dengan 0 item tetapi tidak bisa ditekan.
+            ->assertSee('data-nilai="naik"', false)
+            ->assertSee('data-nilai="turun" aria-pressed="false" disabled', false)
             ->assertDontSee('memburuk');
     }
 

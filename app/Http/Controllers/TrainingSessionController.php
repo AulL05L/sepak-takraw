@@ -12,6 +12,7 @@ use App\Models\SessionParticipation;
 use App\Models\TrainingSession;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
 
@@ -22,30 +23,116 @@ use Illuminate\Support\Collection;
  */
 class TrainingSessionController extends Controller
 {
-    public function index(): View
+    /** Pilihan periode daftar sesi: kunci query => jumlah hari (null = semua). */
+    private const PERIODE = ['30' => 30, '90' => 90, 'semua' => null];
+
+    /** Kehadiran di bawah ambang ini ditandai ▲. Sementara, belum dikonfirmasi pelatih. */
+    public const AMBANG_HADIR = 80;
+
+    public function index(Request $request): View
     {
         $this->authorize('viewAny', TrainingSession::class);
 
         $pengguna = auth()->user();
+        $hariIni = Carbon::now(config('app.timezone'))->startOfDay();
 
-        $sesi = TrainingSession::query()
+        $periode = $request->query('periode');
+        $periode = is_string($periode) && array_key_exists($periode, self::PERIODE) ? $periode : 'semua';
+        $jenis = $request->query('jenis');
+
+        $dasar = fn () => TrainingSession::query()
+            ->when(
+                $pengguna->role->isAtlet(),
+                fn ($q) => $q->whereHas('participations', fn ($p) => $p->where('athlete_id', $pengguna->athlete_id)),
+            );
+
+        // Jenis yang tersedia diambil dari data, karena label sesi teks bebas.
+        $daftarJenis = $dasar()->distinct()->orderBy('label')->pluck('label')->all();
+        $jenis = is_string($jenis) && in_array($jenis, $daftarJenis, true) ? $jenis : null;
+
+        $sesi = $dasar()
             ->withCount([
                 'participations',
                 'participations as hadir_count' => fn ($q) => $q->where('attendance', Attendance::Hadir->value),
             ])
-            ->when(
-                $pengguna->role->isAtlet(),
-                fn ($q) => $q->whereHas('participations', fn ($p) => $p->where('athlete_id', $pengguna->athlete_id)),
-            )
+            ->withAvg('participations as rpe_rerata', 'rpe')
+            ->when($jenis !== null, fn ($q) => $q->where('label', $jenis))
+            ->when(self::PERIODE[$periode] !== null, fn ($q) => $q->whereDate(
+                'session_date', '>=', $hariIni->copy()->subDays(self::PERIODE[$periode] - 1)->toDateString(),
+            ))
             ->orderByDesc('session_date')
             ->orderByDesc('id')
-            ->paginate(20);
+            ->paginate(20)
+            ->withQueryString();
+
+        $bolehTim = ! $pengguna->role->isAtlet();
 
         return view('latihan.index', [
             'sesi' => $sesi,
             // Hitungannya seluruh skuad; atlet tidak boleh melihat angka tentang atlet lain.
-            'bolehTim' => ! $pengguna->role->isAtlet(),
+            'bolehTim' => $bolehTim,
+            'kartu' => $bolehTim ? $this->kartuLatihan($hariIni) : null,
+            'daftarJenis' => $daftarJenis,
+            'jenis' => $jenis,
+            'periode' => $periode,
+            'ambangHadir' => self::AMBANG_HADIR,
         ]);
+    }
+
+    /**
+     * Tiga kartu di atas daftar sesi: menit minggu lalu (Senin-Minggu) dibanding
+     * minggu sebelumnya, kehadiran tujuh hari terakhir, dan sesi terakhir.
+     * Tiga query tetap, berapa pun banyaknya sesi.
+     *
+     * @return array<string, mixed>
+     */
+    private function kartuLatihan(Carbon $hariIni): array
+    {
+        $awalMingguLalu = $hariIni->copy()->startOfWeek(Carbon::MONDAY)->subWeek();
+        $akhirMingguLalu = $awalMingguLalu->copy()->addDays(6);
+        $awalSebelumnya = $awalMingguLalu->copy()->subWeek();
+
+        $perMinggu = TrainingSession::query()
+            ->whereDate('session_date', '>=', $awalSebelumnya->toDateString())
+            ->whereDate('session_date', '<=', $akhirMingguLalu->toDateString())
+            ->get(['session_date', 'duration_minutes']);
+
+        $lalu = $perMinggu->filter(fn ($s) => $s->session_date->gte($awalMingguLalu));
+        $sebelum = $perMinggu->filter(fn ($s) => $s->session_date->lt($awalMingguLalu));
+
+        $tujuh = TrainingSession::query()
+            ->whereDate('session_date', '>=', $hariIni->copy()->subDays(6)->toDateString())
+            ->whereDate('session_date', '<=', $hariIni->toDateString())
+            ->withCount([
+                'participations',
+                'participations as hadir_count' => fn ($q) => $q->where('attendance', Attendance::Hadir->value),
+            ])
+            ->orderBy('session_date')
+            ->get();
+
+        $terakhir = TrainingSession::query()
+            ->withCount([
+                'participations',
+                'participations as hadir_count' => fn ($q) => $q->where('attendance', Attendance::Hadir->value),
+            ])
+            ->orderByDesc('session_date')
+            ->orderByDesc('id')
+            ->first();
+
+        return [
+            'minggu_awal' => $awalMingguLalu,
+            'minggu_akhir' => $akhirMingguLalu,
+            'menit_lalu' => (int) $lalu->sum('duration_minutes'),
+            'sesi_lalu' => $lalu->count(),
+            'menit_sebelum' => (int) $sebelum->sum('duration_minutes'),
+            'sesi_sebelum' => $sebelum->count(),
+            'hadir_7' => (int) $tujuh->sum('hadir_count'),
+            'baris_7' => (int) $tujuh->sum('participations_count'),
+            'sesi_7' => $tujuh->count(),
+            'awal_7' => $tujuh->first()?->session_date,
+            'akhir_7' => $tujuh->last()?->session_date,
+            'terakhir' => $terakhir,
+        ];
     }
 
     public function create(): View

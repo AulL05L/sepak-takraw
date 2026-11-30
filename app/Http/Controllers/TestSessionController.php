@@ -44,7 +44,39 @@ class TestSessionController extends Controller
             'jumlah' => $item::countsFor($ids),
         ], self::BUTIR);
 
-        return view('tes.index', ['sesi' => $sesi, 'kolom' => $kolom]);
+        // Kelengkapan per sesi: atlet AKTIF yang punya pengukuran tubuh DAN
+        // minimal satu hasil tes di sesi itu. Dua query untuk satu halaman.
+        $aktif = \App\Models\Athlete::query()->where('is_active', true)->pluck('id')->all();
+        $punya = fn (string $tabel) => \Illuminate\Support\Facades\DB::table($tabel)
+            ->whereIn('test_session_id', $ids)
+            ->whereIn('athlete_id', $aktif)
+            ->distinct()
+            ->get(['test_session_id', 'athlete_id'])
+            ->groupBy('test_session_id')
+            ->map(fn ($g) => $g->pluck('athlete_id')->all());
+        $tubuh = $punya('anthropometrics');
+        $fisik = $punya('test_results');
+        $lengkap = [];
+        foreach ($ids as $id) {
+            $lengkap[$id] = count(array_intersect($tubuh[$id] ?? [], $fisik[$id] ?? []));
+        }
+
+        // Perkiraan tes berikutnya: tanggal terakhir + rerata jarak antar sesi.
+        // Hanya perkiraan; aplikasi belum punya jadwal tes.
+        $tanggal = TestSession::query()->orderBy('test_date')->pluck('test_date');
+        $jarakHari = null;
+        if ($tanggal->count() >= 2) {
+            $jarakHari = (int) round($tanggal->first()->diffInDays($tanggal->last()) / ($tanggal->count() - 1));
+        }
+
+        return view('tes.index', [
+            'sesi' => $sesi,
+            'kolom' => $kolom,
+            'jumlahAktif' => count($aktif),
+            'lengkap' => $lengkap,
+            'jarakHari' => $jarakHari,
+            'perkiraan' => $jarakHari === null ? null : $tanggal->last()->copy()->addDays($jarakHari),
+        ]);
     }
 
     public function create(): View

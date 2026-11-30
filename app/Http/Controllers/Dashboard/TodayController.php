@@ -58,13 +58,20 @@ class TodayController extends Controller
             ->get()
             ->keyBy('athlete_id');
 
+        // Skor kemarin untuk kalimat "skor turun N dari kemarin" di kartu perhatian.
+        // Satu kueri untuk seluruh skuad, bukan per atlet.
+        $skorKemarin = ReadinessEntry::query()
+            ->whereIn('athlete_id', $atlet->modelKeys())
+            ->whereDate('entry_date', $hariIni->copy()->subDay()->toDateString())
+            ->pluck('score', 'athlete_id');
+
         $beban = LoadCalculator::dailyLoadsForMany(
             $atlet->modelKeys(),
             $hariIni->copy()->subDays(self::JENDELA_BEBAN_HARI - 1),
             $hariIni,
         );
 
-        $baris = $atlet->map(function (Athlete $a) use ($entri, $beban, $pengguna): array {
+        $baris = $atlet->map(function (Athlete $a) use ($entri, $beban, $pengguna, $skorKemarin): array {
             $entriAtlet = $entri->get($a->id);
             $bolehKeluhan = $pengguna->can('viewComplaints', [ReadinessEntry::class, $a]);
 
@@ -82,6 +89,7 @@ class TodayController extends Controller
                 'status' => $kunci,
                 'label' => $status?->label() ?? 'Belum mengisi',
                 'skor' => $entriAtlet?->score,
+                'skor_kemarin' => $skorKemarin->get($a->id),
                 'beban' => array_sum($beban[$a->id]),
             ];
 
@@ -104,11 +112,24 @@ class TodayController extends Controller
             $total[$b['status']]++;
         }
         $total['semua'] = count($baris);
+        $total['terisi'] = $total['semua'] - $total[self::BELUM_ISI];
+
+        // Rata-rata beban tim menjadi garis pembanding di setiap bar beban.
+        // Skala bar dibulatkan ke atas per 500 AU supaya garis rata-rata tidak
+        // bergeser-geser hanya karena satu atlet naik sedikit.
+        $semuaBeban = array_column($baris, 'beban');
+        $rataBeban = $semuaBeban === [] ? 0 : array_sum($semuaBeban) / count($semuaBeban);
+        $skalaBeban = max(500, (int) ceil(max([0, ...$semuaBeban]) * 1.05 / 500) * 500);
+
+        $terakhir = $entri->max('created_at');
 
         return view('dasbor.hari-ini', [
             'tanggal' => $hariIni,
+            'diperbarui' => $terakhir?->copy()->setTimezone(config('app.timezone')),
             'baris' => $baris,
             'total' => $total,
+            'rataBeban' => $rataBeban,
+            'skalaBeban' => $skalaBeban,
             'ambangBerujukan' => (bool) Setting::get('readiness.ambang_berujukan', false),
         ]);
     }

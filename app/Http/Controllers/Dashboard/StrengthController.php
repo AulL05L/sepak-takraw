@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Athlete;
 use App\Models\TestItem;
 use App\Models\TestResult;
+use App\Support\Benchmark\Persentase;
 use App\Support\Benchmark\KonteksSesi;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -53,6 +54,18 @@ class StrengthController extends Controller
 
     public const PERSEN_BAWAAN = 70;
 
+    /** Persen yang tampil sebagai tombol. Persen lain dari PERSEN tetap sah lewat URL. */
+    public const PERSEN_TOMBOL = [60, 70, 80, 90];
+
+    /** Pembulatan beban ke kelipatan piringan (kg). 0 = tanpa pembulatan. */
+    public const PEMBULATAN = ['0' => 0.0, '2.5' => 2.5, '5' => 5.0];
+
+    /** Selisih kanan-kiri (persen dari sisi yang lebih kuat) yang ditandai. Sementara. */
+    public const AMBANG_ASIMETRI = 10;
+
+    /** Bar kekuatan relatif penuh pada 2,5 x berat badan. */
+    public const RELATIF_PENUH = 2.5;
+
     private const SISI_KAKI = ['kanan', 'kiri'];
 
     public function __invoke(Request $request): View
@@ -96,43 +109,210 @@ class StrengthController extends Controller
             }
         }
 
+        $bulat = self::bulatDariPermintaan($request);
+
         $beban = [];
         foreach ($konteks->atlet as $atlet) {
-            $beban[] = $this->barisBeban($atlet, $kolom, $nilai[$atlet->id] ?? [], $persen);
+            $beban[] = $this->barisBeban($atlet, $kolom, $nilai[$atlet->id] ?? [], $persen, $bulat);
         }
 
         /*
-         * Peringkat hanya dihitung untuk gerakan yang DIPILIH.
-         *
-         * Delapan blok peringkat sekaligus membuat halaman ini hampir sepanjang
-         * empat layar, dan pelatih yang mencari satu gerakan harus menggulung
-         * melewati tujuh yang tidak ia cari. Tabel beban tetap utuh di atas —
-         * itu yang dibaca sepanjang sesi latihan; yang dilipat adalah peringkat,
-         * yang dibuka saat satu gerakan memang sedang ditelusuri.
+         * Mode tampilan. Tautan lama yang membawa ?gerakan= tanpa ?tampilkan=
+         * adalah tautan ke peringkat, jadi dibuka di mode relatif.
          */
         $gerakan = $this->gerakanDariPermintaan($request, $kolom);
-        $terpilih = $gerakan === null
-            ? null
-            : collect($kolom)->firstWhere('kunci', $gerakan);
+        $tampilkan = $request->query('tampilkan');
+        $tampilkan = in_array($tampilkan, ['beban', 'relatif', 'persen'], true)
+            ? $tampilkan
+            : ($gerakan !== null ? 'relatif' : 'beban');
+
+        // Kekuatan relatif putra dan putri tidak dibandingkan langsung: satu kelompok per tampilan.
+        $adaGender = array_values(array_unique(array_map(fn (Athlete $a) => $a->gender ?? '', $konteks->atlet)));
+        $kelompokTersedia = array_values(array_filter(['L', 'P', ''], fn ($g) => in_array($g, $adaGender, true)));
+        $kelompok = $request->query('kelompok') === 'tanpa' ? '' : $request->query('kelompok');
+        $kelompok = $konteks->gender
+            ?? (is_string($kelompok) && in_array($kelompok, $kelompokTersedia, true) ? $kelompok : ($kelompokTersedia[0] ?? 'L'));
+
+        $relatif = null;
+        $peringkat = [];
+        if ($tampilkan === 'relatif' && $kolom !== []) {
+            $urutKolom = collect($kolom)->firstWhere('kunci', $gerakan) ?? $kolom[0];
+            $atletKelompok = array_values(array_filter($konteks->atlet, fn (Athlete $a) => ($a->gender ?? '') === $kelompok));
+            $relatif = $this->relatif($kolom, $urutKolom, $atletKelompok, $nilai, $berat);
+            $peringkat = [$this->peringkat($urutKolom, $atletKelompok, $nilai, $berat)];
+            $gerakan = $urutKolom['kunci'];
+        }
 
         return view('dasbor.kekuatan', [
             'konteks' => $konteks,
             'sesiAktif' => collect($konteks->sesiTersedia)->firstWhere('id', $konteks->sesiId),
             'persen' => $persen,
             'daftarPersen' => self::PERSEN,
+            'persenTombol' => array_values(array_unique([...self::PERSEN_TOMBOL, $persen])),
+            'bulat' => $bulat,
+            'tampilkan' => $tampilkan,
+            'kelompok' => $kelompok,
+            'kelompokTersedia' => $kelompokTersedia,
+            'relatif' => $relatif,
             'kolom' => $kolom,
             'grup' => $this->grup($kolom),
             'beban' => $beban,
-            // Cacah per penanda, untuk label chip. Chip tanpa baris tidak dibuat.
+            // Cacah per penanda, untuk label tombol penyaring baris.
             'tandaHitung' => [
                 'ada-kosong' => count(array_filter($beban, fn (array $b) => $b['tanda'] === ['ada-kosong'])),
                 'lengkap' => count(array_filter($beban, fn (array $b) => $b['tanda'] === ['lengkap'])),
             ],
             'gerakan' => $gerakan,
-            'peringkat' => $terpilih === null
-                ? []
-                : [$this->peringkat($terpilih, $konteks->atlet, $nilai, $berat)],
+            'peringkat' => $peringkat,
+            'ambangAsimetri' => self::AMBANG_ASIMETRI,
+            'relatifPenuh' => self::RELATIF_PENUH,
+            'persenBaris' => $tampilkan === 'persen' ? $this->persen($kolom, $konteks->atlet, $nilai) : [],
+            'itemTarget' => $item->map(fn (TestItem $i) => [
+                'id' => $i->id, 'nama' => $i->name, 'target_l' => $i->target_l, 'target_p' => $i->target_p,
+            ])->all(),
+            'adaTarget' => $item->contains(fn (TestItem $i) => $i->target_l !== null || $i->target_p !== null),
+            'bolehAturTarget' => $request->user()->role->managesAthletes(),
         ]);
+    }
+
+    /**
+     * %Performance 1RM terhadap target kg pelatih, per atlet per gerakan.
+     * Aturan persen dan warnanya SAMA dengan Ringkasan tim (Persentase), jadi
+     * angka di sini dan di heatmap tidak pernah berselisih.
+     *
+     * @param  list<array<string, mixed>>  $kolom
+     * @param  list<Athlete>  $atlet
+     * @param  array<int, array<int, array<string, float>>>  $nilai
+     * @return list<array<string, mixed>>
+     */
+    private function persen(array $kolom, array $atlet, array $nilai): array
+    {
+        $baris = [];
+        foreach ($atlet as $a) {
+            $sel = [];
+            $semua = [];
+            foreach ($kolom as $k) {
+                $v = $nilai[$a->id][$k['item_id']][$k['sisi']] ?? null;
+                $target = Persentase::benchmark($k['model'], $a->gender);
+                $p = Persentase::banding($v, $target, true);
+                $sel[$k['kunci']] = [
+                    'nilai' => $v,
+                    'target' => $target,
+                    'persen' => $p,
+                    'warna' => $p === null ? null : Persentase::warna($p),
+                    'status' => match (true) {
+                        $v === null => 'belum_diuji',
+                        $target === null => 'belum_ada_acuan',
+                        default => 'nilai',
+                    },
+                ];
+                if ($p !== null) {
+                    $semua[] = $p;
+                }
+            }
+
+            $baris[] = [
+                'atlet' => $a,
+                'sel' => $sel,
+                'rerata' => $semua === [] ? null : array_sum($semua) / count($semua),
+                'merah' => count(array_filter($semua, fn ($p) => Persentase::warna($p) === 'merah')),
+                'n' => count($semua),
+            ];
+        }
+
+        return $baris;
+    }
+
+    /** Pembulatan yang sah, atau tanpa pembulatan. */
+    private static function bulatDariPermintaan(Request $request): float
+    {
+        $diminta = $request->query('bulat');
+
+        return is_string($diminta) && array_key_exists($diminta, self::PEMBULATAN)
+            ? self::PEMBULATAN[$diminta]
+            : 0.0;
+    }
+
+    /**
+     * Tabel kekuatan relatif satu kelompok: satu baris per atlet, satu sel per
+     * gerakan, diurutkan dari gerakan $urut. Atlet tanpa berat badan sesi ini
+     * tidak diperingkat (K-17) dan dikembalikan terpisah.
+     *
+     * @param  list<array<string, mixed>>  $kolom
+     * @param  array<string, mixed>  $urut
+     * @param  list<Athlete>  $atlet
+     * @param  array<int, array<int, array<string, float>>>  $nilai
+     * @param  array<int, float>  $berat
+     * @return array<string, mixed>
+     */
+    private function relatif(array $kolom, array $urut, array $atlet, array $nilai, array $berat): array
+    {
+        $baris = [];
+        $tanpaBerat = [];
+        foreach ($atlet as $a) {
+            $kg = $berat[$a->id] ?? null;
+            $punya = false;
+            $sel = [];
+            foreach ($kolom as $k) {
+                $v = $nilai[$a->id][$k['item_id']][$k['sisi']] ?? null;
+                $punya = $punya || $v !== null;
+                $sel[$k['kunci']] = $v === null || $kg === null || $kg <= 0 ? null : $v / $kg;
+            }
+
+            if (! $punya) {
+                continue;
+            }
+
+            if ($kg === null || $kg <= 0) {
+                $tanpaBerat[] = $a;
+
+                continue;
+            }
+
+            $baris[] = ['atlet' => $a, 'berat' => $kg, 'sel' => $sel];
+        }
+
+        $kunci = $urut['kunci'];
+        usort($baris, fn ($x, $y) => ($y['sel'][$kunci] ?? -1) <=> ($x['sel'][$kunci] ?? -1)
+            ?: strcmp($x['atlet']->code, $y['atlet']->code));
+
+        $rerata = [];
+        foreach ($kolom as $k) {
+            $isi = array_values(array_filter(array_map(fn ($b) => $b['sel'][$k['kunci']], $baris), fn ($v) => $v !== null));
+            $rerata[$k['kunci']] = $isi === [] ? null : array_sum($isi) / count($isi);
+        }
+
+        $berUrut = array_values(array_filter($baris, fn ($b) => $b['sel'][$kunci] !== null));
+        $terkuat = $berUrut[0] ?? null;
+        $terlemah = $berUrut === [] ? null : $berUrut[count($berUrut) - 1];
+
+        // Gerakan lain tempat atlet terlemah juga paling rendah, untuk kalimat di kartu.
+        $jugaTerendah = [];
+        if ($terlemah !== null && count($berUrut) > 1) {
+            foreach ($kolom as $k) {
+                if ($k['kunci'] === $kunci) {
+                    continue;
+                }
+                $isi = array_filter($baris, fn ($b) => $b['sel'][$k['kunci']] !== null);
+                if ($isi === []) {
+                    continue;
+                }
+                $min = min(array_map(fn ($b) => $b['sel'][$k['kunci']], $isi));
+                if ($terlemah['sel'][$k['kunci']] !== null && abs($terlemah['sel'][$k['kunci']] - $min) < 1e-9) {
+                    $jugaTerendah[] = $k;
+                }
+            }
+        }
+
+        return [
+            'urut' => $urut,
+            'baris' => $baris,
+            'tanpa_berat' => $tanpaBerat,
+            'rerata' => $rerata,
+            'terkuat' => $terkuat,
+            'terlemah' => count($berUrut) > 1 ? $terlemah : null,
+            'juga_terendah' => $jugaTerendah,
+        ];
     }
 
     /**
@@ -189,6 +369,7 @@ class StrengthController extends Controller
                     'sisi_label' => ucfirst($sisi),
                     'nama' => $i->name.($sisi === '' ? '' : ' '.ucfirst($sisi)),
                     'satuan' => $i->unit,
+                    'model' => $i,
                 ];
             }
         }
@@ -225,13 +406,34 @@ class StrengthController extends Controller
      * @param  array<int, array<string, float>>  $nilai  [item][sisi] => 1RM
      * @return array<string, mixed>
      */
-    private function barisBeban(Athlete $atlet, array $kolom, array $nilai, int $persen): array
+    private function barisBeban(Athlete $atlet, array $kolom, array $nilai, int $persen, float $bulat = 0.0): array
     {
         $sel = [];
+        $sisi = [];
         foreach ($kolom as $k) {
             $v = $nilai[$k['item_id']][$k['sisi']] ?? null;
-            // Tidak dibulatkan di sini; pembulatan satu desimal hanya saat tampil.
-            $sel[$k['kunci']] = ['nilai' => $v, 'beban' => $v === null ? null : $v * $persen / 100];
+            $b = $v === null ? null : $v * $persen / 100;
+            // Pembulatan ke kelipatan piringan hanya bila pelatih memilihnya.
+            // Tanpa pilihan itu, satu desimal dan hanya saat tampil.
+            if ($b !== null && $bulat > 0) {
+                $b = round($b / $bulat) * $bulat;
+            }
+            $sel[$k['kunci']] = ['nilai' => $v, 'beban' => $b];
+            if ($k['sisi'] !== '' && $v !== null) {
+                $sisi[$k['item_id']][$k['sisi']] = $v;
+            }
+        }
+
+        // Selisih kanan-kiri item dua sisi, dalam persen dari sisi yang lebih kuat.
+        $asimetri = null;
+        foreach ($sisi as $pasangan) {
+            if (isset($pasangan['kanan'], $pasangan['kiri']) && max($pasangan) > 0) {
+                $asimetri = [
+                    'persen' => abs($pasangan['kanan'] - $pasangan['kiri']) / max($pasangan) * 100,
+                    'lebih_kuat' => $pasangan['kanan'] === $pasangan['kiri'] ? null : ($pasangan['kanan'] > $pasangan['kiri'] ? 'Kanan' : 'Kiri'),
+                ];
+                break;
+            }
         }
 
         // Penanda baris untuk penyaring di peramban. Yang penting saat menyiapkan
@@ -243,6 +445,7 @@ class StrengthController extends Controller
         return [
             'atlet' => $atlet,
             'sel' => $sel,
+            'asimetri' => $asimetri,
             'tanda' => $kosong === 0 ? ['lengkap'] : ['ada-kosong'],
         ];
     }

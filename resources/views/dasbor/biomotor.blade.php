@@ -7,207 +7,173 @@
     // Pembulatan hanya terjadi di sini, saat tampil; angka di controller tidak dibulatkan.
     $f = fn (float $v, int $d): string => number_format($v, $d, ',', '.');
 
-    // Kata selalu menyertai warna dan panah: panah menunjuk arah angka, kata menyatakan baik atau buruknya.
-    $lencana = ['membaik' => 'sp-lencana-sukses', 'memburuk' => 'sp-lencana-galat', 'tetap' => ''];
-
     $namaSisi = ['' => '', 'kanan' => 'Kanan', 'kiri' => 'Kiri'];
 
-    // Kartu ringkas hanya dibuat untuk arah yang punya minimal satu item. Chip
-    // yang menyaring nol baris tidak berguna, dan kata "memburuk" terpampang
-    // saat tak satu pun item memburuk membuat pelatih mencari yang tidak ada.
-    $kataArah = [
-        'memburuk' => ['kata' => 'memburuk', 'ket' => 'turun sejak sesi sebelumnya'],
-        'membaik' => ['kata' => 'membaik', 'ket' => 'naik sejak sesi sebelumnya'],
-        'tetap' => ['kata' => 'tetap', 'ket' => 'selisih nol setelah dibulatkan'],
-        'tanpa_pembanding' => ['kata' => 'belum berpembanding', 'ket' => 'baru satu sesi atau belum diuji'],
+    // Kata selalu menyertai warna dan panah.
+    $pilStatus = [
+        'membaik' => ['↑ Membaik', 'sp-lencana-hijau'],
+        'stabil' => ['→ Stabil', 'sp-lencana-netral'],
+        'menurun' => ['↓ Menurun', 'sp-lencana-merah'],
     ];
-    $kartuRingkas = array_filter($kataArah, fn ($_, $kunci) => ($ringkas[$kunci] ?? 0) > 0, ARRAY_FILTER_USE_BOTH);
+
+    // Kode netral untuk atribut penyaring: kata status hanya muncul sebagai teks yang memang benar.
+    $kodeStatus = ['membaik' => 'naik', 'stabil' => 'stabil', 'menurun' => 'turun'];
 
     $aktif = array_values(array_filter($kartu, fn ($k) => $k['aktif']));
     $lama = array_values(array_filter($kartu, fn ($k) => ! $k['aktif']));
+    $perKelompok = collect($aktif)->groupBy('biomotor');
+
+    $namaSesi = fn (?array $s) => $s === null ? '' : $s['label'];
+    $namaPembanding = $namaSesi($sesiBanding);
+
+    // Tautan yang mengganti satu pilihan dan membawa pilihan lain apa adanya.
+    $tautan = fn (array $ganti) => route('dasbor.biomotor', array_filter(array_merge(request()->query(), $ganti), fn ($v) => $v !== null));
 @endphp
 
 @section('content')
     <span class="sp-kicker">Dasbor Biomotor</span>
     <h1 class="sp-judul mt-1">Kondisi fisik tim</h1>
-    <p class="sp-bantuan">
-        Pada setiap grafik, titik yang lebih tinggi selalu berarti lebih baik, termasuk untuk item yang
-        makin kecil makin baik. Garis memakai semua atlet yang hadir di tiap sesi; perubahan hanya
-        memakai atlet yang ikut kedua sesi, dan jumlahnya tertulis di kartu masing-masing.
+    <p class="sp-bantuan sp-bantuan-lebar">
+        Tren hasil tes tim dari sesi ke sesi. Titik lebih tinggi selalu berarti lebih baik, termasuk item yang
+        makin kecil makin baik seperti Sprint dan T Test (grafiknya dibalik).
+        Garis memakai semua atlet yang hadir di tiap sesi; perubahan hanya memakai atlet yang ikut kedua sesi.
     </p>
 
     @if ($sesi === [])
-        <p class="sp-pesan mt-6">Belum ada hasil tes dari atlet aktif.</p>
+        <p class="sp-pesan mt-6">Belum ada hasil tes dari atlet aktif{{ $posisi || $gender ? ' yang cocok dengan penyaring ini' : '' }}.</p>
     @else
         <p class="sp-bantuan mt-2">
-            Skuad punya {{ $jumlahAtlet }} atlet aktif dan {{ count($sesi) }} sesi tes
-            (terakhir {{ end($sesi)['tanggal']->translatedFormat('j F Y') }}).
-            Tiap rerata hanya memakai atlet yang punya nilai pada sesi itu; jumlahnya tertulis di setiap kartu.
+            {{ $sesiAkhir['label'] }} &middot; {{ $sesiAkhir['tanggal']->translatedFormat('j M Y') }}
+            &middot; {{ $jumlahAtlet }} atlet aktif, {{ $nAkhir }} punya data
+            @if ($sesiBanding !== null)
+                &middot; perubahan dibanding {{ $namaPembanding }} dihitung dari atlet yang ikut kedua sesi
+                ({{ $nKedua }} atlet ikut keduanya)
+            @endif
         </p>
 
-        {{--
-            Ringkasan seluruh item lebih dulu.
+        <div class="sp-baris-kontrol mt-4">
+            @if (count($sesi) > 2)
+                <div>
+                    <span class="sp-label-isian">Dibandingkan dengan</span>
+                    <nav class="sp-segmen" aria-label="Sesi pembanding">
+                        <a href="{{ $tautan(['banding' => null]) }}" class="sp-segmen-item"
+                           @if ($banding === 'sebelumnya') aria-current="page" @endif>Tes sebelumnya</a>
+                        <a href="{{ $tautan(['banding' => 'awal']) }}" class="sp-segmen-item"
+                           @if ($banding === 'awal') aria-current="page" @endif>{{ $sesi[0]['label'] }}</a>
+                    </nav>
+                </div>
+            @endif
 
-            Tanpa ini layar setinggi hampir empat ribu piksel: tujuh belas kartu
-            yang masing-masing setinggi enam ratus piksel, dan pertanyaan
-            "kondisi fisik tim bagaimana" baru terjawab setelah menggulung empat
-            layar. Tabel ini memakai angka yang sama persis dengan kartunya,
-            termasuk arah perubahan yang dihitung berpasangan, jadi tidak ada
-            angka baru yang diperkenalkan di sini. Kartunya tetap di bawah untuk
-            item yang ingin dilihat lebih dalam.
-        --}}
-        <section class="sp-ikhtisar sp-hanya-lebar mt-6" aria-labelledby="ikhtisar-judul" data-saring-wilayah>
-            <h2 class="sp-kepala-bagian" id="ikhtisar-judul">Seluruh item, sesi terakhir</h2>
+            <form method="get" action="{{ route('dasbor.biomotor') }}" class="sp-penyaring sp-penyaring-dua mt-0" data-kirim-otomatis>
+                @if ($banding === 'awal')
+                    <input type="hidden" name="banding" value="awal">
+                @endif
+                <div class="sp-penyaring-isian">
+                    <label for="bio-posisi" class="sp-label-isian">Posisi</label>
+                    <select id="bio-posisi" name="posisi">
+                        <option value="">Semua</option>
+                        @foreach (App\Models\Athlete::POSITIONS as $p)
+                            <option value="{{ $p }}" @selected($p === $posisi)>{{ ucfirst($p) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="sp-penyaring-isian">
+                    <label for="bio-gender" class="sp-label-isian">Putra atau putri</label>
+                    <select id="bio-gender" name="gender">
+                        <option value="">Semua</option>
+                        <option value="L" @selected($gender === 'L')>Putra</option>
+                        <option value="P" @selected($gender === 'P')>Putri</option>
+                    </select>
+                </div>
+                <button type="submit" class="sp-tombol sp-tombol-utama sp-penyaring-kirim">Terapkan</button>
+            </form>
+        </div>
+
+        <section class="mt-5" aria-labelledby="ikhtisar-judul" data-saring-wilayah>
+            <h2 id="ikhtisar-judul" class="sr-only">Seluruh item, sesi terakhir</h2>
 
             {{--
-                Kartu hitungan sekaligus penyaring.
-
-                Sengaja BUKAN satu skor gabungan seperti "84 OVR" di dasbor
-                olahraga kebanyakan: K-18 melarang menjumlahkan item yang
-                satuannya berbeda, dan kilogram squat memang tidak sebanding
-                dengan detik sprint. Yang dihitung di sini cuma BANYAKNYA item
-                per arah, dan tiap angkanya bisa dicek ulang dengan tangan
-                dengan menghitung kata berwarna di kolom paling kanan.
+                Kartu hitungan sekaligus penyaring. Sengaja BUKAN satu skor
+                gabungan (K-18): yang dihitung cuma BANYAKNYA item per status,
+                dan tiap angkanya bisa dicek dengan menghitung pil di tabel.
             --}}
-            @if ($kartuRingkas !== [])
-                <ul class="sp-ikhtisar-kartu mt-3">
-                    @foreach ($kartuRingkas as $kunci => $r)
+            @if ($sesiBanding !== null)
+                <ul class="sp-grid-kartu-tim">
+                    @foreach ([
+                        'membaik' => ['Membaik', '↑', 'Naik '.$f($ambangStabil, 0).'% atau lebih dari '.$namaPembanding],
+                        'stabil' => ['Stabil', '→', 'Berubah kurang dari '.$f($ambangStabil, 0).'%'],
+                        'menurun' => ['Menurun', '↓', 'Turun '.$f($ambangStabil, 0).'% atau lebih dari '.$namaPembanding],
+                    ] as $kunci => [$judul, $panah, $ket])
+                        @php $n = count($status[$kunci]); @endphp
                         <li>
-                            <button type="button" class="sp-ikhtisar-tombol"
-                                    data-saring="arah" data-nilai="{{ str_replace('_', '-', $kunci) }}" aria-pressed="false">
-                                <span class="sp-ikhtisar-angka" data-arah="{{ str_replace('_', '-', $kunci) }}">{{ $ringkas[$kunci] }}</span>
-                                <span class="sp-ikhtisar-label">item {{ $r['kata'] }}</span>
-                                <span class="sp-ikhtisar-ket">{{ $r['ket'] }}</span>
+                            <button type="button" class="sp-kartu-ringkas sp-kartu-tombol" data-status-kartu="{{ $kodeStatus[$kunci] }}"
+                                    data-saring="status" data-nilai="{{ $kodeStatus[$kunci] }}" aria-pressed="false" @disabled($n === 0)>
+                                <span class="sp-kartu-ringkas-label">{{ $judul }}</span>
+                                <strong class="sp-kartu-ringkas-nilai">{{ $panah }} {{ $n }} item</strong>
+                                <span class="sp-kartu-ringkas-sub">
+                                    @if ($kunci === 'stabil' && $n > 0 && $n <= 4)
+                                        {{ $ket }}: {{ implode(', ', $status['stabil']) }}
+                                    @elseif ($n === 0 && $kunci === 'menurun')
+                                        Tidak ada item yang turun {{ $f($ambangStabil, 0) }}% atau lebih
+                                    @else
+                                        {{ $ket }}
+                                    @endif
+                                </span>
                             </button>
                         </li>
                     @endforeach
                 </ul>
+                <p class="sp-bantuan mt-3">
+                    Ambang {{ $f($ambangStabil, 0) }}% sementara, belum dikonfirmasi pelatih.
+                    @if (count($status['tanpa_pembanding']) > 0)
+                        {{ count($status['tanpa_pembanding']) }} item belum punya pembanding (baru satu sesi atau belum diuji).
+                    @endif
+                </p>
             @endif
 
-            @if (count($kelompok) > 1)
-                <div class="sp-saring mt-3" role="group" aria-label="Saring menurut kelompok biomotor">
+            @if ($perKelompok->count() > 1)
+                <div class="sp-segmen sp-segmen-tab mt-4" role="group" aria-label="Saring menurut kelompok biomotor">
+                    <button type="button" class="sp-segmen-item" data-saring-reset aria-pressed="true">Semua {{ count($aktif) }}</button>
                     @foreach ($kelompok as $g)
-                        <button type="button" class="sp-chip" data-saring="kelompok" data-nilai="{{ $g }}" aria-pressed="false">{{ $g }}</button>
+                        <button type="button" class="sp-segmen-item" data-saring="kelompok" data-nilai="{{ $g }}" aria-pressed="false">{{ $g }}</button>
                     @endforeach
                 </div>
             @endif
 
-            {{--
-                Keterangan penyaring ditulis JavaScript, bukan Blade. Kalau
-                berkasnya gagal dimuat, tombol di atas memang tidak bekerja --
-                dan kalimat yang menyuruh menekannya tidak ikut muncul. Seluruh
-                baris tetap terlihat, jadi tidak ada data yang hilang.
-            --}}
             <p class="sp-saring-hitung" data-saring-hitung role="status" aria-live="polite"></p>
 
-            <table class="sp-tabel-ringkas mt-3" data-saring-tabel="item">
-                <thead>
-                    <tr>
-                        <th scope="col">Item</th>
-                        <th scope="col">Rerata</th>
-                        <th scope="col">Tren tiap sesi</th>
-                        <th scope="col">Sejak sesi sebelumnya</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($aktif as $k)
-                        <tr data-kelompok="{{ $k['biomotor'] }}" data-arah="{{ $k['arah_item'] ?? 'tanpa-pembanding' }}">
-                            <th scope="row">
-                                <a href="#kartu-{{ $k['id'] }}">{{ $k['nama'] }}</a>
-                                <span>{{ $k['satuan'] }}</span>
-                            </th>
-                            <td>
-                                @if (! $k['ada_data'])
-                                    <span class="sp-redup">belum diuji</span>
-                                @else
-                                    @foreach ($k['sisi'] as $sisi)
-                                        <span>
-                                            @if ($namaSisi[$sisi] !== ''){{ $namaSisi[$sisi] }} @endif
-                                            {{ $k['rerata'][$sisi] === null ? '-' : $f($k['rerata'][$sisi], $k['desimal']) }}
-                                        </span>
-                                    @endforeach
-                                @endif
-                            </td>
-                            {{--
-                                Sparkline memakai KOORDINAT YANG SAMA PERSIS dengan
-                                grafik di kartu item ini -- dihitung sekali di
-                                controller, ditampilkan dua kali. Mustahil tabel dan
-                                kartu menggambar tren yang berbeda.
+            <div class="sp-bio mt-3" data-saring-tabel="item">
+                <div class="sp-bio-kepala" aria-hidden="true">
+                    <span>Item</span>
+                    <span>Rerata tim ({{ $sesiAkhir['label'] }})</span>
+                    <span>Tren</span>
+                    <span>Perubahan{{ $sesiBanding ? ' dari '.$namaPembanding : '' }}</span>
+                    <span>Status</span>
+                </div>
 
-                                aria-hidden: pembaca layar sudah menerima seluruh
-                                nilai per sesi lewat judul grafik di kartu, dan
-                                mengulangnya tujuh belas kali di tabel hanya
-                                memperpanjang jalan menuju angkanya.
-                            --}}
-                            <td class="sp-sparkline-sel">
-                                @if ($k['ada_data'])
-                                    <svg class="sp-sparkline" viewBox="0 0 {{ Sparkline::LEBAR }} {{ Sparkline::TINGGI }}"
-                                         aria-hidden="true" focusable="false">
-                                        @foreach ($k['sisi'] as $sisi)
-                                            @foreach ($k['grafik']['ruas'][$sisi] as $ruas)
-                                                <polyline data-sisi="{{ $sisi }}" class="sp-grafik-garis" points="{{ $ruas }}" />
-                                            @endforeach
-                                            @foreach ($k['grafik']['garis'][$sisi] as $t)
-                                                @if ($t['y'] !== null)
-                                                    <circle data-sisi="{{ $sisi }}" class="sp-grafik-titik" cx="{{ $t['x'] }}" cy="{{ $t['y'] }}" r="3" />
-                                                @endif
-                                            @endforeach
-                                        @endforeach
-                                    </svg>
-                                @else
-                                    <span class="sp-redup">-</span>
-                                @endif
-                            </td>
-                            <td>
-                                @foreach ($k['sisi'] as $sisi)
-                                    @php $p = $k['perubahan'][$sisi] ?? null; @endphp
-                                    @if ($p === null)
-                                        <span class="sp-redup">baru satu sesi</span>
-                                    @else
-                                        {{--
-                                            Sengaja bukan komponen lencana dan tanpa
-                                            atribut data-perubahan: lencana itu milik
-                                            kartu, dan di tabel sepadat ini kata
-                                            berwarna lebih mudah dipindai daripada pil.
-                                            Atributnya juga dipakai test untuk
-                                            menghitung berapa item yang punya
-                                            perubahan, dan penanda itu tetap bermakna
-                                            kalau hanya kartu yang memakainya.
-                                        --}}
-                                        <span class="sp-arah" data-arah="{{ $p['arah'] }}">
-                                            @if ($p['arah'] === 'tetap')
-                                                tetap
-                                            @else
-                                                {{ $p['naik'] ? "↑" : "↓" }} {{ $f(abs($p['selisih']), $k['desimal']) }} {{ $p['arah'] }}
-                                            @endif
-                                        </span>
-                                    @endif
-                                @endforeach
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
+                @foreach ($perKelompok as $namaKelompok => $isi)
+                    <section class="sp-bio-grup" data-saring-grup aria-label="{{ $namaKelompok }}">
+                        <h3 class="sp-bio-grup-judul">{{ $namaKelompok }} &middot; {{ $isi->count() }} item</h3>
+
+                        @foreach ($isi as $k)
+                            @include('dasbor._baris-biomotor', ['k' => $k])
+                        @endforeach
+                    </section>
+                @endforeach
+            </div>
 
             <p class="sp-tabel-kosong" data-tabel-kosong hidden>Tidak ada item dengan penanda itu.</p>
         </section>
 
-        <h2 class="sp-kepala-bagian sp-hanya-lebar mt-8">Rincian tiap item</h2>
-        <div class="sp-grid-biomotor mt-3">
-            @foreach ($aktif as $k)
-                @include('dasbor._kartu-biomotor', ['k' => $k])
-            @endforeach
-        </div>
-
         @if ($lama !== [])
-            <h2 class="sp-kepala-bagian mt-8">Item lama</h2>
-            <p class="sp-bantuan">
+            <h2 class="sp-hari-subjudul mt-8">Item lama</h2>
+            <p class="sp-hari-bantuan">
                 Sudah tidak dipakai. Riwayatnya tetap ditampilkan dan tidak digabung dengan item penggantinya,
                 karena alat ukurnya berbeda dan angkanya tidak sebanding.
             </p>
-            <div class="sp-grid-biomotor mt-4">
+            <div class="sp-bio mt-3">
                 @foreach ($lama as $k)
-                    @include('dasbor._kartu-biomotor', ['k' => $k])
+                    @include('dasbor._baris-biomotor', ['k' => $k])
                 @endforeach
             </div>
         @endif

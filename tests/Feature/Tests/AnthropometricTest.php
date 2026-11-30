@@ -365,6 +365,7 @@ class AnthropometricTest extends TestCase
 
         $this->actingAs($this->pelatih)->get('/tes')
             ->assertOk()
-            ->assertSee('Antropometri (atlet terukur)');
+            ->assertSee('Pengukuran tubuh')
+            ->assertSee('2 dari', false);
     }
 }

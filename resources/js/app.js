@@ -171,7 +171,13 @@ const sepakSaringTabel = (wilayah) => {
         pilihan.get(dimensi).add(tombol.dataset.nilai);
     });
 
-    const baris = [...tabel.querySelectorAll('tbody tr')];
+    // Baris judul kelompok (data-saring-abaikan) selalu tampil dan tidak dihitung sebagai atlet.
+    // Baris boleh berupa <tr> tabel atau elemen apa pun bertanda [data-saring-baris]
+    // (mis. <details> di Biomotor). Baris judul kelompok (data-saring-abaikan)
+    // selalu tampil dan tidak dihitung.
+    const baris = tabel.querySelector('[data-saring-baris]')
+        ? [...tabel.querySelectorAll('[data-saring-baris]')]
+        : [...tabel.querySelectorAll('tbody tr:not([data-saring-abaikan])')];
 
     let tampil = 0;
 
@@ -193,6 +199,11 @@ const sepakSaringTabel = (wilayah) => {
         }
     });
 
+    // Grup yang seluruh barisnya tersembunyi ikut disembunyikan, termasuk judulnya.
+    tabel.querySelectorAll('[data-saring-grup]').forEach((grup) => {
+        grup.hidden = !grup.querySelector('[data-saring-baris]:not([hidden])');
+    });
+
     const kosong = wilayah.querySelector('[data-tabel-kosong]');
 
     if (kosong) {
@@ -208,8 +219,8 @@ const sepakSaringTabel = (wilayah) => {
     const benda = tabel.dataset.saringTabel || 'baris';
 
     hitung.textContent = pilihan.size === 0
-        ? `Menampilkan semua ${baris.length} ${benda}. Tekan tombol hitungan di atas untuk menyaring tabel.`
-        : `Menampilkan ${tampil} dari ${baris.length} ${benda}. Tekan lagi tombol yang menyala untuk melepas penyaring.`;
+        ? `Menampilkan semua ${baris.length} ${benda}.`
+        : `Menampilkan ${tampil} dari ${baris.length} ${benda}.`;
 };
 
 document.addEventListener('click', (event) => {
@@ -233,3 +244,306 @@ document.addEventListener('click', (event) => {
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-saring-wilayah]').forEach(sepakSaringTabel);
 });
+
+/**
+ * Salin teks ke papan klip, lalu tampilkan pesan status di elemen tujuan.
+ *
+ * Dipakai tombol "Ingatkan N atlet" di dasbor Hari Ini: aplikasi belum punya
+ * kanal notifikasi ke atlet, jadi yang disiapkan adalah pesan pengingat siap
+ * tempel ke grup tim. navigator.clipboard hanya ada di konteks aman; di luar
+ * itu jatuh ke textarea + execCommand.
+ *
+ * Pakai: <button data-salin="teks" data-salin-status="id-elemen-status">
+ */
+document.addEventListener('click', async (event) => {
+    const tombol = event.target.closest('[data-salin]');
+
+    if (!tombol) {
+        return;
+    }
+
+    const teks = tombol.dataset.salin;
+    let berhasil = false;
+
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(teks);
+            berhasil = true;
+        }
+    } catch {
+        berhasil = false;
+    }
+
+    if (!berhasil) {
+        const area = document.createElement('textarea');
+        area.value = teks;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        try {
+            berhasil = document.execCommand('copy');
+        } catch {
+            berhasil = false;
+        }
+        area.remove();
+    }
+
+    const status = document.getElementById(tombol.dataset.salinStatus ?? '');
+
+    if (status) {
+        status.textContent = berhasil
+            ? 'Pesan pengingat tersalin. Tempel di grup tim untuk mengingatkan atlet.'
+            : `Gagal menyalin otomatis. Salin pesan ini: ${teks}`;
+        status.hidden = false;
+    }
+});
+
+/**
+ * Tandai bahwa JavaScript jalan. CSS memakai kelas ini untuk menyembunyikan
+ * tombol yang hanya diperlukan tanpa JavaScript (mis. "Terapkan" penyaring).
+ */
+document.documentElement.classList.add('js');
+
+/**
+ * Penyaring GET yang langsung berlaku saat pilihannya diganti.
+ * Tanpa JavaScript tombol "Terapkan" tetap ada dan formulirnya tetap jalan.
+ *
+ * Pakai: <form data-kirim-otomatis> berisi <select>.
+ */
+document.addEventListener('change', (event) => {
+    const isian = event.target;
+
+    if (!(isian instanceof HTMLSelectElement)) {
+        return;
+    }
+
+    const form = isian.closest('form[data-kirim-otomatis]');
+
+    if (form) {
+        form.requestSubmit();
+    }
+});
+
+/**
+ * Tombol "Semua" pada penyaring baris: melepas semua penyaring di wilayahnya.
+ * Ia menyala sendiri saat tidak ada penyaring lain yang menyala, jadi segmen
+ * selalu punya tepat satu keadaan yang terlihat.
+ *
+ * Pakai: <button data-saring-reset aria-pressed="true"> di dalam [data-saring-wilayah].
+ */
+document.addEventListener('click', (event) => {
+    const tombol = event.target.closest('[data-saring-reset]');
+
+    if (!tombol) {
+        return;
+    }
+
+    const wilayah = tombol.closest('[data-saring-wilayah]');
+
+    if (!wilayah) {
+        return;
+    }
+
+    // Di dalam segmen, "Semua" hanya melepas pilihan segmen itu; penyaring lain di wilayah tetap.
+    (tombol.closest('.sp-segmen') || wilayah).querySelectorAll('[data-saring]').forEach((t) => t.setAttribute('aria-pressed', 'false'));
+    tombol.setAttribute('aria-pressed', 'true');
+
+    sepakSaringTabel(wilayah);
+});
+
+/**
+ * Sinkronkan tombol "Semua" setelah penyaring lain ditekan. Didaftarkan
+ * setelah pendengar penyaring, jadi aria-pressed tombol lain sudah berubah.
+ */
+document.addEventListener('click', (event) => {
+    const tombol = event.target.closest('[data-saring]');
+    const wilayah = tombol?.closest('[data-saring-wilayah]');
+
+    if (!wilayah) {
+        return;
+    }
+
+    // Segmen berperilaku pilih-satu: tombol lain dalam grup yang sama dilepas.
+    const grup = tombol.closest('.sp-segmen');
+
+    if (grup && tombol.getAttribute('aria-pressed') === 'true') {
+        grup.querySelectorAll('[data-saring]').forEach((t) => {
+            if (t !== tombol) {
+                t.setAttribute('aria-pressed', 'false');
+            }
+        });
+        sepakSaringTabel(wilayah);
+    }
+
+    wilayah.querySelectorAll('[data-saring-reset]').forEach((t) => {
+        const lingkup = t.closest('.sp-segmen') || wilayah;
+        const ada = lingkup.querySelector('[data-saring][aria-pressed="true"]');
+        t.setAttribute('aria-pressed', ada ? 'false' : 'true');
+    });
+});
+
+/**
+ * Urutkan baris tabel di peramban menurut atribut data-urut-<kunci>.
+ *
+ * Pakai: <select data-urut-tabel> di dalam [data-saring-wilayah], dengan
+ * <option value="kunci" data-arah="turun"> (bawaan naik). Nilai angka
+ * dibandingkan sebagai angka, selain itu sebagai teks.
+ */
+document.addEventListener('change', (event) => {
+    const pilih = event.target.closest('[data-urut-tabel]');
+
+    if (!pilih) {
+        return;
+    }
+
+    const wilayah = pilih.closest('[data-saring-wilayah]');
+    const tbody = wilayah?.querySelector('[data-saring-tabel] tbody');
+
+    if (!tbody) {
+        return;
+    }
+
+    const kunci = 'urut' + pilih.value.charAt(0).toUpperCase() + pilih.value.slice(1);
+    const turun = pilih.selectedOptions[0]?.dataset.arah === 'turun';
+    const kode = (tr) => tr.dataset.urutKode || '';
+
+    const baris = [...tbody.querySelectorAll('tr')];
+
+    baris.sort((a, b) => {
+        const x = a.dataset[kunci] ?? '';
+        const y = b.dataset[kunci] ?? '';
+        const angka = x !== '' && y !== '' && !Number.isNaN(Number(x)) && !Number.isNaN(Number(y));
+        let hasil = angka ? Number(x) - Number(y) : x.localeCompare(y);
+
+        if (turun) {
+            hasil = -hasil;
+        }
+
+        return hasil || kode(a).localeCompare(kode(b));
+    });
+
+    baris.forEach((tr) => tbody.appendChild(tr));
+});
+
+/**
+ * Penyaring daftar atlet: kode (cari), posisi, gender, status. Semua baris
+ * sudah dimuat server; di sini hanya disembunyikan yang tidak cocok.
+ *
+ * Pakai: [data-daftar-wilayah] berisi isian [data-daftar-saring="kode|posisi|gender|status"]
+ * dan baris <tr data-kode data-posisi data-gender data-status>.
+ */
+const sepakSaringDaftar = (wilayah) => {
+    const nilai = {};
+
+    wilayah.querySelectorAll('[data-daftar-saring]').forEach((isian) => {
+        nilai[isian.dataset.daftarSaring] = isian.value.trim();
+    });
+
+    const baris = [...wilayah.querySelectorAll('tbody tr[data-kode]')];
+    let tampil = 0;
+
+    baris.forEach((tr) => {
+        const cocok = (!nilai.kode || tr.dataset.kode.toLowerCase().includes(nilai.kode.toLowerCase()))
+            && (!nilai.posisi || tr.dataset.posisi === nilai.posisi)
+            && (!nilai.gender || tr.dataset.gender === nilai.gender)
+            && (!nilai.status || tr.dataset.status === nilai.status);
+
+        tr.hidden = !cocok;
+        tampil += cocok ? 1 : 0;
+    });
+
+    const hitung = wilayah.querySelector('[data-daftar-hitung]');
+
+    if (hitung) {
+        hitung.textContent = `Menampilkan ${tampil} dari ${baris.length} atlet.`;
+    }
+
+    const kosong = wilayah.querySelector('[data-daftar-kosong]');
+
+    if (kosong) {
+        kosong.hidden = tampil !== 0;
+    }
+};
+
+['input', 'change'].forEach((jenis) => {
+    document.addEventListener(jenis, (event) => {
+        const isian = event.target.closest?.('[data-daftar-saring]');
+        const wilayah = isian?.closest('[data-daftar-wilayah]');
+
+        if (wilayah) {
+            sepakSaringDaftar(wilayah);
+        }
+    });
+});
+
+/**
+ * Label pribadi atlet: catatan kecil (mis. nama panggilan) untuk mengingat
+ * pemilik kode. Disimpan di localStorage perangkat ini saja dan TIDAK pernah
+ * dikirim ke server, supaya basis data tetap tanpa nama asli.
+ *
+ * Pakai: <span data-label-pribadi="id"> dan <button data-label-atur="id" data-label-kode="A01">.
+ */
+const kunciLabel = (id) => `peaklab:label-atlet:${id}`;
+
+const sepakTampilkanLabel = () => {
+    document.querySelectorAll('[data-label-pribadi]').forEach((el) => {
+        let label = '';
+
+        try {
+            label = localStorage.getItem(kunciLabel(el.dataset.labelPribadi)) || '';
+        } catch {
+            label = '';
+        }
+
+        el.textContent = label;
+        el.hidden = label === '';
+
+        const tombol = document.querySelector(`[data-label-atur="${CSS.escape(el.dataset.labelPribadi)}"]`);
+
+        if (tombol) {
+            tombol.textContent = label === '' ? '+ Label' : 'Ubah';
+        }
+    });
+};
+
+document.addEventListener('click', (event) => {
+    const tombol = event.target.closest('[data-label-atur]');
+
+    if (!tombol) {
+        return;
+    }
+
+    const id = tombol.dataset.labelAtur;
+    let lama = '';
+
+    try {
+        lama = localStorage.getItem(kunciLabel(id)) || '';
+    } catch {
+        lama = '';
+    }
+
+    const baru = window.prompt(
+        `Label pribadi untuk ${tombol.dataset.labelKode} (hanya tersimpan di perangkat ini). Kosongkan untuk menghapus.`,
+        lama,
+    );
+
+    if (baru === null) {
+        return;
+    }
+
+    try {
+        if (baru.trim() === '') {
+            localStorage.removeItem(kunciLabel(id));
+        } else {
+            localStorage.setItem(kunciLabel(id), baru.trim().slice(0, 40));
+        }
+    } catch {
+        // Penyimpanan diblokir (mode privat): labelnya tidak bisa diingat, tidak apa-apa.
+    }
+
+    sepakTampilkanLabel();
+});
+
+document.addEventListener('DOMContentLoaded', sepakTampilkanLabel);
