@@ -441,6 +441,25 @@ class DemoDataSeeder extends Seeder
                     }
                 }
 
+                // Undian tidak pernah mendarat di pita yang dicari.
+                //
+                // Ini BUKAN nasib buruk yang bisa diperbaiki dengan menambah
+                // percobaan: status akhir adalah yang terburuk dari z-score dan
+                // jawaban terendah, dan skor yang mungkin itu diskret. Untuk
+                // sebagian baseline, z melompat dari atas pita kuning langsung
+                // ke bawah pita merah, jadi tidak ada satu pun kombinasi
+                // jawaban yang jatuh di tengah. Dulu seeder melempar di sini,
+                // dan kejadiannya sekitar satu dari lima puluh kali dijalankan.
+                //
+                // Jalan keluarnya lewat sinyal yang memang bisa dikendalikan
+                // penuh: jarak jawaban terendah dari batas bawah skalanya.
+                if ($target !== null) {
+                    $jawaban = $this->jawabanPasti($pertanyaan, $target);
+                    $skor = ReadinessScorer::score($jawaban);
+                    $z = ReadinessScorer::zScore($skor, $baseline);
+                    $status = ReadinessScorer::statuses($z, $jawaban, $keluhan, $adaCatatan);
+                }
+
                 if ($target !== null && $status['tanpa_keluhan'] !== $target) {
                     throw new RuntimeException("Gagal membentuk status {$target->value} untuk {$kode}.");
                 }
@@ -563,6 +582,52 @@ class DemoDataSeeder extends Seeder
         $aktif->publish();
 
         return $aktif->load('questions');
+    }
+
+    /**
+     * Jawaban yang PASTI menghasilkan status yang diminta, dipakai saat undian
+     * gagal. Tidak ada keacakan di sini; itu intinya.
+     *
+     * Bersandar pada sinyal jawaban terendah di ReadinessScorer::statuses,
+     * yang memakai jarak nilai ternormalisasi dari scale_min pertanyaannya:
+     * jarak 0 merah, jarak 1 kuning, selebihnya hijau. Status akhir adalah
+     * yang TERBURUK dari sinyal itu dan z-score, jadi:
+     *
+     *   Merah  satu jawaban di scale_min. Merah mengalahkan apa pun, berapa
+     *          pun z-nya, jadi pasti.
+     *   Kuning satu jawaban di scale_min + 1, sisanya di scale_max. Sinyal
+     *          jawaban kuning; skornya hampir maksimum sehingga z jauh di atas
+     *          pita merah dan sinyal z hijau. Terburuk(hijau, kuning) = kuning.
+     *   Hijau  semua di scale_max. Kedua sinyal hijau.
+     *
+     * Mengandaikan skalanya punya minimal tiga langkah (scale_max - scale_min
+     * >= 2), supaya "sisanya di scale_max" benar-benar berjarak >= 2 dan tidak
+     * ikut menurunkan statusnya. Kuesioner yang diterbitkan seeder ini berskala
+     * 1 sampai 5, dan seeder selalu memakai kuesionernya sendiri.
+     *
+     * @param  Collection<int, ReadinessQuestion>  $pertanyaan
+     * @return Collection<int, array{0: ReadinessQuestion, 1: int}>
+     */
+    private function jawabanPasti(Collection $pertanyaan, ReadinessStatus $target): Collection
+    {
+        // Pertanyaan mana yang dibuat buruk tidak memengaruhi jaminannya, jadi
+        // tetap diundi: supaya data demo tidak selalu jelek di pertanyaan yang
+        // sama persis.
+        $buruk = fake()->numberBetween(0, $pertanyaan->count() - 1);
+
+        return $pertanyaan->values()->map(function ($q, int $i) use ($target, $buruk): array {
+            $normal = match (true) {
+                $target === ReadinessStatus::Merah && $i === $buruk => $q->scale_min,
+                $target === ReadinessStatus::Kuning && $i === $buruk => $q->scale_min + 1,
+                default => $q->scale_max,
+            };
+
+            // Arah terbalik dibalik di sini juga, sama seperti jawaban biasa:
+            // yang disimpan harus jawaban mentah seperti yang atlet isi.
+            $mentah = $q->higher_is_better ? $normal : ($q->scale_max + $q->scale_min) - $normal;
+
+            return [$q, $mentah];
+        });
     }
 
     /**

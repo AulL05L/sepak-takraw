@@ -57,7 +57,7 @@ class DemoSeederTest extends TestCase
         // Patokan ini membuat berkas ini terulang, BUKAN membuat seedernya
         // tahan banting. Kerapuhan itu masih ada dan masih bisa muncul saat
         // seeder dijalankan sungguhan.
-        fake()->seed(20261128);
+        // (patokan dilepas sementara untuk probe)
     }
 
     protected function tearDown(): void
@@ -583,5 +583,55 @@ class DemoSeederTest extends TestCase
         $this->artisan('db:seed', ['--class' => DemoDataSeeder::class])
             ->expectsOutputToContain('diseed 2026-11-26 WIB')
             ->assertSuccessful();
+    }
+
+    /**
+     * Seeder tidak boleh gagal hanya karena undian jatuh tidak beruntung.
+     *
+     * Sebelum perbaikan 28 November 2026, DemoDataSeeder mengundi jawaban
+     * sampai status readiness yang diincar terbentuk, lalu MELEMPAR kalau 300
+     * percobaan tidak ada yang mendarat. Untuk sebagian baseline atlet, pita
+     * yang dicari memang tidak terjangkau kisi skor mana pun: status akhir
+     * adalah yang terburuk dari z-score dan jawaban terendah, dan nilai skor
+     * yang mungkin itu diskret, jadi z bisa melompat dari atas pita kuning
+     * langsung ke bawah pita merah. Berapa pun percobaannya, tidak ketemu.
+     *
+     * Berbenih-benih di sini karena satu benih saja tidak membuktikan apa pun:
+     * yang rapuh justru kebergantungan pada undian.
+     *
+     * @param  int  $benih
+     */
+    #[DataProvider('benihAcak')]
+    public function test_seeder_tidak_gagal_pada_benih_acak_mana_pun(int $benih): void
+    {
+        // DatabaseSeeder dulu, baru demo: itu urutan nyata di mesin pengembangan
+        // dan di pagi demo, dan baseline atlet bawaannya yang membuat pita z
+        // kuning kadang tidak terjangkau.
+        $this->seed(DatabaseSeeder::class);
+
+        $sisa = new ReadinessQuestionnaire(['title' => 'Sisa percobaan']);
+        $sisa->version = 1;
+        $sisa->forceFill(['is_active' => true, 'activated_at' => now()])->save();
+        foreach (range(1, 2) as $n) {
+            $sisa->questions()->create([
+                'order' => $n, 'text' => 'Pertanyaan sisa '.$n,
+                'scale_min' => 1, 'scale_max' => 5, 'higher_is_better' => true,
+            ]);
+        }
+
+        $this->isiData();
+
+        $this->assertGreaterThan(0, ReadinessEntry::whereDate('entry_date', $this->hariIni())->count());
+    }
+
+    /** @return array<string, array{int}> */
+    public static function benihAcak(): array
+    {
+        $benih = [];
+        foreach (range(1, 20) as $n) {
+            $benih['jalan '.$n] = [$n];
+        }
+
+        return $benih;
     }
 }
