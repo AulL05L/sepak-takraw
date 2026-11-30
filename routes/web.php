@@ -134,6 +134,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/tes/{tes}', [TestSessionController::class, 'show'])->name('tes.show');
         Route::get('/tes/{tes}/edit', [TestSessionController::class, 'edit'])->name('tes.edit');
         Route::put('/tes/{tes}', [TestSessionController::class, 'update'])->name('tes.update');
+        // Tandai selesai dan kirim (ulang) laporan ke Google Sheets.
+        Route::post('/tes/{tes}/selesai', App\Http\Controllers\TestSessionReportController::class)->name('tes.selesai');
         Route::post('/tes/{tes}/antropometri', [AnthropometricController::class, 'store'])->name('tes.antropometri.store');
         Route::get('/tes/{tes}/antropometri/{antropometri}', [AnthropometricController::class, 'show'])->name('tes.antropometri.show');
         Route::get('/tes/{tes}/antropometri/{antropometri}/edit', [AnthropometricController::class, 'edit'])->name('tes.antropometri.edit');

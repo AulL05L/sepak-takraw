@@ -15,7 +15,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Klien laporan Google Sheets membaca kredensial dari config/services.php.
+        // Tidak singleton: konfigurasi dibaca ulang tiap kali, jadi tes bisa mengubahnya.
+        $this->app->bind(
+            \App\Support\Laporan\GoogleSheetsClient::class,
+            fn () => \App\Support\Laporan\GoogleSheetsClient::dariKonfigurasi(),
+        );
     }
 
     /**

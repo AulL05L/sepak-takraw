@@ -26,6 +26,8 @@ class TestSession extends Model
     {
         return [
             'test_date' => 'date',
+            'completed_at' => 'datetime',
+            'sheets_sent_at' => 'datetime',
         ];
     }
 

@@ -28,6 +28,13 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Laporan sesi tes ke Google Sheets lewat service account. Berkas kunci
+    // JSON disimpan di luar repo (mis. storage/app/private/google.json).
+    'google_sheets' => [
+        'credentials' => env('GOOGLE_SHEETS_CREDENTIALS'),
+        'spreadsheet_id' => env('GOOGLE_SHEETS_SPREADSHEET_ID'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
