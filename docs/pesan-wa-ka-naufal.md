@@ -20,9 +20,53 @@ meneruskan ke pelatih kalau perlu.
 
 ---
 
+## B0. Tanya dulu, sebelum minta nama dan email
+
+Kirim ini lebih dulu. Meminta 11 nama dan 11 email itu pekerjaan buat dia, dan
+ada kemungkinan besar pekerjaan itu tidak perlu ada:
+
+- Sistem bisa jalan **tanpa akun atlet sama sekali** — pelatih fisik boleh
+  mengisi kesiapan atas nama atlet yang tidak punya ponsel. Kalau skenarionya
+  begitu, email tidak dibutuhkan satu pun.
+- Untuk sempro, data contoh mungkin justru lebih aman dipakai daripada data
+  asli yang belum lengkap.
+- Warna merah/kuning/hijau baru muncul setelah tiap atlet mengisi sekitar 14
+  hari, karena dibandingkan dengan kebiasaannya sendiri. Kalau data asli baru
+  mulai masuk minggu depan, saat sempro layarnya masih abu-abu semua.
+
+Jawaban atas tiga hal ini menentukan blok B dikirim atau tidak.
+
+**Pesan 1**
+
+> ka, sebelum aku siapin akun atletnya, mau mastiin dulu biar nggak kerja dua
+> kali 🙏
+>
+> 1. buat sempro nanti, kakak mau pakai data atlet yang asli, atau tetap data
+> contoh dulu kayak yang di video kemarin?
+> 2. nanti atletnya isi kesiapan sendiri dari HP masing-masing, atau pelatih
+> yang isiin? Sistemnya bisa dua-duanya ka 😊
+
+**Pesan 2**
+
+> Soalnya kalau atletnya isi sendiri, tiap orang perlu akun dan aku butuh
+> email mereka. Kalau diisiin pelatih, nggak perlu email sama sekali ka, jadi
+> jauh lebih cepat.
+
+**Pesan 3**
+
+> Oiya satu lagi ka, kira-kira atletnya mulai ngisi harian itu kapan ya?
+>
+> Aku tanya soalnya status warnanya (merah/kuning/hijau) itu dibandingin sama
+> kebiasaan atletnya sendiri, jadi baru keluar setelah dia ngisi sekitar 2
+> minggu. Kalau pas sempro datanya baru jalan beberapa hari, layarnya masih
+> abu-abu semua — mending pas presentasi pakai data contoh yang udah penuh aja
+> ka 🙏
+
+---
+
 ## B. Minta data atlet
 
-Jangan buka dengan "Excel-nya kurang lengkap". Itu file kerja pelatih, dan
+Kirim hanya kalau jawaban B0 memang butuh akun atlet. Jangan buka dengan "Excel-nya kurang lengkap". Itu file kerja pelatih, dan
 Ka Naufal kemungkinan hanya menerima; menunjuk kekurangannya di pesan pertama
 membuat orang membela diri, bukan menjawab.
 
