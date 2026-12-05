@@ -4288,6 +4288,106 @@
         color: var(--color-teks);
     }
 
+    /*
+     * Tren kesiapan 14 hari di dasbor Hari ini. Satu kolom per hari; tinggi
+     * tiap ruas dihitung di Blade sebagai persen dari jumlah atlet aktif,
+     * jadi CSS tidak perlu tahu berapa atletnya. Sisa tinggi kolom sengaja
+     * dibiarkan kosong: itulah yang belum mengisi.
+     */
+    .sp-tren-kesiapan {
+        display: grid;
+        grid-template-columns: repeat(14, minmax(0, 1fr));
+        gap: 4px;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        overflow-x: auto;
+    }
+
+    .sp-tren-kesiapan-hari {
+        display: grid;
+        justify-items: center;
+        gap: 4px;
+        padding: 6px 2px;
+        border-radius: var(--radius-sp);
+    }
+
+    .sp-tren-kesiapan-hari[data-kini='1'] {
+        background: var(--color-sorot);
+        outline: 1px solid var(--color-garis);
+    }
+
+    .sp-tren-kesiapan-kolom {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        width: 100%;
+        max-width: 22px;
+        height: 72px;
+        border-radius: 4px;
+        background: var(--color-garis);
+        overflow: hidden;
+    }
+
+    .sp-tren-kesiapan-kolom > span {
+        display: block;
+        width: 100%;
+    }
+
+    .sp-tren-kesiapan-kolom > span[data-status='merah'] {
+        background: var(--color-galat);
+    }
+
+    .sp-tren-kesiapan-kolom > span[data-status='kuning'] {
+        background: var(--color-kuning);
+    }
+
+    .sp-tren-kesiapan-kolom > span[data-status='hijau'] {
+        background: var(--color-sukses);
+    }
+
+    .sp-tren-kesiapan-kolom > span[data-status='belum_ada_baseline'] {
+        background: color-mix(in srgb, var(--color-teks) 32%, transparent);
+    }
+
+    .sp-tren-kesiapan-angka {
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1;
+        color: var(--color-redup);
+    }
+
+    .sp-tren-kesiapan-angka[data-ada='1'] {
+        color: var(--color-galat);
+    }
+
+    .sp-tren-kesiapan-tgl {
+        display: grid;
+        justify-items: center;
+        font-size: 11px;
+        line-height: 1.2;
+        color: var(--color-redup);
+    }
+
+    .sp-tren-kesiapan-tgl small {
+        font-size: 10px;
+    }
+
+    /* Di layar sempit kolomnya menyempit, bukan membungkus ke baris kedua. */
+    @media (max-width: 560px) {
+        .sp-tren-kesiapan {
+            gap: 2px;
+        }
+
+        .sp-tren-kesiapan-kolom {
+            height: 56px;
+        }
+
+        .sp-tren-kesiapan-tgl small {
+            display: none;
+        }
+    }
+
     .sp-hari-deret {
         display: grid;
         grid-template-columns: repeat(7, minmax(0, 1fr));

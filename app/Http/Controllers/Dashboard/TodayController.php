@@ -42,6 +42,9 @@ class TodayController extends Controller
 
     private const JENDELA_BEBAN_HARI = 7;
 
+    /** Lebar strip tren kesiapan, sama dengan jendela 14 hari di layar lain. */
+    private const JENDELA_TREN_HARI = 14;
+
     public function __invoke(): View
     {
         // Otorisasi sebelum satu baris pun dimuat.
@@ -78,9 +81,20 @@ class TodayController extends Controller
         $rataTim = $totalBeban === [] ? 0 : array_sum($totalBeban) / count($totalBeban);
         $pemulihan = new SinyalPemulihan($entri->keys()->all(), $hariIni, $hariIni);
 
-        $baris = $atlet->map(function (Athlete $a) use ($entri, $beban, $pengguna, $skorKemarin, $pemulihan, $rataTim, $hariIni): array {
+        /*
+         * D-1: hak melihat keluhan diputuskan sekali per atlet, lalu dipakai
+         * baris hari ini DAN tren 14 hari. Keduanya harus memilih kolom status
+         * yang sama; kalau tren memakai status penuh sementara baris memakai
+         * status_tanpa_keluhan, selisih hitungannya membocorkan siapa yang
+         * melapor keluhan.
+         */
+        $bolehKeluhanPer = $atlet->mapWithKeys(
+            fn (Athlete $a): array => [$a->id => $pengguna->can('viewComplaints', [ReadinessEntry::class, $a])],
+        );
+
+        $baris = $atlet->map(function (Athlete $a) use ($entri, $beban, $bolehKeluhanPer, $skorKemarin, $pemulihan, $rataTim, $hariIni): array {
             $entriAtlet = $entri->get($a->id);
-            $bolehKeluhan = $pengguna->can('viewComplaints', [ReadinessEntry::class, $a]);
+            $bolehKeluhan = $bolehKeluhanPer[$a->id];
 
             $status = match (true) {
                 $entriAtlet === null => null,
@@ -142,6 +156,7 @@ class TodayController extends Controller
         $terakhir = $entri->max('created_at');
 
         return view('dasbor.hari-ini', [
+            'tren' => $this->tren($atlet, $bolehKeluhanPer, $hariIni),
             'tanggal' => $hariIni,
             'diperbarui' => $terakhir?->copy()->setTimezone(config('app.timezone')),
             'baris' => $baris,
@@ -152,4 +167,63 @@ class TodayController extends Controller
         ]);
     }
 
+    /**
+     * Tren kesiapan skuad 14 hari: berapa atlet merah, kuning, hijau, belum
+     * ada baseline, dan belum mengisi pada tiap hari WIB. Satu query untuk
+     * seluruh jendela, berapa pun jumlah atlet atau harinya.
+     *
+     * Hari ini ikut ditampilkan, berbeda dengan tren di Ringkasan manajemen
+     * yang menahannya. Alasannya: layar ini tidak menerbitkan agregat kepada
+     * pembaca yang tidak boleh melihat data per atlet — pelatih sudah melihat
+     * skor tiap atlet satu per satu di halaman yang sama, jadi tidak ada yang
+     * bisa disimpulkan dari rerata yang belum bisa ia baca langsung.
+     *
+     * Penyebut tiap hari adalah atlet yang aktif SEKARANG, bukan yang aktif
+     * pada hari itu. Atlet yang baru dinonaktifkan hilang dari hari-hari lampau,
+     * sama seperti di seluruh layar ini.
+     *
+     * @param  \Illuminate\Support\Collection<int, Athlete>  $atlet
+     * @param  \Illuminate\Support\Collection<int, bool>  $bolehKeluhanPer
+     * @return list<array<string, mixed>>
+     */
+    private function tren($atlet, $bolehKeluhanPer, \Carbon\CarbonInterface $hariIni): array
+    {
+        $awal = $hariIni->copy()->subDays(self::JENDELA_TREN_HARI - 1);
+
+        $entri = ReadinessEntry::query()
+            ->whereIn('athlete_id', $atlet->modelKeys())
+            ->whereDate('entry_date', '>=', $awal->toDateString())
+            ->whereDate('entry_date', '<=', $hariIni->toDateString())
+            ->get(['athlete_id', 'entry_date', 'status', 'status_tanpa_keluhan']);
+
+        $perHari = [];
+        foreach ($entri as $e) {
+            $status = $bolehKeluhanPer[$e->athlete_id] ? $e->status : $e->status_tanpa_keluhan;
+            $tanggal = $e->entry_date->toDateString();
+            $perHari[$tanggal][$status->value] = ($perHari[$tanggal][$status->value] ?? 0) + 1;
+        }
+
+        $aktif = $atlet->count();
+        $hari = [];
+
+        for ($i = 0; $i < self::JENDELA_TREN_HARI; $i++) {
+            $tanggal = $awal->copy()->addDays($i);
+            $hitung = $perHari[$tanggal->toDateString()] ?? [];
+            $terisi = array_sum($hitung);
+
+            $hari[] = [
+                'tanggal' => $tanggal,
+                'hari_ini' => $tanggal->isSameDay($hariIni),
+                'aktif' => $aktif,
+                'terisi' => $terisi,
+                'merah' => $hitung[ReadinessStatus::Merah->value] ?? 0,
+                'kuning' => $hitung[ReadinessStatus::Kuning->value] ?? 0,
+                'hijau' => $hitung[ReadinessStatus::Hijau->value] ?? 0,
+                'belum_ada_baseline' => $hitung[ReadinessStatus::BelumAdaBaseline->value] ?? 0,
+                'belum_isi' => max(0, $aktif - $terisi),
+            ];
+        }
+
+        return $hari;
+    }
 }

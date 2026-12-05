@@ -138,6 +138,9 @@
     @if ($baris === [])
         <p class="sp-pesan mt-6">Belum ada atlet aktif.</p>
     @else
+        {{-- Tren dulu, baru nama: pola skuad beberapa hari memberi konteks untuk kartu di bawahnya. --}}
+        @include('dasbor._tren-kesiapan')
+
         @if ($perhatian->isNotEmpty())
             <section id="perlu-dilihat" class="mt-8" aria-labelledby="judul-perlu-dilihat">
                 <h2 id="judul-perlu-dilihat" class="sp-hari-subjudul">Perlu dilihat ({{ $perhatian->count() }})</h2>
