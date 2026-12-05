@@ -37,14 +37,15 @@ class AthleteController extends Controller
         return redirect('/atlet')->with('status', "Atlet {$athlete->code} ditambahkan.");
     }
 
+    /**
+     * Profil atlet. /atlet/{id} dan /atlet/{id}/detail kini satu halaman yang
+     * sama: grafik di atas, data diri dan akun di bawah. Alamat lama tetap
+     * hidup karena redirect "Atlet diperbarui", "Akun dibuat", dan tautan
+     * "Data saya" menuju ke sini; otorisasinya dikerjakan halaman detail.
+     */
     public function show(Athlete $athlete): View
     {
-        // CB-3: atlet lain hanya bisa dibuka pelatih, bukan atlet.
-        $this->authorize('view', $athlete);
-
-        $athlete->load(['user', 'consent']);
-
-        return view('athletes.show', ['athlete' => $athlete]);
+        return app(AthleteDetailController::class)($athlete);
     }
 
     public function edit(Athlete $athlete): View

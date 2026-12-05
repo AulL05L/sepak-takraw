@@ -42,21 +42,19 @@
             <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
         </button>
 
+        {{--
+            Merek tepat di samping tombol ☰: keduanya satu kesatuan, jadi
+            tombol itu terbaca sebagai "buka-tutup navigasi PeakLab". Logo
+            digambar CSS. Tagline disembunyikan di layar sempit.
+        --}}
         <a href="{{ auth()->user()->homePath() }}" class="sp-kepala-merek">
-            {{-- Satu bentuk saja: "PeakLab" muat di 360px, jadi tidak ada lagi
-                 singkatan untuk layar sempit. --}}
-            {{ config('app.name') }}
+            <span class="sp-nav-logo" aria-hidden="true"></span>
+            <span class="sp-nav-merek-teks">
+                <strong>{{ config('app.name') }}</strong>
+                <span>PPLM DKI Jakarta</span>
+            </span>
         </a>
 
-        <span class="ml-auto flex flex-none items-center gap-2">
-            <span class="sp-kepala-chip">
-                {{ auth()->user()->name }} &middot; {{ auth()->user()->role->label() }}
-            </span>
-            <form method="POST" action="/logout">
-                @csrf
-                <button type="submit" class="sp-kepala-keluar">Keluar</button>
-            </form>
-        </span>
     </header>
 
     <div class="sp-badan">
@@ -77,47 +75,65 @@
                 $bolehRingkasanTim = $u->can('viewTeam', App\Models\TestResult::class);
                 $bolehRingkasanAgregat = $u->can('viewSummary', App\Models\ReadinessEntry::class);
 
-                $kelompokNav = [
-                    'Pantau' => array_filter([
-                        $u->can('viewTeam', App\Models\ReadinessEntry::class)
-                            ? ['/dasbor', 'Hari ini', request()->is('dasbor')] : null,
-                        ($bolehRingkasanTim || $bolehRingkasanAgregat)
-                            ? [$bolehRingkasanTim ? '/dasbor/ringkasan-tim' : '/ringkasan', 'Ringkasan', request()->is('dasbor/ringkasan-tim') || request()->is('ringkasan')] : null,
-                        $u->can('viewAny', App\Models\Athlete::class)
-                            ? ['/atlet', 'Atlet', request()->is('atlet*')] : null,
-                    ]),
-                    'Input data' => array_filter([
-                        $u->can('viewAny', App\Models\ReadinessQuestionnaire::class)
-                            ? ['/kuesioner', 'Kuesioner', request()->is('kuesioner*')] : null,
-                        $u->can('viewAny', App\Models\TrainingSession::class)
-                            ? ['/latihan', 'Latihan', request()->is('latihan*')] : null,
-                        $u->can('viewAny', App\Models\TestSession::class)
-                            ? ['/tes', 'Tes', request()->is('tes*')] : null,
-                        $u->can('create', App\Models\ReadinessEntry::class)
-                            ? ['/readiness', 'Readiness', request()->is('readiness*')] : null,
-                    ]),
-                    'Analisis' => array_filter([
-                        $u->can('viewTeam', App\Models\TestResult::class)
-                            ? ['/dasbor/biomotor', 'Biomotor', request()->is('dasbor/biomotor')] : null,
-                        $u->can('viewTeam', App\Models\TestResult::class)
-                            ? ['/dasbor/kekuatan', 'Kekuatan', request()->is('dasbor/kekuatan')] : null,
-                    ]),
-                    'Akun' => array_filter([
-                        $u->role->isAtlet() && $u->athlete_id
-                            ? ['/atlet/'.$u->athlete_id, 'Data saya', request()->is('atlet/*')] : null,
-                        ['/ganti-sandi', 'Ganti sandi', request()->is('ganti-sandi')],
-                    ]),
-                ];
+                /*
+                 * Menu per peran, mengikuti tugasnya:
+                 * - Atlet: tugas hari ini lebih dulu (isi kesiapan, isi RPE), lalu data dirinya.
+                 * - Pelatih teknik: hanya membaca. Latihan dan tes ditaruh di "Riwayat",
+                 *   bukan "Input data", karena ia tidak bisa mengisi apa pun.
+                 * - Pelatih fisik: Pantau, Input data, Analisis.
+                 * - Manajemen: satu ringkasan skuad.
+                 * Hak aksesnya tetap dari Policy; yang berubah hanya susunan dan nama butirnya.
+                 */
+                if ($u->role->isAtlet()) {
+                    $kelompokNav = [
+                        'Hari ini' => array_filter([
+                            $u->athlete_id ? ['/saya', 'Beranda', request()->is('saya')] : null,
+                        ]),
+                        'Isi data' => array_filter([
+                            $u->can('create', App\Models\ReadinessEntry::class)
+                                ? ['/readiness', 'Kesiapan harian', request()->is('readiness*')] : null,
+                            $u->can('viewAny', App\Models\TrainingSession::class)
+                                ? ['/latihan', 'Latihan & RPE', request()->is('latihan*')] : null,
+                        ]),
+                        'Data saya' => array_filter([
+                            $u->athlete_id ? ['/atlet/'.$u->athlete_id.'/detail', 'Profil & grafik', request()->is('atlet/*')] : null,
+                            $u->can('viewAny', App\Models\TestSession::class)
+                                ? ['/tes', 'Hasil tes', request()->is('tes*')] : null,
+                            $u->athlete_id ? ['/atlet/'.$u->athlete_id.'/laporan', 'Laporan saya', request()->is('atlet/*/laporan*')] : null,
+                        ]),
+                        'Akun' => [['/ganti-sandi', 'Ganti sandi', request()->is('ganti-sandi')]],
+                    ];
+                } else {
+                    $bolehIsi = $u->role->managesAthletes();
+                    $kelompokNav = [
+                        'Pantau' => array_filter([
+                            $u->can('viewTeam', App\Models\ReadinessEntry::class)
+                                ? ['/dasbor', 'Hari ini', request()->is('dasbor')] : null,
+                            ($bolehRingkasanTim || $bolehRingkasanAgregat)
+                                ? [$bolehRingkasanTim ? '/dasbor/ringkasan-tim' : '/ringkasan', 'Ringkasan', request()->is('dasbor/ringkasan-tim') || request()->is('ringkasan')] : null,
+                            $u->can('viewAny', App\Models\Athlete::class)
+                                ? ['/atlet', 'Atlet', request()->is('atlet*')] : null,
+                        ]),
+                        ($bolehIsi ? 'Input data' : 'Riwayat') => array_filter([
+                            $u->can('viewAny', App\Models\ReadinessQuestionnaire::class)
+                                ? ['/kuesioner', 'Kuesioner', request()->is('kuesioner*')] : null,
+                            $u->can('viewAny', App\Models\TrainingSession::class)
+                                ? ['/latihan', 'Latihan', request()->is('latihan*')] : null,
+                            $u->can('viewAny', App\Models\TestSession::class)
+                                ? ['/tes', 'Tes', request()->is('tes*')] : null,
+                        ]),
+                        'Analisis' => array_filter([
+                            $u->can('viewTeam', App\Models\TestResult::class)
+                                ? ['/dasbor/biomotor', 'Biomotor', request()->is('dasbor/biomotor')] : null,
+                            $u->can('viewTeam', App\Models\TestResult::class)
+                                ? ['/dasbor/kekuatan', 'Kekuatan', request()->is('dasbor/kekuatan')] : null,
+                            $u->can('viewAny', App\Models\Athlete::class)
+                                ? ['/laporan', 'Laporan', request()->is('laporan*')] : null,
+                        ]),
+                        'Akun' => [['/ganti-sandi', 'Ganti sandi', request()->is('ganti-sandi')]],
+                    ];
+                }
             @endphp
-
-            {{-- Merek di kepala sidebar. Logo dan ikon menu digambar CSS (data-ikon), bukan <svg> di HTML. --}}
-            <a href="{{ $u->homePath() }}" class="sp-nav-merek">
-                <span class="sp-nav-logo" aria-hidden="true"></span>
-                <span class="sp-nav-merek-teks">
-                    <strong>{{ config('app.name') }}</strong>
-                    <span>Sepak Takraw PPLM</span>
-                </span>
-            </a>
 
             @foreach ($kelompokNav as $judulKelompok => $butir)
                 @if ($butir !== [])
@@ -128,6 +144,21 @@
                     @endforeach
                 @endif
             @endforeach
+            {{--
+                Siapa yang masuk dan tombol Keluar, di dasar sidebar: bilah
+                atas cukup memuat ☰ dan merek. Di ponsel ikut di laci navigasi.
+            --}}
+            <div class="sp-nav-pengguna">
+                <span class="sp-nav-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</span>
+                <span class="sp-nav-pengguna-teks">
+                    <strong>{{ auth()->user()->name }}</strong>
+                    <span>{{ auth()->user()->role->label() }}</span>
+                </span>
+                <form method="POST" action="/logout" class="ml-auto">
+                    @csrf
+                    <button type="submit" class="sp-nav-keluar">Keluar</button>
+                </form>
+            </div>
         </nav>
 
         <main class="sp-isi">
@@ -139,7 +170,8 @@
         </main>
     </div>
 @else
-    <main class="sp-isi mx-auto max-w-5xl">
+    {{-- Halaman tamu yang menyatakan @section('halaman-penuh') (halaman depan) memakai lebar penuh. --}}
+    <main class="{{ View::hasSection('halaman-penuh') ? 'sp-depan' : 'sp-isi mx-auto max-w-5xl' }}">
         @if (session('status'))
             <p class="sp-pesan sp-pesan-sukses mb-6">{{ session('status') }}</p>
         @endif

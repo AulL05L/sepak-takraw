@@ -29,7 +29,7 @@
             @forelse ($baris as $b)
                 <tr>
                     <td class="font-bold">
-                        <a href="/tes/{{ $sesi->id }}/antropometri/{{ $b->id }}">{{ $b->athlete->code }}</a>
+                        <a href="/tes/{{ $sesi->id }}/antropometri/{{ $b->id }}">{{ $b->athlete->label }}</a>
                     </td>
                     <td>{{ $b->height_cm }}</td>
                     <td>{{ number_format((float) $b->weight_kg, 1, ',', '.') }}</td>
@@ -70,7 +70,7 @@
                     <select id="antropometri-athlete_id" name="athlete_id" required>
                         <option value="">Pilih atlet</option>
                         @foreach ($belumDiukur as $atlet)
-                            <option value="{{ $atlet->id }}" @selected((string) $lama('athlete_id') === (string) $atlet->id)>{{ $atlet->code }}</option>
+                            <option value="{{ $atlet->id }}" @selected((string) $lama('athlete_id') === (string) $atlet->id)>{{ $atlet->label }}</option>
                         @endforeach
                     </select>
                 </div>

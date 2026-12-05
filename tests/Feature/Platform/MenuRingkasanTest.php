@@ -90,18 +90,21 @@ class MenuRingkasanTest extends TestCase
         );
     }
 
-    /** Tombol pindah hanya untuk yang berhak atas KEDUA layar. */
-    public function test_pelatih_fisik_melihat_tombol_pindah_di_kedua_layar(): void
+    /**
+     * Tombol pindah "Per atlet | Ringkasan skuad" dihapus (30 November 2026):
+     * status hari ini di Ringkasan skuad sama dengan lima kartu di Hari ini,
+     * dan tombolnya mencampur hasil tes dengan readiness. Ringkasan skuad
+     * tetap layar milik manajemen; pelatih fisik membaca status di Hari ini.
+     */
+    public function test_pelatih_fisik_tidak_lagi_melihat_tombol_pindah(): void
     {
         $pengguna = $this->sebagai(Role::PelatihFisik);
 
-        foreach (['/dasbor/ringkasan-tim', '/ringkasan'] as $jalur) {
-            $respons = $this->actingAs($pengguna)->get($jalur);
-            $respons->assertOk();
-            $respons->assertSee('Pilih tampilan ringkasan', false);
-            $respons->assertSee('Per atlet');
-            $respons->assertSee('Ringkasan skuad');
-        }
+        $this->actingAs($pengguna)->get('/dasbor/ringkasan-tim')->assertOk()
+            ->assertDontSee('Pilih tampilan ringkasan', false)
+            ->assertDontSee('Ringkasan skuad');
+        // Layarnya sendiri tetap bisa dibuka; hak akses tidak berubah.
+        $this->actingAs($pengguna)->get('/ringkasan')->assertOk();
     }
 
     public function test_pelatih_teknik_tidak_melihat_tombol_pindah(): void

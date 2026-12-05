@@ -123,7 +123,7 @@ class StrengthTest extends TestCase
     #[DataProvider('peranTertolak')]
     public function test_manajemen_dan_atlet_menerima_403(Role $peran): void
     {
-        $this->buka(['persen' => '999', 'sesi' => 'abc', 'posisi' => 'x', 'gender' => ['a']], $peran)->assertForbidden();
+        $this->buka(['tampilkan' => 'beban', 'persen' => '999', 'sesi' => 'abc', 'posisi' => 'x', 'gender' => ['a']], $peran)->assertForbidden();
     }
 
     public function test_tamu_diarahkan_ke_masuk(): void
@@ -348,20 +348,15 @@ class StrengthTest extends TestCase
 
     // ---- 9.7 ----
 
-    public function test_beban_adalah_satu_rm_dikali_persen(): void
+    public function test_kalkulator_beban_adalah_satu_rm_dikali_persen(): void
     {
         $this->tujuhGerakan();
         $sesi = $this->sesi('2026-10-01');
         $this->hasil($sesi, $this->atlet('A01'), '1RM Squat', 110);
 
-        $respons = $this->buka(['persen' => '70'])->assertOk();
-
-        $kolom = $respons->viewData('kolom')[0]['kunci'];
-        $this->assertEqualsWithDelta(77.0, $this->barisBeban($respons, 'A01')['sel'][$kolom]['beban'], 0.0001);
-        $respons->assertSee('77,0');
-
-        $respons = $this->buka(['persen' => '85'])->assertOk();
-        $this->assertEqualsWithDelta(93.5, $this->barisBeban($respons, 'A01')['sel'][$kolom]['beban'], 0.0001);
+        // 110 x 70% = 77,0 dan 110 x 85% = 93,5, keduanya di baris yang sama.
+        $this->buka(['tampilkan' => 'kalkulator', 'gerakan' => $this->kunci('1RM Squat')])->assertOk()
+            ->assertSee('77,0')->assertSee('93,5');
     }
 
     public function test_persen_bawaan_tujuh_puluh(): void
@@ -386,7 +381,7 @@ class StrengthTest extends TestCase
         $this->tujuhGerakan();
         $this->sesi('2026-10-01');
 
-        $this->assertSame(70, $this->buka(['persen' => $persen])->assertOk()->viewData('persen'));
+        $this->assertSame(70, $this->buka(['tampilkan' => 'beban', 'persen' => $persen])->assertOk()->viewData('persen'));
     }
 
     public function test_persen_berbentuk_larik_juga_kembali_ke_tujuh_puluh(): void
@@ -394,37 +389,47 @@ class StrengthTest extends TestCase
         $this->tujuhGerakan();
         $this->sesi('2026-10-01');
 
-        $this->assertSame(70, $this->buka(['persen' => ['85']])->assertOk()->viewData('persen'));
+        $this->assertSame(70, $this->buka(['tampilkan' => 'beban', 'persen' => ['85']])->assertOk()->viewData('persen'));
     }
 
-    public function test_pilihan_persen_bisa_ditautkan_dan_tanpa_javascript(): void
+    public function test_pilihan_kalkulator_bisa_ditautkan_dan_tanpa_javascript(): void
     {
         $this->tujuhGerakan();
         $sesi = $this->sesi('2026-10-01');
-        $this->atlet('A01');
+        $this->hasil($sesi, $this->atlet('A01'), '1RM Squat', 100);
 
-        $html = $this->buka(['persen' => '85', 'posisi' => 'smash'])->assertOk()->getContent();
+        $html = $this->buka(['tampilkan' => 'kalkulator', 'bulat' => '5', 'posisi' => 'smash'])->assertOk()->getContent();
 
-        // Persen dipilih lewat tautan biasa: bisa ditautkan dan jalan tanpa JavaScript.
-        // 85 bukan tombol bawaan, tetapi tetap tampil dan tertandai karena sedang dipakai.
-        $this->assertMatchesRegularExpression('/href="[^"]*persen=85[^"]*"[^>]*aria-current="page"[^>]*>85%</', $html);
-        $this->assertMatchesRegularExpression('/href="[^"]*persen=60[^"]*posisi=smash|href="[^"]*posisi=smash[^"]*persen=60/', $html);
-        $this->assertSame(1, substr_count($html, 'method="get"'), 'Penyaring sesi, posisi, dan gender tetap formulir GET.');
+        // Pembulatan dipilih lewat tautan biasa yang membawa penyaring lain.
+        $this->assertMatchesRegularExpression('/href="[^"]*bulat=2.5[^"]*posisi=smash|href="[^"]*posisi=smash[^"]*bulat=2.5/', $html);
+        $this->assertMatchesRegularExpression('/aria-current="page"[^>]*>5 kg</', $html);
         $this->assertDoesNotMatchRegularExpression('/\bon[a-z]+\s*=/i', $html);
-
-        // Mengganti posisi tidak boleh mengembalikan persen ke bawaan: penyaring membawanya sebagai isian tersembunyi.
-        $this->assertMatchesRegularExpression('/<input type="hidden" name="persen" value="85">/', $html);
-        // Mengganti persen tidak boleh melepas posisi: tautan persen membawa query yang sedang berlaku.
+        // Mengganti posisi tidak boleh mengembalikan pilihan halaman ke bawaan.
+        $this->assertMatchesRegularExpression('/<input type="hidden" name="tampilkan" value="kalkulator">/', $html);
+        $this->assertMatchesRegularExpression('/<input type="hidden" name="bulat" value="5">/', $html);
     }
 
-    public function test_beban_tidak_dibulatkan_ke_kelipatan_dua_setengah_kilogram(): void
+    public function test_alamat_mode_lama_diarahkan_ke_tampilan_pengganti(): void
+    {
+        $this->tujuhGerakan();
+        $this->sesi('2026-10-01');
+
+        // "Persen (semua gerakan)" dilebur ke kalkulator; "% Performance" kini dibaca di Ringkasan tim.
+        $this->assertSame('kalkulator', $this->buka(['tampilkan' => 'beban'])->assertOk()->viewData('tampilkan'));
+        $persen = $this->buka(['tampilkan' => 'persen'])->assertOk();
+        $this->assertSame('1rm', $persen->viewData('tampilkan'));
+        $this->assertTrue($persen->viewData('bukaTarget'));
+    }
+
+    public function test_kalkulator_tanpa_pilihan_tidak_dibulatkan_ke_kelipatan_piringan(): void
     {
         $this->tujuhGerakan();
         $sesi = $this->sesi('2026-10-01');
         $this->hasil($sesi, $this->atlet('A01'), '1RM Squat', 103.2);
 
-        $respons = $this->buka(['persen' => '70'])->assertOk();
+        $respons = $this->buka(['tampilkan' => 'kalkulator'])->assertOk();
 
+        // 103,2 x 70% = 72,24: satu desimal, bukan 72,5.
         $respons->assertSee('72,2');
         $respons->assertDontSee('72,5');
     }
@@ -665,9 +670,9 @@ class StrengthTest extends TestCase
 
         $this->assertNull($respons->viewData('gerakan'));
         $this->assertCount(0, $respons->viewData('peringkat'));
-        // Gerakan karangan berarti belum memilih: halaman jatuh ke tampilan beban.
-        $this->assertSame('beban', $respons->viewData('tampilkan'));
-        $respons->assertSee('Beban latihan pada 70% 1RM');
+        // Gerakan karangan berarti belum memilih: halaman jatuh ke tampilan bawaan, tabel 1RM ala Excel.
+        $this->assertSame('1rm', $respons->viewData('tampilkan'));
+        $respons->assertSee('1RM per gerakan (kg)');
     }
 
     public function test_gerakan_berbentuk_larik_tidak_meledakkan_halaman(): void
@@ -693,7 +698,7 @@ class StrengthTest extends TestCase
         $this->hasil($sesi, $a, '1RM Squat', 100);
         $this->berat($sesi, $a, 50);
 
-        $isi = $this->buka(['persen' => '85', 'posisi' => 'smash', 'gender' => 'L'])->assertOk()->getContent();
+        $isi = $this->buka(['tampilkan' => 'beban', 'persen' => '85', 'posisi' => 'smash', 'gender' => 'L'])->assertOk()->getContent();
 
         $this->assertMatchesRegularExpression('/href="[^"]*persen=85[^"]*"/', $isi);
         $this->assertMatchesRegularExpression('/href="[^"]*posisi=smash[^"]*"/', $isi);
@@ -701,7 +706,7 @@ class StrengthTest extends TestCase
         $this->assertMatchesRegularExpression('/href="[^"]*tampilkan=relatif[^"]*"/', $isi);
 
         // Di tampilan relatif, pengurut gerakan membawa penyaring lain sebagai isian tersembunyi.
-        $relatif = $this->buka(['persen' => '85', 'posisi' => 'smash', 'gender' => 'L', 'tampilkan' => 'relatif'])->assertOk()->getContent();
+        $relatif = $this->buka(['tampilkan' => 'beban', 'persen' => '85', 'posisi' => 'smash', 'gender' => 'L', 'tampilkan' => 'relatif'])->assertOk()->getContent();
         $this->assertMatchesRegularExpression('/<input type="hidden" name="persen" value="85">/', $relatif);
         $this->assertMatchesRegularExpression('/<option value="'.preg_quote($this->kunci('1RM Squat'), '/').'" selected/', $relatif);
     }
@@ -736,58 +741,67 @@ class StrengthTest extends TestCase
         $this->buka(['gerakan' => $this->kunci('1RM Squat')])->assertOk()->assertSee('Kekuatan relatif = 1RM ÷ berat badan');
     }
 
-    // ---- Penyaring baris di peramban ----
+    // ---- Tampilan utama mengikuti sheet "1 RM" Excel ----
 
-    /**
-     * Saat menyiapkan sesi angkat, yang dicari pelatih adalah atlet yang
-     * datanya bolong: barisnya tetap tercetak, tetapi sebagian kotaknya "belum
-     * diuji" dan tidak ada beban yang bisa diberikan.
-     */
-    public function test_penanda_baris_membedakan_data_lengkap_dan_bolong(): void
+    public function test_bawaan_adalah_tabel_1rm_seperti_excel(): void
     {
         $this->tujuhGerakan();
         $sesi = $this->sesi('2026-10-01');
-
-        $lengkap = $this->atlet('A01');
-        foreach ($this->item as $nama => $item) {
-            foreach ($item->isBilateral() ? ['kanan', 'kiri'] : [''] as $sisi) {
-                $this->hasil($sesi, $lengkap, $nama, 100.0, $sisi);
-            }
-        }
-
-        // Hanya satu gerakan terisi: tujuh kotak lainnya kosong.
-        $this->hasil($sesi, $this->atlet('A02'), '1RM Squat', 90.0);
+        $this->hasil($sesi, $this->atlet('A01'), '1RM Squat', 124.7);
 
         $respons = $this->buka()->assertOk();
 
-        $this->assertSame(['lengkap'], $this->barisBeban($respons, 'A01')['tanda']);
-        $this->assertSame(['ada-kosong'], $this->barisBeban($respons, 'A02')['tanda']);
-        $this->assertSame(
-            ['ada-kosong' => 1, 'lengkap' => 1],
-            $respons->viewData('tandaHitung'),
-        );
-        $respons->assertSee('data-tanda="lengkap"', false)
-            ->assertSee('data-tanda="ada-kosong"', false)
-            ->assertSee('data-saring="tanda"', false);
+        $this->assertSame('1rm', $respons->viewData('tampilkan'));
+        $respons->assertSee('1RM per gerakan (kg)')->assertSee('124,7')
+            // Analisis di luar Excel tetap ada, tetapi dilipat.
+            ->assertSee('Analisis tambahan (tidak ada di Excel)')
+            ->assertSee('tampilkan=relatif', false)->assertDontSee('tampilkan=persen', false);
+        $this->assertCount(0, $respons->viewData('peringkat'));
     }
 
-    /**
-     * Kalau seluruh atlet sama keadaannya, chip tidak dibuat sama sekali:
-     * menyaring ke "semua" dan "tidak ada" bukan pilihan yang berguna.
-     */
-    public function test_chip_tidak_dibuat_saat_seluruh_baris_sama(): void
+    public function test_kalkulator_satu_gerakan_95_sampai_50_persen(): void
     {
         $this->tujuhGerakan();
         $sesi = $this->sesi('2026-10-01');
-        $this->hasil($sesi, $this->atlet('A01'), '1RM Squat', 90.0);
-        $this->hasil($sesi, $this->atlet('A02'), '1RM Squat', 95.0);
+        $this->hasil($sesi, $this->atlet('A01'), '1RM Squat', 100);
 
-        $respons = $this->buka()->assertOk();
+        $respons = $this->buka(['tampilkan' => 'kalkulator', 'gerakan' => $this->kunci('1RM Squat')])->assertOk();
 
-        $this->assertSame(
-            ['ada-kosong' => 2, 'lengkap' => 0],
-            $respons->viewData('tandaHitung'),
-        );
-        $respons->assertDontSee('data-saring="tanda"', false);
+        $this->assertSame($this->kunci('1RM Squat'), $respons->viewData('kalkulator')['kunci']);
+        // Sepuluh kolom persen, sama dengan kolom Y sampai AK Excel.
+        $respons->assertSeeInOrder(['95%', '90%', '85%', '80%', '75%', '70%', '65%', '60%', '55%', '50%'])
+            ->assertSeeInOrder(['95,0', '90,0', '85,0', '80,0', '75,0', '70,0', '65,0', '60,0', '55,0', '50,0']);
+    }
+
+    public function test_kalkulator_tanpa_gerakan_memakai_gerakan_pertama_dan_bisa_dibulatkan(): void
+    {
+        $this->tujuhGerakan();
+        $sesi = $this->sesi('2026-10-01');
+        $this->hasil($sesi, $this->atlet('A01'), '1RM Squat', 103.2);
+
+        $respons = $this->buka(['tampilkan' => 'kalkulator', 'bulat' => '2.5'])->assertOk();
+
+        $this->assertSame('1RM Squat', $respons->viewData('kalkulator')['nama']);
+        // 103,2 x 95% = 98,04 -> kelipatan 2,5 terdekat 97,5.
+        // Yang tampil di sel 97,5; 98,0 hanya ada sebagai angka "sebelum dibulatkan".
+        $respons->assertSee('97,5')->assertSee('Sebelum dibulatkan: 98,0 kg');
+        $this->assertDoesNotMatchRegularExpression('/sp-beban-nilai">\s*(<span[^>]*>.<\/span>)?\s*98,0/', $respons->getContent());
+    }
+
+    public function test_pembulatan_diberi_warna_menurut_arahnya(): void
+    {
+        $this->tujuhGerakan();
+        $sesi = $this->sesi('2026-10-01');
+        // 100 kg, kelipatan 5: 95% = 95 (tepat), 85% = 85 (tepat)...
+        // 103 kg: 95% = 97,85 -> 100 (naik); 90% = 92,7 -> 95 (naik); 80% = 82,4 -> 80 (turun).
+        $this->hasil($sesi, $this->atlet('A01'), '1RM Squat', 103);
+
+        $isi = $this->buka(['tampilkan' => 'kalkulator', 'bulat' => '5'])->assertOk()->getContent();
+
+        $this->assertStringContainsString('dibulatkan naik', $isi);
+        $this->assertMatchesRegularExpression('/data-bulat="naik" title="Sebelum dibulatkan: 97,9 kg"/', $isi);
+        $this->assertMatchesRegularExpression('/data-bulat="turun" title="Sebelum dibulatkan: 82,4 kg"/', $isi);
+        // Tanpa pembulatan tidak ada warna arah, karena memang tidak ada yang dibulatkan.
+        $this->assertStringNotContainsString('data-bulat=', $this->buka(['tampilkan' => 'kalkulator'])->getContent());
     }
 }

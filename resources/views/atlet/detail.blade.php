@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Detail '.$athlete->code.' · '.config('app.name'))
+@section('title', 'Atlet '.$athlete->label.' · '.config('app.name'))
 
 @php
     use App\Http\Controllers\AthleteDetailController as Detail;
@@ -44,8 +44,8 @@
 @section('content')
     <div class="flex flex-wrap items-start gap-4">
         <div class="min-w-0">
-            <span class="sp-kicker">Detail atlet</span>
-            <h1 class="sp-judul mt-1">{{ $athlete->code }}</h1>
+            <span class="sp-kicker">Profil atlet</span>
+            <h1 class="sp-judul mt-1">{{ $athlete->label }}@if ($athlete->name) <small class="sp-redup">{{ $athlete->code }}</small>@endif</h1>
             <p class="sp-redup mt-1">
                 {{ $athlete->is_active ? 'Aktif' : 'Nonaktif' }}
                 @if ($athlete->position) &middot; {{ ucfirst($athlete->position) }} @endif
@@ -53,11 +53,47 @@
             </p>
         </div>
 
-        <a href="/atlet/{{ $athlete->id }}" class="sp-tombol sp-tombol-kedua ml-auto">Profil</a>
+        {{-- Satu profil: aksi pengelolaan di kepala halaman, data diri di bawah. --}}
+        <div class="ml-auto flex flex-wrap gap-2">
+            @can('createOnBehalf', [\App\Models\ReadinessEntry::class, $athlete])
+                <a href="/readiness/atlet/{{ $athlete->id }}" class="sp-tombol sp-tombol-kedua">Isi readiness</a>
+            @endcan
+            @can('update', $athlete)
+                <a href="/atlet/{{ $athlete->id }}/edit" class="sp-tombol sp-tombol-kedua">Ubah</a>
+            @endcan
+            <a href="/atlet/{{ $athlete->id }}/laporan" class="sp-tombol sp-tombol-kedua">Laporan</a>
+        </div>
     </div>
+
+    @if (session('initial_password'))
+        <div class="sp-pesan sp-pesan-ingat mt-6">
+            <p class="font-bold">Sandi awal, tampil sekali saja</p>
+            <p class="mt-1">
+                Serahkan ke atlet lewat jalur pribadi:
+                <code class="rounded bg-latar px-2 py-1 font-mono text-aksen">{{ session('initial_password') }}</code>
+            </p>
+            <p class="mt-1 text-redup">Atlet wajib menggantinya saat login pertama.</p>
+        </div>
+    @endif
 
     @include('readiness._ambang-sementara')
 
+    {{--
+        Profil dibagi per kategori supaya isinya tidak menumpuk dalam satu
+        gulungan panjang. Tab digambar app.js; tanpa JavaScript semua bagian
+        tampil berurutan dan tombol tab menjadi tautan ke bagiannya.
+    --}}
+    <nav class="sp-segmen sp-tab-profil mt-6" role="tablist" aria-label="Kategori profil atlet" data-tab-grup>
+        @foreach (['ringkasan' => 'Ringkasan', 'kesiapan' => 'Kesiapan', 'beban' => 'Beban latihan', 'tes' => 'Hasil tes', 'tubuh' => 'Tubuh', 'data' => 'Data atlet'] as $kunciTab => $namaTab)
+            <a href="#tab-{{ $kunciTab }}" id="tombol-{{ $kunciTab }}" class="sp-segmen-item" role="tab"
+               data-ke-tab="{{ $kunciTab }}" aria-controls="tab-{{ $kunciTab }}">{{ $namaTab }}</a>
+        @endforeach
+    </nav>
+
+    <div class="sp-tab-panel" id="tab-ringkasan" data-tab-panel="ringkasan" role="tabpanel" aria-labelledby="tombol-ringkasan">
+    @include('atlet._ringkasan')
+    </div>
+    <div class="sp-tab-panel" id="tab-kesiapan" data-tab-panel="kesiapan" role="tabpanel" aria-labelledby="tombol-kesiapan">
     {{-- Readiness 14 hari --}}
     <section class="sp-kartu mt-6" data-bagian="readiness">
         <h2 class="sp-kepala-bagian">Readiness 14 hari terakhir, jendela [D&minus;13, D]</h2>
@@ -153,31 +189,64 @@
         </p>
     @endif
 
+    <div class="sp-tindak-lanjut">
+        <span class="sp-tindak-lanjut-judul">Tindak lanjut</span>
+        @can('createOnBehalf', [\App\Models\ReadinessEntry::class, $athlete])
+            <a href="/readiness/atlet/{{ $athlete->id }}" class="sp-tombol sp-tombol-garis">Isi kesiapan untuk atlet ini</a>
+        @endcan
+        @if (auth()->user()->athlete_id === $athlete->id)
+            <a href="{{ route('readiness.create') }}" class="sp-tombol sp-tombol-garis">Isi kesiapan hari ini</a>
+        @endif
+        @can('viewTeam', \App\Models\ReadinessEntry::class)
+            <a href="{{ route('dasbor.hari-ini') }}" class="sp-tombol sp-tombol-garis">Lihat Hari ini tim</a>
+        @endcan
+    </div>
+    </div>
+    <div class="sp-tab-panel" id="tab-beban" data-tab-panel="beban" role="tabpanel" aria-labelledby="tombol-beban">
     {{-- Beban latihan 7 hari --}}
     <h2 class="sp-kepala-bagian mt-8">Beban latihan 7 hari terakhir</h2>
     <div class="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
         <div class="sp-kartu-angka">
-            <span class="sp-label">Total beban</span>
+            <span class="sp-label">Total beban 7 hari</span>
             <span class="sp-nilai">{{ number_format($beban['total'], 0, ',', '.') }}</span>
             <span class="sp-sub">AU (RPE x menit)</span>
         </div>
         <div class="sp-kartu-angka">
-            <span class="sp-label">Monotony</span>
+            <span class="sp-label">Variasi (monotony)</span>
             <span class="sp-nilai">{{ $beban['monotony'] === null ? $tidakTerdefinisi : $f($beban['monotony'], 2) }}</span>
-            <span class="sp-sub">{{ $beban['monotony'] === null ? 'beban sama tiap hari' : 'rerata / simpangan baku' }}</span>
+            <span class="sp-sub">{{ $beban['monotony'] === null ? 'beban sama tiap hari' : ($beban['monotony'] > 2 ? '▲ terlalu seragam (di atas 2)' : '● cukup bervariasi (di bawah 2)') }}</span>
         </div>
         <div class="sp-kartu-angka">
-            <span class="sp-label">Strain</span>
+            <span class="sp-label">Tekanan (strain)</span>
             <span class="sp-nilai">{{ $beban['strain'] === null ? $tidakTerdefinisi : $f($beban['strain'], 0) }}</span>
-            <span class="sp-sub">{{ $beban['strain'] === null ? 'butuh monotony' : 'total x monotony' }}</span>
+            <span class="sp-sub">{{ $beban['strain'] === null ? 'butuh monotony' : 'total × variasi; makin tinggi makin berat' }}</span>
         </div>
         <div class="sp-kartu-angka">
-            <span class="sp-label">ACWR</span>
+            <span class="sp-label">Dibanding biasanya (ACWR)</span>
             <span class="sp-nilai">{{ $beban['acwr'] === null ? $tidakTerdefinisi : $f($beban['acwr'], 2) }}</span>
-            <span class="sp-sub">{{ $beban['acwr'] === null ? 'riwayat kurang dari 28 hari atau tanpa beban' : 'akut 7 hari / kronis 28 hari' }}</span>
+            <span class="sp-sub">
+                @if ($beban['acwr'] === null)
+                    riwayat kurang dari 28 hari
+                @elseif ($beban['acwr'] > 1.5)
+                    ▲ melonjak (di atas 1,5)
+                @elseif ($beban['acwr'] > 1.3 || $beban['acwr'] < 0.8)
+                    ▲ di luar 0,8-1,3
+                @else
+                    ● sesuai (0,8-1,3)
+                @endif
+            </span>
         </div>
     </div>
 
+    <div class="sp-tindak-lanjut">
+        <span class="sp-tindak-lanjut-judul">Tindak lanjut</span>
+        <a href="{{ route('latihan.index') }}" class="sp-tombol sp-tombol-garis">Lihat sesi latihan</a>
+        @can('create', \App\Models\TrainingSession::class)
+            <a href="/latihan/create" class="sp-tombol sp-tombol-garis">Catat sesi latihan</a>
+        @endcan
+    </div>
+    </div>
+    <div class="sp-tab-panel" id="tab-tes" data-tab-panel="tes" role="tabpanel" aria-labelledby="tombol-tes">
     {{-- Yang berubah dulu, karena itu yang pelatih tanyakan pertama; baru bentuk dan asimetri. --}}
     @if ($catatan['dibandingkan'] > 0)
         @include('atlet._catatan')
@@ -191,12 +260,13 @@
         @include('atlet._asimetri')
     @endif
 
-    @include('atlet._antropometri')
 
     @include('atlet._rapor')
 
-    {{-- Hasil tes: satu item, satu grafik --}}
-    <h2 class="sp-kepala-bagian mt-8">Hasil tes</h2>
+    {{-- Hasil tes: satu item, satu grafik. Dilipat: rapor di atas sudah memuat angkanya. --}}
+    <details class="sp-rincian mt-8" data-bagian="grafik-tes">
+    <summary>Grafik tiap item tes ({{ count($kartu) }})</summary>
+    <h2 class="sp-kepala-bagian mt-2">Hasil tes</h2>
     @if ($kartu === [])
         <p class="sp-pesan mt-3">Belum ada hasil tes untuk atlet ini.</p>
     @else
@@ -298,4 +368,31 @@
             @endforeach
         </div>
     @endif
+    </details>
+    <div class="sp-tindak-lanjut">
+        <span class="sp-tindak-lanjut-judul">Tindak lanjut</span>
+        @if (auth()->user()->can('update', $athlete) && $radar['sesi_id'])
+            <a href="/tes/{{ $radar['sesi_id'] }}/atlet/{{ $athlete->id }}" class="sp-tombol sp-tombol-garis">Isi / ubah hasil tes terakhir</a>
+        @endif
+        @can('viewTeam', \App\Models\TestResult::class)
+            <a href="{{ route('dasbor.ringkasan-tim') }}" class="sp-tombol sp-tombol-garis">Bandingkan dengan tim</a>
+            <a href="{{ route('dasbor.kekuatan', ['tampilkan' => 'kalkulator']) }}" class="sp-tombol sp-tombol-garis">Kalkulator beban</a>
+        @endcan
+        @if (auth()->user()->athlete_id === $athlete->id)
+            <a href="{{ route('tes.index') }}" class="sp-tombol sp-tombol-garis">Lihat sesi tes</a>
+        @endif
+    </div>
+    </div>
+    <div class="sp-tab-panel" id="tab-tubuh" data-tab-panel="tubuh" role="tabpanel" aria-labelledby="tombol-tubuh">
+    @include('atlet._antropometri')
+    <div class="sp-tindak-lanjut">
+        <span class="sp-tindak-lanjut-judul">Tindak lanjut</span>
+        @if (auth()->user()->can('update', $athlete) && $radar['sesi_id'])
+            <a href="/tes/{{ $radar['sesi_id'] }}" class="sp-tombol sp-tombol-garis">Isi pengukuran tubuh</a>
+        @endif
+    </div>
+    </div>
+    <div class="sp-tab-panel" id="tab-data" data-tab-panel="data" role="tabpanel" aria-labelledby="tombol-data">
+    @include('atlet._identitas')
+    </div>
 @endsection

@@ -9,6 +9,7 @@ use App\Models\Athlete;
 use App\Models\ReadinessEntry;
 use App\Models\Setting;
 use App\Support\Load\LoadCalculator;
+use App\Support\Pemulihan\SinyalPemulihan;
 use Illuminate\Contracts\View\View;
 
 /**
@@ -71,7 +72,13 @@ class TodayController extends Controller
             $hariIni,
         );
 
-        $baris = $atlet->map(function (Athlete $a) use ($entri, $beban, $pengguna, $skorKemarin): array {
+        // Arah pemulihan untuk atlet yang sudah mengisi: query tetap, berapa pun jumlahnya.
+        // Pembanding beban tim sama dengan bar beban di layar ini.
+        $totalBeban = array_map('array_sum', $beban);
+        $rataTim = $totalBeban === [] ? 0 : array_sum($totalBeban) / count($totalBeban);
+        $pemulihan = new SinyalPemulihan($entri->keys()->all(), $hariIni, $hariIni);
+
+        $baris = $atlet->map(function (Athlete $a) use ($entri, $beban, $pengguna, $skorKemarin, $pemulihan, $rataTim, $hariIni): array {
             $entriAtlet = $entri->get($a->id);
             $bolehKeluhan = $pengguna->can('viewComplaints', [ReadinessEntry::class, $a]);
 
@@ -86,12 +93,23 @@ class TodayController extends Controller
             $baris = [
                 'id' => $a->id,
                 'kode' => $a->code,
+                'nama' => $a->label,
                 'status' => $kunci,
                 'label' => $status?->label() ?? 'Belum mengisi',
                 'skor' => $entriAtlet?->score,
                 'skor_kemarin' => $skorKemarin->get($a->id),
                 'beban' => array_sum($beban[$a->id]),
             ];
+
+            // Arah pemulihan dihitung tanpa keluhan bagi pembaca yang tidak berhak (D-1).
+            if ($entriAtlet !== null) {
+                $baris['arah'] = $pemulihan->arah(
+                    $a->id,
+                    $hariIni,
+                    $bolehKeluhan,
+                    $rataTim > 0 ? (array_sum($beban[$a->id]) - $rataTim) / $rataTim * 100 : null,
+                );
+            }
 
             // Kunci keluhan hanya ada bila pembaca berhak; bagi yang lain ia tidak ada sama sekali.
             if ($bolehKeluhan && $entriAtlet?->complaint) {
@@ -133,4 +151,5 @@ class TodayController extends Controller
             'ambangBerujukan' => (bool) Setting::get('readiness.ambang_berujukan', false),
         ]);
     }
+
 }

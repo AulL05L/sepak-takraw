@@ -24,14 +24,15 @@ class LoginTest extends TestCase
         $this->post('/register')->assertNotFound();
     }
 
-    public function test_pelatih_fisik_bisa_masuk_dan_diarahkan_ke_daftar_atlet(): void
+    public function test_pelatih_fisik_bisa_masuk_dan_diarahkan_ke_hari_ini(): void
     {
         $user = User::factory()->role(Role::PelatihFisik)->create();
 
+        // Pelatih mendarat di Hari ini: pertanyaan paginya "siapa yang perlu dilihat".
         $this->post('/login', [
             'email' => $user->email,
             'password' => 'rahasia-uji',
-        ])->assertRedirect('/atlet');
+        ])->assertRedirect('/dasbor');
 
         $this->assertAuthenticatedAs($user);
     }

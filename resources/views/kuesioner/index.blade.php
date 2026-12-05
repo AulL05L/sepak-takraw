@@ -48,7 +48,7 @@
                     @php($status = $questionnaire->status())
                     <tr>
                         <td>
-                            <a href="/kuesioner/{{ $questionnaire->id }}" class="sp-tabel-atlet-kode">v{{ $questionnaire->version }}</a>
+                            <span class="sp-tabel-atlet-kode">v{{ $questionnaire->version }}</span>
                         </td>
                         <td class="font-bold">{{ $questionnaire->title }}</td>
                         <td>{{ $questionnaire->questions_count }}</td>
@@ -71,43 +71,9 @@
         </table>
     </section>
 
-    @if ($tampil !== null)
-        <section class="mt-8" aria-labelledby="judul-pertanyaan">
-            <h2 id="judul-pertanyaan" class="sp-hari-subjudul">Pertanyaan di v{{ $tampil->version }} ({{ $tampil->questions->count() }})</h2>
-            <p class="sp-hari-bantuan">
-                {{ $tampil->status()->value === 'aktif' ? 'Ini yang dilihat atlet saat mengisi.' : 'Belum ada versi aktif; ini versi terbaru.' }}
-            </p>
-
-            @if ($tampil->questions->isEmpty())
-                <p class="sp-pesan">Versi ini belum punya pertanyaan.</p>
-            @else
-                <div class="sp-kartu sp-gulung p-0">
-                    <table class="sp-tabel sp-tabel-atlet">
-                        <thead>
-                            <tr>
-                                <th scope="col">No.</th>
-                                <th scope="col">Pertanyaan</th>
-                                <th scope="col">Skala jawaban</th>
-                                <th scope="col">Arah skor</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($tampil->questions as $q)
-                                <tr>
-                                    <td class="font-bold">{{ $loop->iteration }}</td>
-                                    <td>{{ $q->text }}</td>
-                                    <td class="whitespace-nowrap">{{ $q->scale_min }} sampai {{ $q->scale_max }}</td>
-                                    <td>Semakin tinggi: {{ $q->higher_is_better ? 'lebih baik' : 'lebih buruk' }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </section>
-    @endif
-
-    <div class="sp-grid-dua mt-6">
+    <details class="sp-penjelasan mt-6">
+    <summary>Cara menghitung skor dan ambang warna</summary>
+    <div class="sp-grid-dua">
         <section class="sp-kartu-ringkas" aria-labelledby="judul-cara-skor">
             <span id="judul-cara-skor" class="sp-kartu-ringkas-label">Cara menghitung skor</span>
             <p class="sp-kartu-ringkas-teks">
@@ -128,9 +94,10 @@
                 satu di atasnya = kuning), dan keluhan fisik.
             </p>
             <p class="sp-kartu-ringkas-sub">
-                {{ $aturan['berujukan'] ? 'Sudah berujukan.' : 'Belum dikonfirmasi pelatih.' }}
+                {{ $aturan['berujukan'] ? 'Sudah berujukan.' : 'Ambang masih contoh untuk uji coba (demo).' }}
                 Atlet dengan isian kurang dari {{ $aturan['minimal'] }} berstatus "Belum ada baseline".
             </p>
         </section>
     </div>
+    </details>
 @endsection

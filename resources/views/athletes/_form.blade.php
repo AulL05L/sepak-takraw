@@ -13,7 +13,14 @@
         <label for="code" class="sp-label-isian">Kode atlet</label>
         <input id="code" name="code" type="text" required placeholder="A01"
                value="{{ old('code', $athlete?->code) }}">
-        <p class="sp-bantuan">Format A01 sampai A999. Nama asli tidak disimpan.</p>
+        <p class="sp-bantuan">Format A01 sampai A999. Kode tetap menjadi nomor identitas atlet.</p>
+    </div>
+
+    <div>
+        <label for="name" class="sp-label-isian">Nama lengkap</label>
+        <input id="name" name="name" type="text" maxlength="100" autocomplete="off"
+               value="{{ old('name', $athlete?->name) }}">
+        <p class="sp-bantuan">Boleh dikosongkan; bila kosong, layar memakai kode atlet.</p>
     </div>
 
     <div>

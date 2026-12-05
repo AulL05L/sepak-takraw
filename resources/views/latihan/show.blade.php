@@ -40,12 +40,14 @@
         memeriksa rumusnya pada data yang sedang ia lihat, bukan pada contoh
         karangan.
     --}}
-    <section class="sp-kartu sp-rumus mt-6" aria-labelledby="judul-rumus">
-        <h2 id="judul-rumus" class="sp-kepala-bagian">Cara beban dihitung</h2>
+    <details class="sp-penjelasan mt-6">
+    <summary>Cara beban dihitung</summary>
+    <section class="sp-rumus" aria-labelledby="judul-rumus">
+        <h2 id="judul-rumus" class="sr-only">Cara beban dihitung</h2>
         <p class="sp-rumus-baris"><strong>Beban (AU) = durasi sesi (menit) × RPE atlet</strong></p>
         @if ($contoh !== null)
             <p class="sp-bantuan">
-                Dari sesi ini: {{ $contoh->athlete->code }} mengisi RPE {{ $contoh->rpe }},
+                Dari sesi ini: {{ $contoh->athlete->label }} mengisi RPE {{ $contoh->rpe }},
                 sesinya {{ $sesi->duration_minutes }} menit, jadi
                 {{ $sesi->duration_minutes }} × {{ $contoh->rpe }} =
                 <strong>{{ number_format($contoh->load_au, 0, ',', '.') }} AU</strong>.
@@ -62,6 +64,7 @@
             sesi, bukan dari lama tiap atlet berlatih.
         </p>
     </section>
+    </details>
 
     <section class="sp-kartu sp-gulung mt-6">
         <table class="sp-tabel">
@@ -76,7 +79,7 @@
             <tbody>
                 @foreach ($partisipasi as $p)
                     <tr>
-                        <td class="font-bold">{{ $p->athlete->code }}</td>
+                        <td class="font-bold">{{ $p->athlete->label }}</td>
                         <td>
                             @if ($p->attendance->countsAsPresent())
                                 <span class="sp-lencana sp-lencana-sukses">{{ $p->attendance->label() }}</span>

@@ -22,6 +22,21 @@ enum Role: string
         };
     }
 
+    /**
+     * Peran yang sedang dibuka. Manajemen bisa disembunyikan selama uji coba
+     * lewat PERAN_MANAJEMEN (config app.peran_manajemen).
+     */
+    public function aktif(): bool
+    {
+        return $this !== self::Manajemen || (bool) config('app.peran_manajemen');
+    }
+
+    /** @return list<self> */
+    public static function tersedia(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $peran) => $peran->aktif()));
+    }
+
     public function isAtlet(): bool
     {
         return $this === self::Atlet;

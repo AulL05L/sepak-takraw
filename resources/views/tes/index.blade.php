@@ -34,7 +34,7 @@
             <section class="sp-kartu-ringkas" aria-labelledby="kartu-tes-terakhir">
                 <span id="kartu-tes-terakhir" class="sp-kartu-ringkas-label">Tes terakhir</span>
                 <strong class="sp-kartu-ringkas-nilai">
-                    <a href="/tes/{{ $terakhir->id }}" class="sp-tautan-polos">{{ $terakhir->label }}</a>
+                    {{ $terakhir->label }}
                 </strong>
                 <p class="sp-kartu-ringkas-sub">
                     {{ $terakhir->test_date->translatedFormat('j M Y') }}{{ $lalu > 0 ? ', '.$lalu.' hari lalu' : ($lalu === 0 ? ', hari ini' : '') }}
@@ -96,7 +96,7 @@
                     @php $kurang = $jumlahAktif - ($lengkap[$item->id] ?? 0); @endphp
                     <tr>
                         <td class="whitespace-nowrap">
-                            <a href="/tes/{{ $item->id }}" class="sp-tabel-atlet-kode">{{ $item->label }}</a>
+                            <span class="sp-tabel-atlet-kode">{{ $item->label }}</span>
                             <span class="sp-redup">{{ $item->test_date->translatedFormat('D, j M Y') }}</span>
                         </td>
                         @foreach ($kolom as $k)
@@ -132,7 +132,7 @@
 
     <div class="mt-4">{{ $sesi->links() }}</div>
 
-    <p class="sp-bantuan mt-3">
+    <p class="sp-bantuan mt-3" data-info="Arti penyebut dan Lengkap">
         Penyebut {{ $jumlahAktif }} = atlet aktif saat ini. Untuk sesi lama, selisihnya bisa karena atlet belum aktif saat itu.
         "Lengkap" = punya pengukuran tubuh dan hasil tes fisik di sesi itu.
     </p>

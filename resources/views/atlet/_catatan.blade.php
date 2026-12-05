@@ -15,7 +15,7 @@
     <p class="sp-bantuan">
         Tiap catatan membandingkan satu item dengan dua tes terakhir yang atlet ini punya nilainya untuk item itu.
         Hanya perubahan {{ $f(Perubahan::AMBANG, 0) }}% atau lebih yang dicatat, paling banyak {{ Perubahan::MAKS_CATATAN }}, yang memburuk lebih dulu.
-        Ambang {{ $f(Perubahan::AMBANG, 0) }}% belum berujukan: angka kerja untuk dikonfirmasi pelatih, bukan hasil literatur.
+        Ambang {{ $f(Perubahan::AMBANG, 0) }}% belum berujukan: angka contoh untuk uji coba (demo).
     </p>
 
     @if ($catatan['daftar'] === [])

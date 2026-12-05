@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Middleware\PastikanPeranAktif;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
@@ -44,6 +45,15 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+
+        // Peran yang disembunyikan selama uji coba tidak boleh masuk.
+        if (! Auth::user()->role->aktif()) {
+            Auth::logout();
+
+            throw ValidationException::withMessages([
+                'email' => PastikanPeranAktif::PESAN,
+            ]);
+        }
     }
 
     protected function ensureIsNotRateLimited(): void

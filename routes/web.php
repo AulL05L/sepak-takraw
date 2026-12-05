@@ -45,7 +45,7 @@ Route::middleware('guest')->group(function () {
     }
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'peran.aktif'])->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
     Route::get('/ganti-sandi', [PasswordController::class, 'edit'])->name('password.edit');
@@ -53,6 +53,8 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('password.changed')->group(function () {
         Route::view('/beranda', 'beranda')->name('beranda');
+        // Beranda atlet: tugas hari ini (kesiapan, RPE) lebih dulu, data diri sesudahnya.
+        Route::get('/saya', App\Http\Controllers\AthleteHomeController::class)->name('saya');
 
         // Dasbor Hari Ini: kesiapan skuad, yang perlu perhatian di atas.
         Route::get('/dasbor', TodayController::class)->name('dasbor.hari-ini');
@@ -76,6 +78,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/atlet/{athlete}', [AthleteController::class, 'show'])->name('athletes.show');
         // Detail: readiness 14 hari, beban, dan grafik tes. Dua segmen, jadi tidak bentrok dengan /atlet/{athlete}.
         Route::get('/atlet/{athlete}/detail', AthleteDetailController::class)->name('athletes.detail');
+        // Laporan cetak (PDF lewat dialog cetak) per atlet dan per tim; Excel audit hanya untuk tim.
+        Route::get('/atlet/{athlete}/laporan', [App\Http\Controllers\LaporanAtletController::class, 'show'])->name('laporan.atlet');
+        Route::get('/atlet/{athlete}/laporan/kesiapan', [App\Http\Controllers\LaporanAtletController::class, 'kesiapan'])->name('laporan.atlet.kesiapan');
+        Route::get('/laporan', [App\Http\Controllers\LaporanTimController::class, 'show'])->name('laporan.tim');
+        Route::get('/laporan/kesiapan', [App\Http\Controllers\LaporanTimController::class, 'kesiapan'])->name('laporan.tim.kesiapan');
+        Route::get('/laporan/excel', [App\Http\Controllers\LaporanTimController::class, 'excel'])->name('laporan.tim.excel');
         Route::get('/atlet/{athlete}/edit', [AthleteController::class, 'edit'])->name('athletes.edit');
         Route::put('/atlet/{athlete}', [AthleteController::class, 'update'])->name('athletes.update');
         Route::delete('/atlet/{athlete}', [AthleteController::class, 'destroy'])->name('athletes.destroy');

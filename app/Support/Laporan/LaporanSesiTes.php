@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  * persennya target ÷ nilai, supaya atlet yang lebih cepat mendapat persen
  * lebih tinggi. Laporan dan layar tidak boleh berselisih atas atlet yang sama.
  *
- * Tidak ada nama asli: identitas hanya kode atlet, sama seperti di aplikasi.
+ * Atlet ditulis dengan nama lengkap bila sudah diisi, atau kodenya bila belum.
  * Sel kosong berarti belum diuji, bukan nol.
  */
 class LaporanSesiTes
@@ -83,7 +83,7 @@ class LaporanSesiTes
         foreach ($atlet as $a) {
             $t = $tubuh->get($a->id);
             $baris = [
-                $a->code,
+                $a->label,
                 $a->position ? ucfirst($a->position) : '',
                 $a->gender ?? '',
                 $t?->height_cm !== null ? (int) $t->height_cm : '',

@@ -318,11 +318,17 @@ class TodayTest extends TestCase
         $respons = $this->buka(Role::PelatihFisik)->assertOk();
 
         $respons->assertSee('2 dari 3 atlet sudah mengisi hari ini');
-        $respons->assertSee('1 atlet berstatus merah.');
+        // Jumlah merah ada di lencana dan kartu; kalimat hero tidak mengulangnya.
+        $respons->assertSee('1 atlet perlu dicek');
+        $respons->assertDontSee('atlet berstatus merah');
         $respons->assertSee('1 atlet belum mengisi, jadi statusnya belum diketahui.');
         $respons->assertSee('Ingatkan 1 atlet');
         $respons->assertSee('data-salin="Pengingat kesiapan harian: A03 belum mengisi', false);
-        $respons->assertSee('href="#perlu-dilihat"', false);
+        // Kartu hitungan yang tidak nol membawa ke kelompoknya; kartu nol bukan tautan.
+        $respons->assertSee('href="#perlu-dilihat"', false)
+            ->assertSee('href="#belum-mengisi"', false)
+            ->assertSee('href="#hijau"', false)
+            ->assertDontSee('href="#belum-ada-baseline"', false);
     }
 
     public function test_tanpa_isian_hero_menunggu_data(): void

@@ -33,14 +33,18 @@
         if ($total['terisi'] === 0) {
             $kalimat = 'Status merah, kuning, dan hijau muncul otomatis setelah atlet mengisi kuesioner. Belum adanya status bukan berarti semua atlet aman.';
         } else {
-            $bagian = match (true) {
-                $nMerah > 0 && $nKuning > 0 => "{$nMerah} atlet berstatus merah dan {$nKuning} kuning.",
-                $nMerah > 0 => "{$nMerah} atlet berstatus merah.",
-                $nKuning > 0 => "{$nKuning} atlet berstatus kuning.",
-                default => 'Belum ada atlet berstatus merah atau kuning.',
-            };
-            $kalimat = $bagian.($nBelum > 0 ? " {$nBelum} atlet belum mengisi, jadi statusnya belum diketahui." : '');
+            // Jumlah merah dan kuning sudah ada di lencana dan kartu hitungan; kalimat
+            // ini hanya menyebut yang belum diketahui, supaya angka tidak diulang.
+            $kalimat = $nBelum > 0
+                ? "{$nBelum} atlet belum mengisi, jadi statusnya belum diketahui."
+                : 'Semua atlet aktif sudah mengisi. Tekan kartu di bawah untuk loncat ke kelompoknya.';
         }
+
+        // Kartu hitungan sekaligus tautan ke kelompoknya; kartu nol tidak dijadikan tautan.
+        $jangkarStatus = [
+            'merah' => 'perlu-dilihat', 'kuning' => 'perlu-dilihat', 'hijau' => 'hijau',
+            'belum_isi' => 'belum-mengisi', 'belum_ada_baseline' => 'belum-ada-baseline',
+        ];
 
         $persenIsi = $total['semua'] === 0 ? 0 : round($total['terisi'] / $total['semua'] * 100);
 
@@ -51,7 +55,7 @@
         $posisi = fn (int|float $nilai) => min(100, round($nilai / $skalaBeban * 100, 1));
         $selisih = fn (int|float $nilai) => $rataBeban > 0 ? (int) round(($nilai - $rataBeban) / $rataBeban * 100) : null;
 
-        // Ambang "jauh dari rata-rata" untuk tag beban (sementara, belum dikonfirmasi pelatih).
+        // Ambang "jauh dari rata-rata" untuk tag beban (sementara, untuk uji coba).
         $ambangBeban = 35;
         $bebanMenonjol = $koleksi
             ->filter(fn ($b) => ($s = $selisih($b['beban'])) !== null && abs($s) >= $ambangBeban)
@@ -97,11 +101,6 @@
                 </button>
             @endif
 
-            @if ($perhatian->isNotEmpty())
-                <a href="#perlu-dilihat" class="sp-tombol sp-tombol-garis">Lihat yang perlu dicek</a>
-            @elseif ($nBelum > 0)
-                <a href="#belum-mengisi" class="sp-tombol sp-tombol-garis">Lihat yang belum mengisi</a>
-            @endif
         </div>
 
         @if ($nBelum > 0)
@@ -113,7 +112,7 @@
 
     @include('readiness._ambang-sementara')
 
-    {{-- Lima hitungan: angka berwarna, tetapi label dan simbolnya selalu tertulis. --}}
+    {{-- Lima hitungan: angka berwarna, label dan simbol selalu tertulis. Kartu yang tidak nol membawa ke kelompoknya. --}}
     <ul class="sp-hitung-hari mt-4" aria-label="Jumlah atlet per status">
         @foreach ([
             'merah' => ['Merah', 'Cek hari ini'],
@@ -123,9 +122,15 @@
             'belum_ada_baseline' => ['Belum ada baseline', 'Atlet baru, data awal belum cukup'],
         ] as $status => [$judul, $keterangan])
             <li class="sp-hitung-hari-kartu" data-tingkat="{{ $status }}">
+                @if ($total[$status] > 0)
+                    <a href="#{{ $jangkarStatus[$status] }}" class="sp-hitung-hari-tautan">
+                @endif
                 <span class="sp-hitung-hari-label">{{ $simbol[$status] }} {{ $judul }}</span>
                 <strong class="sp-hitung-hari-angka">{{ $total[$status] }}</strong>
                 <span class="sp-hitung-hari-sub">{{ $keterangan }}</span>
+                @if ($total[$status] > 0)
+                    </a>
+                @endif
             </li>
         @endforeach
     </ul>
@@ -151,7 +156,7 @@
                         @endphp
                         <li class="sp-kartu-perhatian" data-status="{{ $b['status'] }}">
                             <div class="sp-kartu-perhatian-kepala">
-                                <span class="sp-kartu-perhatian-kode">{{ $b['kode'] }}</span>
+                                <span class="sp-kartu-perhatian-kode">{{ $b['nama'] }}</span>
                                 <span class="sp-lencana sp-lencana-{{ $b['status'] }}">{{ $simbol[$b['status']] }} {{ $b['label'] }}</span>
                             </div>
 
@@ -177,7 +182,11 @@
                                 <p class="sp-kartu-perhatian-catatan"><strong>Keluhan:</strong> {{ $b['keluhan'] }}</p>
                             @endif
 
-                            <a href="/atlet/{{ $b['id'] }}/detail" class="sp-tombol sp-tombol-garis sp-kartu-perhatian-aksi">Buka profil {{ $b['kode'] }}</a>
+                            @if (! empty($b['arah']))
+                                @include('pemulihan._arah-ringkas', ['arah' => $b['arah']])
+                            @endif
+
+                            <a href="/atlet/{{ $b['id'] }}/detail" class="sp-tombol sp-tombol-garis sp-kartu-perhatian-aksi">Buka profil {{ $b['nama'] }}</a>
                         </li>
                     @endforeach
                 </ul>
@@ -203,7 +212,7 @@
                         @foreach ($anggota as $b)
                             <li data-status="{{ $b['status'] }}">
                                 <a href="/atlet/{{ $b['id'] }}/detail">
-                                    <span aria-hidden="true">{{ $simbol[$status] }}</span> {{ $b['kode'] }}
+                                    <span aria-hidden="true">{{ $simbol[$status] }}</span> {{ $b['nama'] }}
                                     <span class="sr-only">{{ $b['label'] }}</span>
                                 </a>
                                 @if (isset($b['keluhan']))
@@ -222,17 +231,22 @@
         --}}
         @if ($perhatian->isEmpty() && $bebanMenonjol->isNotEmpty())
             <section class="mt-8" aria-labelledby="judul-beban">
-                <h2 id="judul-beban" class="sp-hari-subjudul">Beban latihan 7 hari</h2>
+                <h2 id="judul-beban" class="sp-hari-subjudul">
+                    Beban latihan 7 hari: {{ $bebanMenonjol->count() }} atlet jauh dari rata-rata
+                </h2>
                 <p class="sp-hari-bantuan">
-                    AU (arbitrary unit) = satuan beban latihan. Garis putih = rata-rata tim ({{ $angka($rataBeban) }} AU).
-                    Tag menandai yang {{ $ambangBeban }}% atau lebih dari rata-rata (ambang sementara).
+                    Hanya atlet yang bebannya {{ $ambangBeban }}% atau lebih <strong>di atas</strong> (beban tinggi) atau
+                    <strong>di bawah</strong> (beban rendah) rata-rata tim yang ditampilkan.
+                    {{ $total['semua'] - $bebanMenonjol->count() }} atlet lain masih dalam rentang wajar.
+                    Rata-rata tim {{ $angka($rataBeban) }} AU (garis putih pada bar); AU = satuan beban latihan
+                    (durasi × RPE). Ambang {{ $ambangBeban }}% sementara untuk uji coba (demo).
                 </p>
 
                 <ul class="sp-kartu-perhatian-grid">
                     @foreach ($bebanMenonjol as $b)
                         <li class="sp-kartu-perhatian" data-beban="{{ $selisih($b['beban']) > 0 ? 'tinggi' : 'rendah' }}">
                             <div class="sp-kartu-perhatian-kepala">
-                                <a href="/atlet/{{ $b['id'] }}/detail" class="sp-kartu-perhatian-kode">{{ $b['kode'] }}</a>
+                                <a href="/atlet/{{ $b['id'] }}/detail" class="sp-kartu-perhatian-kode">{{ $b['nama'] }}</a>
                                 <span class="sp-tag-beban">Beban {{ $selisih($b['beban']) > 0 ? 'tinggi' : 'rendah' }}</span>
                             </div>
                             @include('dasbor._bar-beban', ['nilai' => $b['beban']])

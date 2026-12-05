@@ -187,6 +187,21 @@ class DemoDataSeeder extends Seeder
         '1RM Lat Pull Down' => [0.85, 0.6],
     ];
 
+    /**
+     * Target 1RM contoh (kg): [putra, putri]. Di aplikasi target ini diisi pelatih
+     * lewat layar Kekuatan; data contoh mengisinya supaya kolom target, capaian,
+     * dan radar 1RM terlihat saat demo. Hanya mengisi target yang masih kosong.
+     */
+    private const TARGET_1RM = [
+        '1RM Squat' => [125, 75],
+        '1RM Deadlift' => [145, 90],
+        '1RM Hip Thrust' => [150, 100],
+        '1RM Leg Extension' => [65, 40],
+        '1RM Leg Curl' => [55, 32],
+        '1RM Bench Press' => [90, 45],
+        '1RM Lat Pull Down' => [80, 50],
+    ];
+
     public function run(): void
     {
         if (app()->isProduction()) {
@@ -227,6 +242,7 @@ class DemoDataSeeder extends Seeder
             $this->readiness($atlet, $akun, $hariIni);
             $this->latihan($atlet, $hariIni);
             $this->tes($atlet, $hariIni);
+            $this->targetKekuatan();
 
             Setting::put(self::PENANDA, $hariIni->toDateString());
         });
@@ -234,6 +250,14 @@ class DemoDataSeeder extends Seeder
         $this->command?->info('Data contoh empat minggu selesai: '.self::JUMLAH_ATLET.' atlet, '
             .ReadinessEntry::count().' entri readiness, '
             .TestResult::count().' hasil tes.');
+    }
+
+    private function targetKekuatan(): void
+    {
+        foreach (self::TARGET_1RM as $nama => [$putra, $putri]) {
+            TestItem::query()->where('name', $nama)->whereNull('target_l')->whereNull('target_p')
+                ->update(['target_l' => $putra, 'target_p' => $putri]);
+        }
     }
 
     /**

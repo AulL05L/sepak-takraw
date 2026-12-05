@@ -10,9 +10,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * Master atlet. CB-6: tanpa nama asli, identitas hanya kode A01 sampai A24.
+ * Master atlet. Kode (A01 dan seterusnya) adalah identitas unik; nama lengkap
+ * opsional, diisi pelatih fisik atas permintaan klien (5 Desember 2026).
+ * Layar memakai label: nama bila ada, kode bila belum.
  */
-#[Fillable(['code', 'gender', 'birth_date', 'position', 'height_cm', 'is_active'])]
+#[Fillable(['code', 'name', 'gender', 'birth_date', 'position', 'height_cm', 'is_active'])]
 class Athlete extends Model
 {
     /** @use HasFactory<AthleteFactory> */
@@ -52,6 +54,12 @@ class Athlete extends Model
      * Ini sengaja berbeda dari Excel klien yang memakai TODAY(), sehingga
      * usianya berubah tiap file dibuka. Lihat docs/temuan-excel-klien.md.
      */
+    /** Nama untuk ditampilkan: nama lengkap bila sudah diisi, kode bila belum. */
+    public function getLabelAttribute(): string
+    {
+        return filled($this->name) ? $this->name : $this->code;
+    }
+
     public function ageOn(?CarbonInterface $date = null): ?int
     {
         if ($this->birth_date === null) {

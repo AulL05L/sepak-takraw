@@ -23,17 +23,17 @@
             ['kunci' => 'reps', 'nama' => 'reps', 'label' => 'Repetisi', 'nilai' => $inputs['reps'] ?? null, 'step' => '1'],
         ],
         default => [
-            ['kunci' => 'value', 'nama' => 'value', 'label' => 'Nilai ('.$item->unit.')', 'nilai' => $inputs['value'] ?? null, 'step' => 'any'],
+            ['kunci' => 'value', 'nama' => 'value', 'label' => 'Nilai', 'nilai' => $inputs['value'] ?? null, 'step' => 'any'],
         ],
     };
 @endphp
-<div>
+<div class="sp-tes-grup">
     @if ($judul)
-        <h3 class="sp-label-isian">{{ $judul }}</h3>
+        <h4 class="sp-tes-sisi-judul">{{ $judul }}</h4>
     @endif
 
     @if ($bisaUbah)
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div class="sp-tes-isian" data-jumlah="{{ count($kolom) }}">
             @foreach ($kolom as $k)
                 <div>
                     <label for="{{ $domId }}-{{ str_replace('.', '-', $k['kunci']) }}" class="sp-label-isian">{{ $k['label'] }}</label>
@@ -44,22 +44,22 @@
             @endforeach
         </div>
     @elseif ($row === null)
-        <p class="sp-redup">Belum diisi.</p>
+        <p class="sp-tes-tersimpan sp-redup">Belum diisi.</p>
     @endif
 
     @if ($row !== null)
         @if ($row->value === null)
-            <p class="sp-pesan sp-pesan-ingat mt-3">{{ App\Support\Tests\AlasanHasil::kalimat($row->extra['alasan'] ?? null) }}</p>
+            <p class="sp-tes-tersimpan sp-teks-kuning">▲ {{ App\Support\Tests\AlasanHasil::kalimat($row->extra['alasan'] ?? null) }}</p>
         @else
-            <p class="mt-3">
-                <span class="sp-redup">Nilai tersimpan:</span>
+            <p class="sp-tes-tersimpan">
+                <span class="sp-redup">Tersimpan</span>
                 <strong>{{ App\Support\Tests\PresisiNilai::teks((float) $row->value, $item->unit) }} {{ $item->unit }}</strong>
             </p>
             {{-- Angka pendamping RAST: hanya ada di layar ini, satuannya sendiri
                  (W dan W/detik), jadi tidak ikut PresisiNilai yang menjaga agar
                  satu nilai tersimpan tampil sama di semua layar. --}}
             @if ($item->calc_type === App\Enums\CalcType::Rast && isset($row->extra['max']))
-                <p class="sp-bantuan">
+                <p class="sp-tes-tersimpan sp-redup" data-bantuan-tetap>
                     Tertinggi {{ number_format($row->extra['max'], 1, ',', '.') }} W,
                     terendah {{ number_format($row->extra['min'], 1, ',', '.') }} W,
                     indeks kelelahan {{ number_format($row->extra['fatigue_index'], 2, ',', '.') }} W/detik.

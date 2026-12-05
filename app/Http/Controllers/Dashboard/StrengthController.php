@@ -7,7 +7,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Athlete;
 use App\Models\TestItem;
 use App\Models\TestResult;
-use App\Support\Benchmark\Persentase;
 use App\Support\Benchmark\KonteksSesi;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -53,6 +52,17 @@ class StrengthController extends Controller
     public const PERSEN = [95, 90, 85, 80, 75, 70, 65, 60, 55, 50];
 
     public const PERSEN_BAWAAN = 70;
+
+    /** Mode tampilan yang sah; lihat __invoke. */
+    public const MODE = ['1rm', 'kalkulator', 'relatif'];
+
+    /**
+     * Alamat mode lama yang sudah dilebur, supaya tautan tersimpan tidak
+     * berakhir di halaman yang salah: "beban" (semua gerakan pada satu
+     * persen) kini kalkulator Excel; "persen" kini dibaca di Ringkasan tim,
+     * dan formulir targetnya ada di bawah tab 1RM.
+     */
+    private const MODE_LAMA = ['beban' => 'kalkulator', 'persen' => '1rm'];
 
     /** Persen yang tampil sebagai tombol. Persen lain dari PERSEN tetap sah lewat URL. */
     public const PERSEN_TOMBOL = [60, 70, 80, 90];
@@ -117,21 +127,37 @@ class StrengthController extends Controller
         }
 
         /*
-         * Mode tampilan. Tautan lama yang membawa ?gerakan= tanpa ?tampilkan=
-         * adalah tautan ke peringkat, jadi dibuka di mode relatif.
+         * Mode tampilan. Tampilan utama mengikuti sheet "1 RM" Excel klien:
+         *   1rm         1RM tiap atlet per gerakan (bawaan)
+         *   kalkulator  satu gerakan, beban 95% sampai 50% (kolom Y-AK Excel)
+         *   beban       semua gerakan pada satu persen (kalkulator yang sama, diputar)
+         * Dua analisis yang tidak ada di Excel tetap tersedia, dilipat:
+         *   relatif     1RM ÷ berat badan
+         *   persen      1RM ÷ target kg pelatih
+         * Tautan lama yang membawa ?gerakan= tanpa ?tampilkan= adalah tautan ke
+         * peringkat, jadi dibuka di mode relatif.
          */
         $gerakan = $this->gerakanDariPermintaan($request, $kolom);
         $tampilkan = $request->query('tampilkan');
-        $tampilkan = in_array($tampilkan, ['beban', 'relatif', 'persen'], true)
+        $bukaTarget = $tampilkan === 'persen';
+        $tampilkan = is_string($tampilkan) ? (self::MODE_LAMA[$tampilkan] ?? $tampilkan) : $tampilkan;
+        $tampilkan = in_array($tampilkan, self::MODE, true)
             ? $tampilkan
-            : ($gerakan !== null ? 'relatif' : 'beban');
+            : ($gerakan !== null ? 'relatif' : '1rm');
+
+        // Kalkulator Excel menampilkan satu gerakan; bawaannya gerakan pertama.
+        $kalkulator = $tampilkan === 'kalkulator' && $kolom !== []
+            ? (collect($kolom)->firstWhere('kunci', $gerakan) ?? $kolom[0])
+            : null;
+        if ($kalkulator !== null) {
+            $gerakan = $kalkulator['kunci'];
+        }
 
         // Kekuatan relatif putra dan putri tidak dibandingkan langsung: satu kelompok per tampilan.
         $adaGender = array_values(array_unique(array_map(fn (Athlete $a) => $a->gender ?? '', $konteks->atlet)));
         $kelompokTersedia = array_values(array_filter(['L', 'P', ''], fn ($g) => in_array($g, $adaGender, true)));
-        $kelompok = $request->query('kelompok') === 'tanpa' ? '' : $request->query('kelompok');
-        $kelompok = $konteks->gender
-            ?? (is_string($kelompok) && in_array($kelompok, $kelompokTersedia, true) ? $kelompok : ($kelompokTersedia[0] ?? 'L'));
+        // Satu pengatur saja: penyaring "Putra atau putri". Tanpa penyaring, putra lebih dulu.
+        $kelompok = $konteks->gender ?? ($kelompokTersedia[0] ?? 'L');
 
         $relatif = null;
         $peringkat = [];
@@ -166,61 +192,14 @@ class StrengthController extends Controller
             'peringkat' => $peringkat,
             'ambangAsimetri' => self::AMBANG_ASIMETRI,
             'relatifPenuh' => self::RELATIF_PENUH,
-            'persenBaris' => $tampilkan === 'persen' ? $this->persen($kolom, $konteks->atlet, $nilai) : [],
+            'kalkulator' => $kalkulator,
+            'bukaTarget' => $bukaTarget,
             'itemTarget' => $item->map(fn (TestItem $i) => [
                 'id' => $i->id, 'nama' => $i->name, 'target_l' => $i->target_l, 'target_p' => $i->target_p,
             ])->all(),
             'adaTarget' => $item->contains(fn (TestItem $i) => $i->target_l !== null || $i->target_p !== null),
             'bolehAturTarget' => $request->user()->role->managesAthletes(),
         ]);
-    }
-
-    /**
-     * %Performance 1RM terhadap target kg pelatih, per atlet per gerakan.
-     * Aturan persen dan warnanya SAMA dengan Ringkasan tim (Persentase), jadi
-     * angka di sini dan di heatmap tidak pernah berselisih.
-     *
-     * @param  list<array<string, mixed>>  $kolom
-     * @param  list<Athlete>  $atlet
-     * @param  array<int, array<int, array<string, float>>>  $nilai
-     * @return list<array<string, mixed>>
-     */
-    private function persen(array $kolom, array $atlet, array $nilai): array
-    {
-        $baris = [];
-        foreach ($atlet as $a) {
-            $sel = [];
-            $semua = [];
-            foreach ($kolom as $k) {
-                $v = $nilai[$a->id][$k['item_id']][$k['sisi']] ?? null;
-                $target = Persentase::benchmark($k['model'], $a->gender);
-                $p = Persentase::banding($v, $target, true);
-                $sel[$k['kunci']] = [
-                    'nilai' => $v,
-                    'target' => $target,
-                    'persen' => $p,
-                    'warna' => $p === null ? null : Persentase::warna($p),
-                    'status' => match (true) {
-                        $v === null => 'belum_diuji',
-                        $target === null => 'belum_ada_acuan',
-                        default => 'nilai',
-                    },
-                ];
-                if ($p !== null) {
-                    $semua[] = $p;
-                }
-            }
-
-            $baris[] = [
-                'atlet' => $a,
-                'sel' => $sel,
-                'rerata' => $semua === [] ? null : array_sum($semua) / count($semua),
-                'merah' => count(array_filter($semua, fn ($p) => Persentase::warna($p) === 'merah')),
-                'n' => count($semua),
-            ];
-        }
-
-        return $baris;
     }
 
     /** Pembulatan yang sah, atau tanpa pembulatan. */

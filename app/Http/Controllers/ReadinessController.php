@@ -8,6 +8,7 @@ use App\Http\Requests\StoreReadinessRequest;
 use App\Models\ReadinessEntry;
 use App\Models\ReadinessQuestionnaire;
 use App\Models\Setting;
+use App\Support\Pemulihan\SinyalPemulihan;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -29,6 +30,10 @@ class ReadinessController extends Controller
         return view('readiness.form', [
             'kuesioner' => ReadinessQuestionnaire::active()?->load('questions'),
             'entriHariIni' => $entriHariIni,
+            // Rancangan tesis: rekomendasi pemulihan muncul setelah formulir pagi dikirim.
+            'arah' => $entriHariIni === null ? null
+                : (new SinyalPemulihan([$entriHariIni->athlete_id], RecordReadinessEntry::hariIni(), RecordReadinessEntry::hariIni()))
+                    ->arah($entriHariIni->athlete_id, RecordReadinessEntry::hariIni(), true),
             'riwayat' => $this->riwayatSendiri($athleteId),
             'tanggal' => RecordReadinessEntry::hariIni(),
             // K-14: penanda tampil selama ambang warna belum punya rujukan.

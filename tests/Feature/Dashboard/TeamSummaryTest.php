@@ -948,7 +948,7 @@ class TeamSummaryTest extends TestCase
 
         $respons = $this->buka()->assertOk();
 
-        // Tidak ada tes di bawah ambang: tombol "Hanya yang punya ✕" tidak dibuat.
+        // Tidak ada tes di bawah ambang: tombol "Perlu dikejar" tidak dibuat.
         $respons->assertDontSee('data-nilai="merah"', false)
             ->assertDontSee('data-nilai="belum-diuji"', false);
     }

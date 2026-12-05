@@ -30,6 +30,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Peran manajemen
+    |--------------------------------------------------------------------------
+    |
+    | Selama uji coba peran manajemen disembunyikan: tombol masuk cepatnya
+    | hilang, akun manajemen tidak bisa masuk, dan halaman depan tidak
+    | menyebutnya. Kode dan layar /ringkasan tetap ada. Nyalakan dengan
+    | PERAN_MANAJEMEN=true.
+    |
+    */
+
+    'peran_manajemen' => (bool) env('PERAN_MANAJEMEN', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Debug Mode
     |--------------------------------------------------------------------------
     |

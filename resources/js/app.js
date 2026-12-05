@@ -218,9 +218,15 @@ const sepakSaringTabel = (wilayah) => {
 
     const benda = tabel.dataset.saringTabel || 'baris';
 
+    // Tabel boleh membawa kalimatnya sendiri supaya angka hitungan punya arti,
+    // mis. "21 dari 24 atlet punya tes yang perlu dikejar". {tampil} dan {total} diganti.
+    const isi = (pola) => pola.replace('{tampil}', tampil).replace('{total}', baris.length);
+    const teksSemua = tabel.dataset.saringTeksSemua;
+    const teksSaring = tabel.dataset.saringTeks;
+
     hitung.textContent = pilihan.size === 0
-        ? `Menampilkan semua ${baris.length} ${benda}.`
-        : `Menampilkan ${tampil} dari ${baris.length} ${benda}.`;
+        ? (teksSemua ? isi(teksSemua) : `Menampilkan semua ${baris.length} ${benda}.`)
+        : (teksSaring ? isi(teksSaring) : `Menampilkan ${tampil} dari ${baris.length} ${benda}.`);
 };
 
 document.addEventListener('click', (event) => {
@@ -547,3 +553,331 @@ document.addEventListener('click', (event) => {
 });
 
 document.addEventListener('DOMContentLoaded', sepakTampilkanLabel);
+
+/**
+ * Tautan ke #jangkar yang menunjuk <details> (mis. kelompok "Hijau" di Hari
+ * ini) membuka lipatannya. Tanpa ini, menekan kartu hitungan menggulir ke
+ * judul kelompok yang masih tertutup dan isinya tidak terlihat.
+ */
+document.addEventListener('click', (event) => {
+    const tautan = event.target.closest('a[href^="#"]');
+    const sasaran = tautan ? document.getElementById(tautan.getAttribute('href').slice(1)) : null;
+
+    if (sasaran instanceof HTMLDetailsElement) {
+        sasaran.open = true;
+    }
+});
+
+/**
+ * Pop-up keterangan ("ⓘ").
+ *
+ * Dua sumber keterangan memakai satu pop-up yang sama:
+ * 1. Kalimat kecil yang LANGSUNG mengikuti judul (h1-h3) berkelas
+ *    .sp-bantuan / .sp-hari-bantuan. Kalimatnya disembunyikan dan judulnya
+ *    mendapat tombol ⓘ kecil. Kalimat yang harus selalu terlihat diberi
+ *    atribut data-bantuan-tetap.
+ * 2. <details class="sp-penjelasan"> ("ⓘ Cara beban dihitung", dst.).
+ *    Ringkasannya tetap jadi tombol; isinya tampil sebagai pop-up.
+ *
+ * Pop-up muncul di samping tombol yang ditekan dengan animasi membesar dari
+ * titik itu, dan hilang dengan fade-out bila ditekan lagi, ditekan di mana
+ * pun (termasuk di pop-up), atau Esc. Hanya satu pop-up terbuka sekaligus.
+ *
+ * Tanpa JavaScript: kalimat (1) tetap tampil biasa dan <details> (2) tetap
+ * bisa dibuka-tutup seperti biasa. Isinya tetap di HTML untuk pembaca layar.
+ */
+let sepakPopoverAktif = null;
+
+const sepakTutupPopover = (segera = false) => {
+    const aktif = sepakPopoverAktif;
+
+    if (!aktif) {
+        return;
+    }
+
+    sepakPopoverAktif = null;
+    aktif.pemicu.setAttribute('aria-expanded', 'false');
+
+    const sembunyikan = () => {
+        aktif.panel.hidden = true;
+        aktif.panel.classList.remove('sp-popover-keluar');
+    };
+
+    if (segera || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        sembunyikan();
+
+        return;
+    }
+
+    aktif.panel.classList.remove('sp-popover-masuk');
+    aktif.panel.classList.add('sp-popover-keluar');
+    // Penyangga: peramban yang menunda animasi (tab di latar) tidak selalu
+    // mengirim animationend, jadi pop-up tetap disembunyikan sesudah 220 ms.
+    let selesai = false;
+    const sekali = () => {
+        if (!selesai) {
+            selesai = true;
+            sembunyikan();
+        }
+    };
+    aktif.panel.addEventListener('animationend', sekali, { once: true });
+    setTimeout(sekali, 220);
+};
+
+const sepakBukaPopover = (pemicu, panel) => {
+    sepakTutupPopover(true);
+
+    // Dipindah ke <body> supaya tidak terpotong kartu atau tabel yang menggulir.
+    if (panel.parentElement !== document.body) {
+        document.body.appendChild(panel);
+    }
+
+    panel.hidden = false;
+    panel.classList.remove('sp-popover-keluar');
+
+    const r = pemicu.getBoundingClientRect();
+    const lebar = Math.min(420, window.innerWidth - 24);
+    panel.style.width = `${lebar}px`;
+
+    // Di samping kanan tombol bila muat; kalau tidak, di bawahnya, tetap di dalam layar.
+    let kiri = r.right + 10;
+    let atas = r.top;
+    if (kiri + lebar > window.innerWidth - 12) {
+        kiri = Math.min(Math.max(12, r.left), window.innerWidth - lebar - 12);
+        atas = r.bottom + 8;
+    }
+
+    const tinggi = panel.offsetHeight;
+    if (atas + tinggi > window.innerHeight - 12) {
+        atas = Math.max(12, window.innerHeight - tinggi - 12);
+    }
+
+    panel.style.left = `${kiri + window.scrollX}px`;
+    panel.style.top = `${atas + window.scrollY}px`;
+    // Titik asal animasi = tengah tombol, jadi pop-up "keluar" dari tempat yang diklik.
+    panel.style.transformOrigin = `${r.left + r.width / 2 - kiri}px ${r.top + r.height / 2 - atas}px`;
+
+    panel.classList.remove('sp-popover-masuk');
+    void panel.offsetWidth;
+    panel.classList.add('sp-popover-masuk');
+
+    pemicu.setAttribute('aria-expanded', 'true');
+    sepakPopoverAktif = { pemicu, panel };
+};
+
+const sepakBuatPanel = (id, isi) => {
+    const panel = document.createElement('div');
+    panel.id = id;
+    panel.className = 'sp-popover';
+    panel.setAttribute('role', 'note');
+    panel.hidden = true;
+    isi.forEach((el) => panel.appendChild(el));
+
+    return panel;
+};
+
+const sepakSiapkanPopover = () => {
+    let nomor = 0;
+
+    // (1) Kalimat bantuan di bawah judul.
+    document.querySelectorAll('main h1, main h2, main h3').forEach((judul) => {
+        const bantuan = [];
+        let berikut = judul.nextElementSibling;
+
+        while (
+            berikut
+            && berikut.matches('p.sp-bantuan, p.sp-hari-bantuan, p.sp-depan-isi, p.sp-depan-cara-isi')
+            && !berikut.hasAttribute('data-bantuan-tetap')
+        ) {
+            bantuan.push(berikut);
+            berikut = berikut.nextElementSibling;
+        }
+
+        if (bantuan.length === 0 || judul.querySelector('.sp-info-tombol')) {
+            return;
+        }
+
+        nomor += 1;
+        const panel = sepakBuatPanel(`keterangan-${nomor}`, bantuan);
+        judul.after(panel);
+
+        const tombol = document.createElement('button');
+        tombol.type = 'button';
+        tombol.className = 'sp-info-tombol';
+        tombol.setAttribute('aria-expanded', 'false');
+        tombol.setAttribute('aria-controls', panel.id);
+        tombol.setAttribute('aria-label', 'Keterangan');
+        tombol.title = 'Keterangan';
+        tombol.textContent = 'i';
+
+        // Kata terakhir judul dan tombol ⓘ dibungkus tanpa jeda baris, supaya
+        // tombolnya tidak pernah jatuh sendirian ke baris baru.
+        const teksAkhir = [...judul.childNodes].reverse()
+            .find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim() !== '');
+        const cocok = teksAkhir ? teksAkhir.textContent.match(/^([\s\S]*?)(\S+)(\s*)$/) : null;
+
+        if (cocok) {
+            const bungkus = document.createElement('span');
+            bungkus.className = 'sp-tanpa-patah';
+            teksAkhir.textContent = cocok[1];
+            bungkus.append(cocok[2], ' ', tombol);
+            teksAkhir.after(bungkus);
+        } else {
+            judul.append(' ', tombol);
+        }
+    });
+
+    // (2) Penjelasan "Cara ...": isi <details> dipindah ke pop-up.
+    document.querySelectorAll('details.sp-penjelasan').forEach((d) => {
+        const ringkas = d.querySelector(':scope > summary');
+
+        if (!ringkas || d.dataset.popover) {
+            return;
+        }
+
+        nomor += 1;
+        const isi = [...d.children].filter((el) => el !== ringkas);
+        const panel = sepakBuatPanel(`keterangan-${nomor}`, isi);
+        const judulPanel = document.createElement('strong');
+        judulPanel.className = 'sp-popover-judul';
+        judulPanel.textContent = ringkas.textContent.trim();
+        panel.prepend(judulPanel);
+        d.after(panel);
+        d.dataset.popover = panel.id;
+        d.open = false;
+        ringkas.setAttribute('aria-expanded', 'false');
+        ringkas.setAttribute('aria-controls', panel.id);
+    });
+
+    // (3) Catatan kaki ketentuan di mana pun: <p data-info="Judul tombol">.
+    //     Paragrafnya diganti tombol pil "ⓘ Judul tombol" di tempat yang sama.
+    document.querySelectorAll('main [data-info], .sp-cetak-alat [data-info]').forEach((el) => {
+        if (el.closest('.sp-popover')) {
+            return;
+        }
+
+        nomor += 1;
+        const label = el.dataset.info || 'Keterangan';
+        el.removeAttribute('data-info');
+        const tombol = document.createElement('button');
+        tombol.type = 'button';
+        tombol.className = 'sp-info-pil';
+        tombol.setAttribute('aria-expanded', 'false');
+        tombol.textContent = label;
+        el.before(tombol);
+
+        const panel = sepakBuatPanel(`keterangan-${nomor}`, [el]);
+        const judulPanel = document.createElement('strong');
+        judulPanel.className = 'sp-popover-judul';
+        judulPanel.textContent = label;
+        panel.prepend(judulPanel);
+        tombol.after(panel);
+        tombol.setAttribute('aria-controls', panel.id);
+    });
+};
+
+document.addEventListener('click', (event) => {
+    const pemicu = event.target.closest('.sp-info-tombol, .sp-info-pil, details.sp-penjelasan[data-popover] > summary');
+
+    if (pemicu) {
+        event.preventDefault();
+        const panel = document.getElementById(pemicu.getAttribute('aria-controls'));
+
+        if (sepakPopoverAktif?.pemicu === pemicu) {
+            sepakTutupPopover();
+        } else if (panel) {
+            sepakBukaPopover(pemicu, panel);
+        }
+
+        return;
+    }
+
+    // Klik di mana pun lainnya, termasuk di pop-up itu sendiri, menutupnya.
+    if (sepakPopoverAktif) {
+        sepakTutupPopover();
+    }
+});
+
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && sepakPopoverAktif) {
+        const { pemicu } = sepakPopoverAktif;
+        sepakTutupPopover();
+        pemicu.focus();
+    }
+});
+
+window.addEventListener('resize', () => sepakTutupPopover(true));
+
+document.addEventListener('DOMContentLoaded', sepakSiapkanPopover);
+
+/**
+ * Tab kategori di profil atlet (dan halaman lain yang memakai pola sama).
+ *
+ * Panel: [data-tab-panel="nama"]; pemicu: tautan [data-ke-tab="nama"] yang
+ * mengarah ke #tab-nama. Satu panel tampil pada satu waktu; pilihan ikut di
+ * alamat (#tab-nama) supaya tombol kembali dan tautan bersama tetap bekerja.
+ * Tanpa JavaScript semua panel tampil dan tautannya menggulir ke bagiannya.
+ */
+const sepakTabTampil = (nama, gulir = false) => {
+    const panel = [...document.querySelectorAll('[data-tab-panel]')];
+
+    if (panel.length === 0 || !panel.some((p) => p.dataset.tabPanel === nama)) {
+        return false;
+    }
+
+    panel.forEach((p) => {
+        p.hidden = p.dataset.tabPanel !== nama;
+    });
+
+    document.querySelectorAll('[data-tab-grup] [data-ke-tab]').forEach((t) => {
+        const aktif = t.dataset.keTab === nama;
+        t.setAttribute('aria-selected', aktif ? 'true' : 'false');
+        if (aktif) {
+            t.setAttribute('aria-current', 'page');
+        } else {
+            t.removeAttribute('aria-current');
+        }
+    });
+
+    if (gulir) {
+        document.querySelector('[data-tab-grup]')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+
+    return true;
+};
+
+document.addEventListener('click', (event) => {
+    const tautan = event.target.closest('[data-ke-tab]');
+
+    if (!tautan || !document.querySelector('[data-tab-panel]')) {
+        return;
+    }
+
+    event.preventDefault();
+    const nama = tautan.dataset.keTab;
+    // Tautan dari dalam panel (mis. "Lihat 14 hari ›") menggulir ke atas tab.
+    sepakTabTampil(nama, !tautan.closest('[data-tab-grup]'));
+    history.replaceState(null, '', `#tab-${nama}`);
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (!document.querySelector('[data-tab-panel]')) {
+        return;
+    }
+
+    const dariAlamat = location.hash.startsWith('#tab-') ? location.hash.slice(5) : null;
+
+    if (!dariAlamat || !sepakTabTampil(dariAlamat)) {
+        sepakTabTampil(document.querySelector('[data-tab-panel]').dataset.tabPanel);
+    }
+});
+
+/*
+ * Laporan cetak: tombol [data-cetak] membuka dialog cetak peramban. PDF dibuat
+ * dari dialog itu ("Simpan sebagai PDF"); tidak ada pembuat PDF di server.
+ */
+document.addEventListener('click', (event) => {
+    if (event.target.closest('[data-cetak]')) {
+        window.print();
+    }
+});

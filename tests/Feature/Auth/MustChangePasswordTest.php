@@ -32,7 +32,7 @@ class MustChangePasswordTest extends TestCase
             'current_password' => 'rahasia-uji',
             'password' => 'sandi-baru-yang-panjang',
             'password_confirmation' => 'sandi-baru-yang-panjang',
-        ])->assertRedirect('/atlet');
+        ])->assertRedirect('/dasbor');
 
         $user->refresh();
 

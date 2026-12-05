@@ -36,6 +36,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'password.changed' => EnsurePasswordChanged::class,
+            'peran.aktif' => \App\Http\Middleware\PastikanPeranAktif::class,
         ]);
 
         $middleware->redirectGuestsTo('/login');

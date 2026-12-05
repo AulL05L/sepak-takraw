@@ -21,7 +21,8 @@ class LandingPageTest extends TestCase
     {
         $this->get('/')->assertOk()
             ->assertSee(config('app.name'))
-            ->assertSee('PPLM Sepaktakraw DKI Jakarta')
+            ->assertSee('PPLM DKI Jakarta')
+            ->assertDontSee('takraw')
             ->assertDontSee('Athlete Monitoring System');
     }
 
@@ -29,7 +30,7 @@ class LandingPageTest extends TestCase
     {
         $user = User::factory()->role(Role::PelatihFisik)->create();
 
-        $this->actingAs($user)->get('/')->assertRedirect('/atlet');
+        $this->actingAs($user)->get('/')->assertRedirect('/dasbor');
     }
 
     /** Manajemen hanya punya /ringkasan; /beranda akan kosong bagi mereka. */

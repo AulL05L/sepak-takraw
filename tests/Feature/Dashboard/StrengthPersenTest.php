@@ -53,31 +53,37 @@ class StrengthPersenTest extends TestCase
         return User::factory()->role($peran)->create();
     }
 
-    public function test_tanpa_target_sel_menyebut_tanpa_target_bukan_nol(): void
+    public function test_tanpa_target_formulir_terbuka_dan_menyebut_belum_ada_target(): void
     {
         $this->hasil('A01', 'L', 80);
 
-        $respons = $this->actingAs($this->pelatih())->get('/dasbor/kekuatan?tampilkan=persen')->assertOk();
+        $this->actingAs($this->pelatih())->get('/dasbor/kekuatan?tampilkan=persen')->assertOk()
+            ->assertSee('Atur target 1RM (kg) · belum ada target');
 
-        $respons->assertSee('Belum ada target 1RM')->assertSee('tanpa target')->assertDontSee('0,0%');
-        $this->assertSame('belum_ada_acuan', $respons->viewData('persenBaris')[0]['sel'][$this->squat->id.'-']['status']);
+        // Tanpa target, formulirnya terbuka sejak awal di tab 1RM.
+        $isi = $this->actingAs($this->pelatih())->get('/dasbor/kekuatan')->getContent();
+        preg_match('/<details[^>]*id="atur-target"[^>]*>/', $isi, $m);
+        $this->assertNotEmpty($m, 'Formulir target tidak ditemukan.');
+        $this->assertStringContainsString(' open', $m[0]);
     }
 
-    public function test_persen_dan_warna_mengikuti_target_gender(): void
+    public function test_persen_dan_warna_1rm_dibaca_di_ringkasan_tim(): void
     {
         $this->squat->forceFill(['target_l' => 100, 'target_p' => 80])->save();
         $this->hasil('A01', 'L', 95);   // 95%  hijau
         $this->hasil('A02', 'L', 80);   // 80%  kuning
         $this->hasil('A09', 'P', 56);   // 70%  merah (target putri 80)
 
-        $respons = $this->actingAs($this->pelatih())->get('/dasbor/kekuatan?tampilkan=persen')->assertOk();
-        $sel = collect($respons->viewData('persenBaris'))
-            ->mapWithKeys(fn ($b) => [$b['atlet']->code => $b['sel'][$this->squat->id.'-']]);
+        $respons = $this->actingAs($this->pelatih())->get('/dasbor/ringkasan-tim')->assertOk();
+        $kunci = collect($respons->viewData('kolom'))->firstWhere('nama', '1RM Squat')['kunci'];
+        $sel = collect($respons->viewData('baris'))->mapWithKeys(fn ($b) => [$b['atlet']->code => $b['sel'][$kunci]]);
 
         $this->assertSame([95.0, 'hijau'], [$sel['A01']['persen'], $sel['A01']['warna']]);
         $this->assertSame([80.0, 'kuning'], [$sel['A02']['persen'], $sel['A02']['warna']]);
         $this->assertSame([70.0, 'merah'], [$sel['A09']['persen'], $sel['A09']['warna']]);
-        $respons->assertSee('✓', false)->assertSee('95,0%')->assertSee('70,0%');
+
+        // Halaman Kekuatan tidak mengulang persen ini.
+        $this->actingAs($this->pelatih())->get('/dasbor/kekuatan')->assertOk()->assertDontSee('95,0%');
     }
 
     public function test_pelatih_fisik_menyimpan_target_hanya_untuk_item_1rm(): void
@@ -85,7 +91,7 @@ class StrengthPersenTest extends TestCase
         $this->actingAs($this->pelatih())->put('/dasbor/kekuatan/target', ['target' => [
             $this->squat->id => ['l' => '120', 'p' => '90'],
             $this->lompat->id => ['l' => '1', 'p' => '1'],
-        ]])->assertRedirect(route('dasbor.kekuatan', ['tampilkan' => 'persen']));
+        ]])->assertRedirect(route('dasbor.kekuatan').'#atur-target');
 
         $this->assertSame([120.0, 90.0], [(float) $this->squat->fresh()->target_l, (float) $this->squat->fresh()->target_p]);
         // Target Excel item lain tetap.
@@ -107,7 +113,7 @@ class StrengthPersenTest extends TestCase
 
     public function test_target_tidak_sah_ditolak(): void
     {
-        $this->actingAs($this->pelatih())->from('/dasbor/kekuatan?tampilkan=persen')
+        $this->actingAs($this->pelatih())->from('/dasbor/kekuatan')
             ->put('/dasbor/kekuatan/target', ['target' => [$this->squat->id => ['l' => 'abc']]])
             ->assertSessionHasErrors();
 
@@ -121,8 +127,8 @@ class StrengthPersenTest extends TestCase
 
         $this->actingAs($teknik)->put('/dasbor/kekuatan/target', ['target' => [$this->squat->id => ['l' => '100']]])
             ->assertForbidden();
-        $this->actingAs($teknik)->get('/dasbor/kekuatan?tampilkan=persen')->assertOk()->assertDontSee('Atur target 1RM');
-        $this->actingAs($this->pelatih())->get('/dasbor/kekuatan?tampilkan=persen')->assertSee('Atur target 1RM');
+        $this->actingAs($teknik)->get('/dasbor/kekuatan')->assertOk()->assertDontSee('Atur target 1RM');
+        $this->actingAs($this->pelatih())->get('/dasbor/kekuatan')->assertSee('Atur target 1RM');
     }
 
     public function test_target_1rm_ikut_menjadi_kolom_ringkasan_tim(): void

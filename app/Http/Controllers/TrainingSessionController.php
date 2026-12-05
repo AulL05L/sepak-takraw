@@ -56,6 +56,10 @@ class TrainingSessionController extends Controller
                 'participations as hadir_count' => fn ($q) => $q->where('attendance', Attendance::Hadir->value),
             ])
             ->withAvg('participations as rpe_rerata', 'rpe')
+            // Atlet: hanya baris miliknya sendiri, untuk kolom "Kamu" dan "RPE kamu".
+            ->when($pengguna->role->isAtlet(), fn ($q) => $q->with([
+                'participations' => fn ($p) => $p->where('athlete_id', $pengguna->athlete_id),
+            ]))
             ->when($jenis !== null, fn ($q) => $q->where('label', $jenis))
             ->when(self::PERIODE[$periode] !== null, fn ($q) => $q->whereDate(
                 'session_date', '>=', $hariIni->copy()->subDays(self::PERIODE[$periode] - 1)->toDateString(),

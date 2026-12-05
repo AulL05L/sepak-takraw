@@ -81,7 +81,7 @@
         <li>&mdash; belum diuji pada sesi itu</li>
     </ul>
 
-    <p class="sp-bantuan mt-2">
+    <p class="sp-bantuan mt-2" data-info="Ambang warna">
         Ambang {{ $f(Persentase::AMBANG_HIJAU, 0) }}% dan
         {{ $f(Persentase::AMBANG_KUNING, 0) }}% belum berujukan: keduanya angka kerja.
     </p>
@@ -92,7 +92,7 @@
             kosong sepanjang tabel terbaca sebagai "atletnya belum diuji",
             padahal acuannya yang belum ada.
         --}}
-        <p class="sp-bantuan mt-2">
+        <p class="sp-bantuan mt-2" data-info="{{ count($rapor['tanpa_acuan']) }} item tanpa benchmark">
             {{ count($rapor['tanpa_acuan']) }} item belum punya benchmark, jadi belum bisa dipersenkan dan
             tidak jadi baris di tabel ini.
             <span class="sp-redup">{{ implode(', ', $rapor['tanpa_acuan']) }}.</span>

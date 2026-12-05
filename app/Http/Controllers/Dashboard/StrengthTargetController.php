@@ -57,7 +57,7 @@ class StrengthTargetController extends Controller
             AuditLog::record($request->user(), 'kekuatan.target_diubah', null, $berubah);
         }
 
-        return redirect(route('dasbor.kekuatan', ['tampilkan' => 'persen']))
+        return redirect(route('dasbor.kekuatan').'#atur-target')
             ->with('status', $berubah === [] ? 'Tidak ada target yang berubah.' : 'Target 1RM disimpan ('.count($berubah).' gerakan).');
     }
 }

@@ -4,7 +4,7 @@
 
 @section('content')
     <span class="sp-kicker">Antropometri &middot; {{ $sesi->label }}</span>
-    <h1 class="sp-judul mt-1">Ubah {{ $baris->athlete->code }}</h1>
+    <h1 class="sp-judul mt-1">Ubah {{ $baris->athlete->label }}</h1>
 
     @if ($errors->antropometri->any())
         <div class="sp-pesan sp-pesan-galat mt-4">

@@ -9,7 +9,7 @@
     <span class="sp-kicker">Readiness harian</span>
     <h1 class="sp-judul mt-1">{{ $tanggal->translatedFormat('l, j F Y') }}</h1>
     @if ($untukAtlet)
-        <p class="mt-1">Mengisi atas nama atlet <strong>{{ $untukAtlet->code }}</strong>.</p>
+        <p class="mt-1">Mengisi atas nama atlet <strong>{{ $untukAtlet->label }}</strong>.</p>
     @endif
 
     @include('readiness._ambang-sementara')
@@ -36,6 +36,11 @@
             </p>
             <p class="sp-bantuan">{{ $untukAtlet ? 'Atlet ini bisa diisi lagi besok.' : 'Besok kamu bisa mengisi lagi.' }}</p>
         </section>
+
+        {{-- Rancangan tesis: rekomendasi pemulihan muncul begitu formulir pagi terkirim. --}}
+        @if (! empty($arah))
+            <div class="mt-4">@include('pemulihan._arah', ['arah' => $arah])</div>
+        @endif
 
         {{--
             Rentetan tujuh hari milik atlet sendiri. Hanya untuk atlet yang

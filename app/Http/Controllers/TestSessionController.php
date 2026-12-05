@@ -109,7 +109,10 @@ class TestSessionController extends Controller
         $pengguna = auth()->user();
 
         // Satu entri per butir tes; layar sesi tidak menyebut butir mana pun.
+        // Tiap butir jadi satu tab, supaya layar tidak memanjang ke bawah.
         $butir = array_map(fn (string $item) => [
+            'kunci' => \Illuminate\Support\Str::slug(trim(preg_replace('/\(.*\)/', '', $item::label()))),
+            'nama' => trim(preg_replace('/\(.*\)/', '', $item::label())),
             'partial' => $item::partial(),
             'data' => $item::data($tes, $pengguna),
         ], self::BUTIR);

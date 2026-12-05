@@ -17,7 +17,7 @@
     <p class="sp-bantuan">
         Selisih kedua sisi dibagi sisi yang lebih besar. Ditandai bila selisihnya
         {{ $f(Asimetri::AMBANG, 0) }}% atau lebih. Ambang {{ $f(Asimetri::AMBANG, 0) }}% belum berujukan:
-        angka kerja untuk dikonfirmasi pelatih, bukan hasil literatur.
+        angka contoh untuk uji coba (demo).
         Batang dimulai dari nol dan sama skalanya untuk kedua sisi.
     </p>
 

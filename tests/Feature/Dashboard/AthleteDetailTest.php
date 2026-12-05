@@ -525,8 +525,15 @@ class AthleteDetailTest extends TestCase
         // mengambil baris antropometri atlet ini: satu query, berapa pun jumlah
         // sesinya. Rapor benchmark TIDAK ikut menaikkan plafon -- ia dihitung
         // dari baris hasil tes yang sudah dibaca untuk kartu grafik.
+        // Naik dari 15 ke 17 pada 30 November 2026: profil dan detail atlet
+        // disatukan, jadi akun (users) dan persetujuan wali (consents) ikut
+        // dimuat. Dua query tetap, berapa pun data atletnya.
+        // Naik dari 17 ke 24 pada 5 Desember 2026: arah pemulihan tujuh hari
+        // (SinyalPemulihan) memuat entri + jawaban + pertanyaan, beban harian
+        // (dua query), sesi tertua, dan dua pengaturan baseline. Tujuh query
+        // tetap untuk tujuh hari sekaligus, berapa pun data atletnya.
         $this->assertSame($dasar, $hitung($besar));
-        $this->assertLessThanOrEqual(15, $dasar);
+        $this->assertLessThanOrEqual(24, $dasar);
     }
 
     // ---- Radar terhadap benchmark (spesifikasi 10.2) ----

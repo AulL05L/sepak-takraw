@@ -39,7 +39,7 @@ class TestResultItem implements ItemButirTes
     }
 
     /**
-     * @return array{ringkasan: Collection<int, array{atlet: Athlete, terisi: int, menunggu: int}>, bisaUbah: bool}
+     * @return array{ringkasan: Collection<int, array{atlet: Athlete, terisi: int, diharapkan: int, menunggu: int}>, bisaUbah: bool}
      */
     public static function data(TestSession $sesi, User $pengguna): array
     {
@@ -53,12 +53,18 @@ class TestResultItem implements ItemButirTes
             ->orderBy('code')
             ->get(['id', 'code']);
 
-        $ringkasan = $atlet->map(function (Athlete $a) use ($perAtlet) {
+        // Jumlah hasil yang diharapkan per atlet: satu per item aktif, dua untuk item
+        // dua sisi (kanan dan kiri). Dipakai untuk status Lengkap / Kurang N tes.
+        $diharapkan = \App\Models\TestItem::query()->where('is_active', true)->get()
+            ->sum(fn (\App\Models\TestItem $i) => $i->isBilateral() ? 2 : 1);
+
+        $ringkasan = $atlet->map(function (Athlete $a) use ($perAtlet, $diharapkan) {
             $milik = $perAtlet->get($a->id, collect());
 
             return [
                 'atlet' => $a,
                 'terisi' => $milik->count(),
+                'diharapkan' => $diharapkan,
                 'menunggu' => $milik->filter(
                     fn (TestResult $r) => $r->value === null && ($r->extra['alasan'] ?? null) === AlasanHasil::MENUNGGU_BERAT,
                 )->count(),

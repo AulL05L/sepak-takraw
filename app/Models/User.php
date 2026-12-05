@@ -50,12 +50,15 @@ class User extends Authenticatable
      */
     public function homePath(): string
     {
+        // Atlet mendarat di tugas hari ininya, bukan di profil penuh grafik.
         if ($this->role->isAtlet()) {
-            return $this->athlete_id === null ? '/beranda' : "/atlet/{$this->athlete_id}";
+            return $this->athlete_id === null ? '/beranda' : '/saya';
         }
 
+        // Kedua pelatih mendarat di Hari ini: pertanyaan pagi mereka adalah
+        // "siapa yang perlu dilihat", bukan daftar atlet.
         if ($this->role->viewsAthleteRoster()) {
-            return '/atlet';
+            return '/dasbor';
         }
 
         // Manajemen hanya punya satu layar, /ringkasan. Mengantarnya ke /beranda

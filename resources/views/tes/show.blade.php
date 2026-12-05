@@ -46,8 +46,7 @@
 
                 @unless ($sheets->siap())
                     <p class="sp-kartu-ringkas-sub">
-                        Google Sheets belum disetel di server (GOOGLE_SHEETS_CREDENTIALS dan GOOGLE_SHEETS_SPREADSHEET_ID).
-                        Sesi tetap bisa ditandai selesai.
+                        Pengiriman ke Google Sheets belum diaktifkan. Sesi tetap bisa ditandai selesai.
                     </p>
                 @endunless
 
@@ -67,7 +66,21 @@
         </section>
     @endcan
 
+    {{--
+        Antropometri dan hasil tes fisik dipisah jadi tab: yang tampil hanya
+        bagian yang dipilih. Tab digambar app.js; tanpa JavaScript semua bagian
+        tampil berurutan dan tombol tab menjadi tautan ke bagiannya.
+    --}}
+    <nav class="sp-segmen sp-tab-profil mt-6" role="tablist" aria-label="Bagian sesi tes" data-tab-grup>
+        @foreach ($butir as $item)
+            <a href="#tab-{{ $item['kunci'] }}" id="tombol-{{ $item['kunci'] }}" class="sp-segmen-item" role="tab"
+               data-ke-tab="{{ $item['kunci'] }}" aria-controls="tab-{{ $item['kunci'] }}">{{ $item['nama'] }}</a>
+        @endforeach
+    </nav>
+
     @foreach ($butir as $item)
-        @include($item['partial'], $item['data'])
+        <div class="sp-tab-panel" id="tab-{{ $item['kunci'] }}" data-tab-panel="{{ $item['kunci'] }}" role="tabpanel" aria-labelledby="tombol-{{ $item['kunci'] }}">
+            @include($item['partial'], $item['data'])
+        </div>
     @endforeach
 @endsection

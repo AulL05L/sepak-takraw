@@ -157,17 +157,30 @@ class AthleteAccessTest extends TestCase
         $this->assertDatabaseMissing('athletes', ['code' => 'A50']);
     }
 
-    public function test_tabel_atlet_tidak_punya_kolom_nama_asli(): void
+    /**
+     * CB-6 lama (hanya kode) diganti atas permintaan klien, 5 Desember 2026:
+     * nama lengkap boleh disimpan dan tampil di layar pelatih, kode tetap identitas.
+     */
+    public function test_nama_lengkap_tampil_dan_kode_tetap_identitas(): void
     {
-        // CB-6
-        Athlete::factory()->create(['code' => 'A01']);
+        Athlete::factory()->create(['code' => 'A01', 'name' => 'Nama Contoh Satu']);
+        Athlete::factory()->create(['code' => 'A02', 'name' => null]);
         $user = User::factory()->role(Role::PelatihFisik)->create();
 
-        $this->actingAs($user)->get('/atlet')->assertOk()->assertSee('A01');
+        $this->actingAs($user)->get('/atlet')->assertOk()
+            ->assertSee('Nama Contoh Satu')
+            ->assertSee('A01')
+            ->assertSee('A02');
 
-        $this->assertFalse(
-            Schema::hasColumn('athletes', 'name'),
-            'Tabel athletes tidak boleh punya kolom nama asli.'
-        );
+        $this->assertTrue(Schema::hasColumn('athletes', 'name'));
+    }
+
+    public function test_pelatih_fisik_bisa_mengisi_nama_lengkap(): void
+    {
+        $user = User::factory()->role(Role::PelatihFisik)->create();
+
+        $this->actingAs($user)->post('/atlet', ['code' => 'A30', 'name' => 'Nama Contoh Dua'])->assertRedirect('/atlet');
+
+        $this->assertSame('Nama Contoh Dua', Athlete::query()->where('code', 'A30')->value('name'));
     }
 }

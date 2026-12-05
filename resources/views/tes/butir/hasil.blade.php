@@ -22,11 +22,20 @@
         <tbody>
             @forelse ($ringkasan as $r)
                 <tr>
-                    <td class="font-bold">{{ $r['atlet']->code }}</td>
-                    <td>{{ $r['terisi'] }}</td>
-                    <td>
+                    <td class="font-bold">{{ $r['atlet']->label }}</td>
+                    @php($kurang = max(0, $r['diharapkan'] - $r['terisi']))
+                    <td>{{ $r['terisi'] }} <span class="sp-redup">dari {{ $r['diharapkan'] }}</span></td>
+                    <td class="sp-status-hasil">
+                        {{-- Tiap atlet selalu punya status, bukan hanya yang bermasalah. --}}
+                        @if ($r['terisi'] === 0)
+                            <span class="sp-lencana">○ Belum dites</span>
+                        @elseif ($kurang > 0)
+                            <span class="sp-lencana sp-lencana-kuning">▲ Kurang {{ $kurang }} tes</span>
+                        @elseif ($r['menunggu'] === 0)
+                            <span class="sp-lencana sp-lencana-hijau">● Lengkap</span>
+                        @endif
                         @if ($r['menunggu'] > 0)
-                            <span class="sp-lencana sp-lencana-aksen">Menunggu berat badan ({{ $r['menunggu'] }})</span>
+                            <span class="sp-lencana sp-lencana-aksen" title="RAST butuh berat badan pada sesi ini; isi di pengukuran tubuh.">Menunggu berat badan ({{ $r['menunggu'] }})</span>
                         @endif
                     </td>
                     <td>

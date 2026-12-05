@@ -193,10 +193,21 @@ class LoadCalculator
             return null;
         }
 
-        $kronis = array_values(self::dailyLoads($athlete, $awalKronis, $hari));
+        return self::acwrDariDeret(array_values(self::dailyLoads($athlete, $awalKronis, $hari)));
+    }
+
+    /**
+     * Bagian hitung ACWR dari deret beban harian 28 hari [D-27, D] yang sudah
+     * dimuat, untuk pemanggil yang memuat beban banyak atlet sekaligus. Pemeriksaan
+     * riwayat 28 hari tetap tugas pemanggil (lihat acwr()).
+     *
+     * @param  list<int>  $kronis  tepat 28 nilai, hari tertua lebih dulu
+     */
+    public static function acwrDariDeret(array $kronis): ?float
+    {
         $totalKronis = array_sum($kronis);
 
-        if ($totalKronis === 0) {
+        if ($totalKronis === 0 || count($kronis) !== self::HARI_KRONIS) {
             return null;
         }
 

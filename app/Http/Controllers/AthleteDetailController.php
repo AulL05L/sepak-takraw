@@ -14,6 +14,7 @@ use App\Support\Benchmark\Perubahan;
 use App\Support\Benchmark\Persentase;
 use App\Support\Biomotor\Sparkline;
 use App\Support\Load\LoadCalculator;
+use App\Support\Pemulihan\SinyalPemulihan;
 use App\Support\Readiness\ReadinessScorer;
 use App\Support\Tests\Bmi;
 use App\Support\Tests\PresisiNilai;
@@ -72,6 +73,9 @@ class AthleteDetailController extends Controller
         // Otorisasi sebelum satu baris pun dimuat.
         $this->authorize('view', $athlete);
 
+        // Data diri dan akun ikut tampil di profil yang sama (lihat atlet._identitas).
+        $athlete->loadMissing(['user', 'consent']);
+
         $hariIni = RecordReadinessEntry::hariIni();
         $pengguna = request()->user();
         $bolehKeluhan = $pengguna->can('viewComplaints', [ReadinessEntry::class, $athlete]);
@@ -91,6 +95,7 @@ class AthleteDetailController extends Controller
                 'acwr' => LoadCalculator::acwr($athlete, $hariIni),
             ],
             'ukuran' => $this->ukuranPagi($athlete, $hariIni),
+            'pemulihan' => $this->pemulihan($athlete, $hariIni, $bolehKeluhan),
             'kartu' => $this->hasilTes($tes),
             'rapor' => $this->rapor($tes, $athlete->gender),
             'antropometri' => $this->antropometri($athlete),
@@ -100,6 +105,27 @@ class AthleteDetailController extends Controller
             'radar' => $this->radar($athlete, ! $pengguna->role->isAtlet()),
             'ambangBerujukan' => (bool) Setting::get('readiness.ambang_berujukan', false),
         ]);
+    }
+
+    /**
+     * Arah pemulihan hari ini dan riwayat tujuh hari, dihitung tanpa keluhan
+     * bagi pembaca yang tidak berhak melihatnya (D-1). Tujuh hari dimuat
+     * sekaligus oleh SinyalPemulihan dengan jumlah query tetap.
+     *
+     * @return array{hariIni: ?array<string, mixed>, riwayat: list<array<string, mixed>>}
+     */
+    private function pemulihan(Athlete $athlete, Carbon $hariIni, bool $bolehKeluhan): array
+    {
+        $sinyal = new SinyalPemulihan([$athlete->id], $hariIni->copy()->subDays(6), $hariIni);
+
+        $riwayat = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $tanggal = $hariIni->copy()->subDays($i);
+            $arah = $sinyal->arah($athlete->id, $tanggal, $bolehKeluhan);
+            $riwayat[] = ['tanggal' => $tanggal, 'arah' => $arah['arah'] ?? null, 'label' => $arah['label'] ?? 'Belum mengisi'];
+        }
+
+        return ['hariIni' => $sinyal->arah($athlete->id, $hariIni, $bolehKeluhan), 'riwayat' => $riwayat];
     }
 
     /**
@@ -287,7 +313,7 @@ class AthleteDetailController extends Controller
      */
     private function radar(Athlete $athlete, bool $bolehTim): array
     {
-        $kosong = ['sumbu' => [], 'sesi' => null, 'bolehTim' => $bolehTim];
+        $kosong = ['sumbu' => [], 'sesi' => null, 'sesi_id' => null, 'bolehTim' => $bolehTim];
 
         $item = TestItem::query()
             ->where('is_active', true)
@@ -347,6 +373,8 @@ class AthleteDetailController extends Controller
         return [
             'sumbu' => $sumbu,
             'sesi' => $terakhir->label.' · '.Carbon::parse($terakhir->test_date)->translatedFormat('j M Y'),
+            // Untuk tombol tindak lanjut "Isi atau ubah hasil tes sesi ini".
+            'sesi_id' => (int) $terakhir->sesi_id,
             'bolehTim' => $bolehTim,
         ];
     }

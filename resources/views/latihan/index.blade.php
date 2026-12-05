@@ -76,7 +76,7 @@
                     <strong class="sp-kartu-ringkas-nilai">—</strong>
                 @else
                     <strong class="sp-kartu-ringkas-nilai">
-                        <a href="/latihan/{{ $t->id }}" class="sp-tautan-polos">{{ $t->session_date->translatedFormat('D, j M') }}</a>
+                        {{ $t->session_date->translatedFormat('D, j M') }}
                     </strong>
                     <p class="sp-kartu-ringkas-sub">{{ ucfirst($t->label) }} &middot; {{ $t->duration_minutes }} menit</p>
                     @if ($pTerakhir !== null)
@@ -127,6 +127,9 @@
                     @if ($bolehTim)
                         <th scope="col">Hadir <span class="sp-heatmap-catatan">(dari atlet tercatat di sesi itu)</span></th>
                         <th scope="col">Intensitas (RPE) rata-rata</th>
+                    @else
+                        <th scope="col">Kehadiranmu</th>
+                        <th scope="col">RPE kamu</th>
                     @endif
                 </tr>
             </thead>
@@ -156,11 +159,24 @@
                                 </span>
                             </td>
                             <td>{{ $item->rpe_rerata === null ? '—' : number_format((float) $item->rpe_rerata, 1, ',', '.') }}</td>
+                        @else
+                            {{-- Hanya baris milik atlet ini yang dimuat; tidak ada angka tentang atlet lain. --}}
+                            @php $milik = $item->participations->first(); @endphp
+                            <td>{{ $milik?->attendance?->label() ?? '—' }}</td>
+                            <td>
+                                @if ($milik?->rpe !== null)
+                                    <strong>{{ $milik->rpe }}</strong> <span class="sp-redup">dari 10</span>
+                                @elseif ($milik?->attendance?->countsAsPresent())
+                                    <a href="/latihan/{{ $item->id }}" class="sp-lencana sp-lencana-kuning">▲ Isi RPE ›</a>
+                                @else
+                                    <span class="sp-redup">—</span>
+                                @endif
+                            </td>
                         @endif
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="{{ $bolehTim ? 5 : 3 }}" class="text-center text-redup">Belum ada sesi latihan.</td>
+                        <td colspan="5" class="text-center text-redup">Belum ada sesi latihan.</td>
                     </tr>
                 @endforelse
             </tbody>
@@ -170,7 +186,7 @@
     <div class="mt-4">{{ $sesi->links() }}</div>
 
     @if ($bolehTim)
-        <p class="sp-bantuan mt-3">
+        <p class="sp-bantuan mt-3" data-info="Arti tanda ▲ dan penyebut">
             ▲ = kehadiran di bawah {{ $ambangHadir }}% (ambang sementara). Penyebut berbeda tiap sesi karena jumlah
             atlet yang tercatat berubah. RPE dipakai untuk menghitung beban 7 hari (AU) di halaman Hari ini.
         </p>

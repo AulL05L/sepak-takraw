@@ -14,7 +14,7 @@
             <h1 class="sp-judul mt-1">Daftar atlet</h1>
             <p class="sp-bantuan sp-bantuan-lebar mt-1">
                 {{ $athletes->count() }} terdaftar &middot; {{ $aktif }} aktif &middot; {{ $nonaktif }} nonaktif.
-                Identitas memakai kode, tanpa nama asli.
+                Kode atlet adalah nomor identitas; nama lengkap diisi lewat Ubah.
             </p>
         </div>
 
@@ -31,8 +31,8 @@
         --}}
         <div class="sp-penyaring sp-penyaring-empat sp-hanya-js-blok" role="search">
             <div class="sp-penyaring-isian">
-                <label for="cari-kode" class="sp-label-isian">Cari kode atlet</label>
-                <input id="cari-kode" type="search" placeholder="Contoh: A07" data-daftar-saring="kode" autocomplete="off">
+                <label for="cari-kode" class="sp-label-isian">Cari nama atau kode</label>
+                <input id="cari-kode" type="search" placeholder="Contoh: A07 atau nama" data-daftar-saring="kode" autocomplete="off">
             </div>
             <div class="sp-penyaring-isian">
                 <label for="saring-posisi" class="sp-label-isian">Posisi</label>
@@ -65,25 +65,26 @@
             <table class="sp-tabel sp-tabel-atlet">
                 <thead>
                     <tr>
-                        <th scope="col">Kode</th>
+                        <th scope="col">Atlet</th>
                         <th scope="col">Gender</th>
                         <th scope="col">Posisi</th>
                         <th scope="col">Usia</th>
                         <th scope="col">Tinggi (cm)</th>
                         <th scope="col">Status</th>
-                        <th scope="col">Akun atlet</th>
+                        @can('create', App\Models\Athlete::class)
+                            <th scope="col">Akun atlet</th>
+                        @endcan
                         <th scope="col">Label pribadi</th>
-                        <th scope="col"><span class="sr-only">Profil</span></th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($athletes as $athlete)
-                        <tr data-kode="{{ $athlete->code }}"
+                        <tr data-kode="{{ $athlete->code }} {{ $athlete->name }}"
                             data-posisi="{{ $athlete->position }}"
                             data-gender="{{ $athlete->gender }}"
                             data-status="{{ $athlete->is_active ? 'aktif' : 'nonaktif' }}">
                             <td>
-                                <a href="/atlet/{{ $athlete->id }}" class="sp-tabel-atlet-kode">{{ $athlete->code }}</a>
+                                <a href="{{ route('athletes.detail', $athlete) }}" class="sp-tabel-atlet-kode">{{ $athlete->label }}</a>@if ($athlete->name)<small class="sp-redup"> {{ $athlete->code }}</small>@endif
                             </td>
                             <td>{{ $athlete->gender ?? '—' }}</td>
                             <td>{{ $athlete->position ? ucfirst($athlete->position) : '—' }}</td>
@@ -96,6 +97,8 @@
                                     <span class="sp-lencana">○ Nonaktif</span>
                                 @endif
                             </td>
+                            {{-- Akun dibuat pelatih fisik; peran lain tidak perlu kolom ini. --}}
+                            @can('create', App\Models\Athlete::class)
                             <td>
                                 @if ($athlete->user)
                                     <span class="sp-lencana sp-lencana-akun">✓ Akun dibuat</span>
@@ -103,19 +106,17 @@
                                     <span class="sp-lencana">Belum ada akun</span>
                                 @endif
                             </td>
+                            @endcan
                             <td>
                                 {{-- Label disimpan di localStorage perangkat ini saja; tidak pernah dikirim ke server. --}}
                                 <span class="sp-label-pribadi" data-label-pribadi="{{ $athlete->id }}"></span>
                                 <button type="button" class="sp-tautan-label sp-hanya-js" data-label-atur="{{ $athlete->id }}"
                                         data-label-kode="{{ $athlete->code }}">+ Label</button>
                             </td>
-                            <td class="text-right">
-                                <a href="{{ route('athletes.detail', $athlete) }}" class="sp-tautan-profil">Lihat profil ›</a>
-                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="text-center text-redup">Belum ada atlet.</td>
+                            <td colspan="8" class="text-center text-redup">Belum ada atlet.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -124,10 +125,14 @@
 
         <p class="sp-tabel-kosong" data-daftar-kosong hidden>Tidak ada atlet yang cocok dengan penyaring ini.</p>
 
-        <p class="sp-bantuan mt-3">
+        <p class="sp-bantuan mt-3" data-bantuan-tetap>
             <span data-daftar-hitung>Menampilkan {{ $athletes->count() }} dari {{ $athletes->count() }} atlet.</span>
-            "Akun atlet" = atlet sudah punya akun untuk mengisi kuesioner.
-            <span class="sp-hanya-js">"Label pribadi" hanya terlihat di perangkat ini, untuk mengingat siapa pemilik kode.</span>
+        </p>
+        <p class="sp-bantuan" data-info="Arti kolom">
+            @can('create', App\Models\Athlete::class)
+                "Akun atlet" = atlet sudah punya akun untuk mengisi kuesioner.
+            @endcan
+            "Label pribadi" hanya terlihat di perangkat ini, untuk mengingat siapa pemilik kode.
         </p>
     </div>
 @endsection

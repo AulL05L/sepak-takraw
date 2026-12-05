@@ -1,0 +1,165 @@
+<?php
+
+namespace App\Support\Pemulihan;
+
+use App\Models\ReadinessEntry;
+use App\Models\Setting;
+use App\Support\Load\LoadCalculator;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Menyusun sinyal pemulihan untuk banyak atlet dan banyak hari sekaligus,
+ * dengan jumlah query tetap (enam) berapa pun jumlah atlet atau harinya.
+ *
+ * Satu pemanggilan memuat:
+ * - entri readiness pada [awal - jendela baseline, akhir] beserta jawabannya,
+ *   untuk entri hari yang dinilai sekaligus baseline nadi istirahat;
+ * - beban harian pada [awal - 27, akhir], untuk monotony 7 hari dan ACWR 28 hari;
+ * - tanggal sesi tertua tiap atlet, untuk aturan "riwayat kurang dari 28 hari"
+ *   yang sama dengan LoadCalculator::acwr().
+ *
+ * Baseline nadi mengikuti aturan ReadinessScorer::baselineUkuran(): jendela
+ * [D - N, D - 1], baris kosong dibuang, dan minimal entri dari Setting.
+ */
+final class SinyalPemulihan
+{
+    /** @var array<int, array<string, ReadinessEntry>> */
+    private array $entri = [];
+
+    /** @var array<int, array<string, int>> */
+    private array $beban = [];
+
+    /** @var array<int, ?string> */
+    private array $sesiTertua = [];
+
+    private int $jendela;
+
+    private int $minimal;
+
+    /**
+     * @param  list<int>  $idAtlet
+     */
+    public function __construct(private array $idAtlet, private CarbonInterface $awal, private CarbonInterface $akhir)
+    {
+        $this->jendela = (int) Setting::get('readiness.baseline_window_days', 28);
+        $this->minimal = (int) Setting::get('readiness.baseline_min_entries', 14);
+
+        if ($idAtlet === []) {
+            return;
+        }
+
+        ReadinessEntry::query()
+            ->with('answers.question')
+            ->whereIn('athlete_id', $idAtlet)
+            ->whereDate('entry_date', '>=', $awal->copy()->subDays($this->jendela)->toDateString())
+            ->whereDate('entry_date', '<=', $akhir->toDateString())
+            ->get()
+            ->each(function (ReadinessEntry $e): void {
+                $this->entri[$e->athlete_id][$e->entry_date->toDateString()] = $e;
+            });
+
+        $this->beban = LoadCalculator::dailyLoadsForMany($idAtlet, $awal->copy()->subDays(27), $akhir);
+
+        $this->sesiTertua = DB::table('session_participations as p')
+            ->join('training_sessions as s', 's.id', '=', 'p.training_session_id')
+            ->whereIn('p.athlete_id', $idAtlet)
+            ->groupBy('p.athlete_id')
+            ->selectRaw('p.athlete_id, min(s.session_date) as tertua')
+            ->pluck('tertua', 'athlete_id')
+            ->map(fn ($t) => $t === null ? null : substr((string) $t, 0, 10))
+            ->all();
+    }
+
+    public function entri(int $idAtlet, CarbonInterface $hari): ?ReadinessEntry
+    {
+        return $this->entri[$idAtlet][$hari->toDateString()] ?? null;
+    }
+
+    /**
+     * Sinyal satu atlet pada satu hari; null bila atlet itu tidak mengisi hari itu.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function untuk(int $idAtlet, CarbonInterface $hari, ?float $bebanVsTim = null): ?array
+    {
+        $e = $this->entri($idAtlet, $hari);
+        if ($e === null) {
+            return null;
+        }
+
+        $jawaban = $e->answers->map(function ($a): array {
+            $q = $a->question;
+
+            return [
+                'tema' => ArahPemulihan::tema($q->text),
+                'teks' => $q->text,
+                'nilai' => (int) $a->value,
+                'maks' => (int) $q->scale_max,
+                'jarak' => $q->normalise((int) $a->value) - (int) $q->scale_min,
+            ];
+        })->values()->all();
+
+        $nadi = $this->baselineNadi($idAtlet, $hari);
+
+        // Beban: tujuh hari terakhir untuk monotony, 28 hari untuk ACWR.
+        $deret = [];
+        for ($i = 27; $i >= 0; $i--) {
+            $deret[] = $this->beban[$idAtlet][$hari->copy()->subDays($i)->toDateString()] ?? 0;
+        }
+        $tujuh = array_slice($deret, -7);
+        $tertua = $this->sesiTertua[$idAtlet] ?? null;
+        $riwayatCukup = $tertua !== null && $tertua <= $hari->copy()->subDays(27)->toDateString();
+
+        return [
+            'status' => $e->status,
+            'statusTanpaKeluhan' => $e->status_tanpa_keluhan,
+            'jawaban' => $jawaban,
+            'keluhan' => (bool) $e->complaint,
+            'catatanKeluhan' => filled($e->complaint_note),
+            'rhr' => $e->rhr_bpm,
+            'rhrBiasa' => $nadi['mean'],
+            'rhrSd' => $nadi['sd'],
+            'tidurMenit' => $e->sleep_minutes,
+            'monotony' => LoadCalculator::monotony($tujuh),
+            'acwr' => $riwayatCukup ? LoadCalculator::acwrDariDeret($deret) : null,
+            'bebanVsTim' => $bebanVsTim,
+        ];
+    }
+
+    /**
+     * Arah pemulihan satu atlet pada satu hari, atau null bila tidak mengisi.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function arah(int $idAtlet, CarbonInterface $hari, bool $denganKeluhan, ?float $bebanVsTim = null): ?array
+    {
+        $s = $this->untuk($idAtlet, $hari, $bebanVsTim);
+
+        return $s === null ? null : ArahPemulihan::dari($s, $denganKeluhan);
+    }
+
+    /** @return array{mean: ?float, sd: ?float} */
+    private function baselineNadi(int $idAtlet, CarbonInterface $hari): array
+    {
+        $dari = $hari->copy()->subDays($this->jendela)->toDateString();
+        $sampai = $hari->copy()->subDay()->toDateString();
+
+        $nilai = [];
+        foreach ($this->entri[$idAtlet] ?? [] as $tanggal => $e) {
+            if ($tanggal >= $dari && $tanggal <= $sampai && $e->rhr_bpm !== null) {
+                $nilai[] = (float) $e->rhr_bpm;
+            }
+        }
+
+        $n = count($nilai);
+        if ($n === 0 || $n < $this->minimal) {
+            return ['mean' => null, 'sd' => null];
+        }
+
+        $mean = array_sum($nilai) / $n;
+        $varians = array_sum(array_map(fn ($v) => ($v - $mean) ** 2, $nilai)) / $n;
+
+        return ['mean' => $mean, 'sd' => sqrt($varians)];
+    }
+}

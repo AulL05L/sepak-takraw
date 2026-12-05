@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\TestItem;
 use App\Models\TestResult;
 use App\Models\TestSession;
+use App\Support\Benchmark\DasborHasilTes;
 use App\Support\Tests\CalculatorFactory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -33,13 +34,18 @@ class TestResultController extends Controller
             ->get()
             ->keyBy(fn (TestResult $r) => $r->test_item_id.'|'.$r->side);
 
+        $butir = TestItem::query()->active()->get();
+        $bisaUbah = auth()->user()->can('create', [TestResult::class, $tes]);
+
         return view('tes.atlet', [
             'sesi' => $tes,
             'atlet' => $athlete,
-            'butir' => TestItem::query()->active()->get(),
+            'butir' => $butir,
             'baris' => $baris,
             'berat' => $this->berat($tes, $athlete),
-            'bisaUbah' => auth()->user()->can('create', [TestResult::class, $tes]),
+            'bisaUbah' => $bisaUbah,
+            // Pembaca yang tidak mengisi (atlet, pelatih teknik) mendapat dasbor visual, bukan formulir.
+            'dasbor' => $bisaUbah ? null : DasborHasilTes::buat($tes, $athlete, $butir, $baris),
         ]);
     }
 

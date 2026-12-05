@@ -43,7 +43,7 @@
         }
         $bagian[] = ($n + 1).'. '.$s['nama'].': '.$isi;
     }
-    $judul = 'Radar '.$athlete->code.' terhadap benchmark, '.$radar['sesi'].'. Skala 0 sampai '.$f(Radar::SKALA_MAKS, 0).' persen, cincin benchmark di '.$f(Persentase::SETARA, 0).' persen. '
+    $judul = 'Radar '.$athlete->label.' terhadap benchmark, '.$radar['sesi'].'. Skala 0 sampai '.$f(Radar::SKALA_MAKS, 0).' persen, cincin benchmark di '.$f(Persentase::SETARA, 0).' persen. '
         .'Garis yang digambar: garis atlet'.($adaTim ? ', garis rerata tim' : '').', dan cincin benchmark. '
         .implode('; ', $bagian).'.';
 
@@ -151,7 +151,7 @@
                 </table>
             </div>
             @if ($adaTim)
-                <p class="sp-bantuan mt-2">
+                <p class="sp-bantuan mt-2" data-info="Arti rerata tim">
                     Rerata tim: atlet aktif yang punya nilai di sesi ini, {{ $teksNTim }}, masing-masing terhadap benchmark gendernya.
                 </p>
             @endif

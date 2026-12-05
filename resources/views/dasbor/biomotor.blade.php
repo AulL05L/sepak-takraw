@@ -123,8 +123,8 @@
                         </li>
                     @endforeach
                 </ul>
-                <p class="sp-bantuan mt-3">
-                    Ambang {{ $f($ambangStabil, 0) }}% sementara, belum dikonfirmasi pelatih.
+                <p class="sp-bantuan mt-3" data-info="Ambang {{ $f($ambangStabil, 0) }}%">
+                    Ambang {{ $f($ambangStabil, 0) }}% sementara untuk uji coba (demo).
                     @if (count($status['tanpa_pembanding']) > 0)
                         {{ count($status['tanpa_pembanding']) }} item belum punya pembanding (baru satu sesi atau belum diuji).
                     @endif

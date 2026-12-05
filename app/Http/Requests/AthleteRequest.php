@@ -38,6 +38,7 @@ class AthleteRequest extends FormRequest
                 'required', 'string', 'max:10', 'regex:/^A\d{2,3}$/',
                 Rule::unique('athletes', 'code')->ignore($athlete?->id),
             ],
+            'name' => ['nullable', 'string', 'max:100'],
             'gender' => ['nullable', Rule::in(Athlete::GENDERS)],
             'birth_date' => ['nullable', 'date', 'before:today'],
             'position' => ['nullable', Rule::in(Athlete::POSITIONS)],
@@ -51,7 +52,7 @@ class AthleteRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'code.regex' => 'Kode atlet memakai format A01 sampai A999, tanpa nama asli.',
+            'code.regex' => 'Kode atlet memakai format A01 sampai A999.',
         ];
     }
 }

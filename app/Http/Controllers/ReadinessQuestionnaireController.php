@@ -21,14 +21,8 @@ class ReadinessQuestionnaireController extends Controller
             ->orderByDesc('version')
             ->get();
 
-        // Versi yang dilihat atlet saat mengisi; kalau belum ada yang aktif, versi terbaru.
-        $tampil = $questionnaires->first(fn (ReadinessQuestionnaire $q) => $q->status()->value === 'aktif')
-            ?? $questionnaires->first();
-        $tampil?->load(['questions' => fn ($q) => $q->orderBy('order')]);
-
         return view('kuesioner.index', [
             'questionnaires' => $questionnaires,
-            'tampil' => $tampil,
             'aturan' => [
                 'z_kuning' => (float) \App\Models\Setting::get('readiness.z_yellow', -1.0),
                 'z_merah' => (float) \App\Models\Setting::get('readiness.z_red', -1.5),

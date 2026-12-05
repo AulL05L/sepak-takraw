@@ -28,7 +28,7 @@ class QuickLoginController extends Controller
 
         $peran = Role::tryFrom($role);
 
-        if ($peran === null) {
+        if ($peran === null || ! $peran->aktif()) {
             abort(404);
         }
 

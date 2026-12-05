@@ -30,13 +30,11 @@
     <span class="sp-kicker">Dasbor tim</span>
     <h1 class="sp-judul mt-1">Kekuatan</h1>
     <p class="sp-bantuan sp-bantuan-lebar">
-        @if ($tampilkan === 'persen')
-            Seberapa dekat 1RM tiap atlet dengan target pelatih. 1RM ÷ target × 100: persen lebih tinggi lebih baik.
-        @elseif ($tampilkan === 'relatif')
+        @if ($tampilkan === 'relatif')
             Siapa yang kuat untuk berat badannya. Kekuatan relatif = 1RM ÷ berat badan, supaya atlet berbeda
             ukuran bisa dibandingkan.
         @else
-            Siapa yang kuat untuk berat badannya, dan berapa kg yang harus diangkat tiap atlet hari ini.
+            1RM tiap atlet dan berapa kg yang diangkat pada tiap persen, seperti sheet "1 RM" di Excel.
         @endif
     </p>
 
@@ -68,59 +66,36 @@
             'posisi' => $konteks->posisi,
             'gender' => $konteks->gender,
             'sembunyi' => array_filter([
-                'persen' => $persen,
-                'tampilkan' => $tampilkan,
+                'tampilkan' => $tampilkan === '1rm' ? null : $tampilkan,
                 'bulat' => $kunciBulat($bulat),
-                'gerakan' => $tampilkan === 'relatif' ? $gerakan : null,
+                'gerakan' => in_array($tampilkan, ['relatif', 'kalkulator'], true) ? $gerakan : null,
             ], fn ($v) => $v !== null),
         ])
 
         <p class="sp-bantuan mt-3">
             {{ explode(' · ', $sesiAktif['label'])[0] }} dari {{ count($konteks->sesiTersedia) }}
             &middot; {{ $konteks->teksCacahAtlet(count($beban)) }}.
-            <span class="sp-hanya-js">Filter langsung berlaku, tanpa tombol.</span>
         </p>
 
         <div class="sp-baris-kontrol mt-4">
             <div>
                 <span class="sp-label-isian">Tampilkan</span>
+                {{-- Dua tampilan utama, sama dengan isi sheet "1 RM" Excel klien. --}}
                 <nav class="sp-segmen" aria-label="Pilih tampilan">
-                    <a href="{{ $tautan(['tampilkan' => 'beban', 'gerakan' => null]) }}" class="sp-segmen-item"
-                       @if ($tampilkan === 'beban') aria-current="page" @endif>Beban latihan</a>
-                    <a href="{{ $tautan(['tampilkan' => 'relatif']) }}" class="sp-segmen-item"
-                       @if ($tampilkan === 'relatif') aria-current="page" @endif>Kekuatan relatif</a>
-                    <a href="{{ $tautan(['tampilkan' => 'persen', 'gerakan' => null]) }}" class="sp-segmen-item"
-                       @if ($tampilkan === 'persen') aria-current="page" @endif>% Performance</a>
+                    <a href="{{ $tautan(['tampilkan' => null, 'gerakan' => null]) }}" class="sp-segmen-item"
+                       @if ($tampilkan === '1rm') aria-current="page" @endif>1RM</a>
+                    <a href="{{ $tautan(['tampilkan' => 'kalkulator', 'gerakan' => null]) }}" class="sp-segmen-item"
+                       @if ($tampilkan === 'kalkulator') aria-current="page" @endif>Kalkulator beban</a>
                 </nav>
             </div>
 
-            @if ($tampilkan === 'beban')
-                <div>
-                    <span class="sp-label-isian">Persen dari 1RM</span>
-                    <nav class="sp-segmen" aria-label="Persen dari 1RM">
-                        @foreach ($persenTombol as $p)
-                            <a href="{{ $tautan(['persen' => $p]) }}" class="sp-segmen-item"
-                               @if ($p === $persen) aria-current="page" @endif>{{ $p }}%</a>
-                        @endforeach
-                    </nav>
-                </div>
-
+            @if ($tampilkan === 'kalkulator')
                 <div>
                     <span class="sp-label-isian">Pembulatan</span>
                     <nav class="sp-segmen" aria-label="Pembulatan beban">
                         @foreach ([0.0, 2.5, 5.0] as $b)
                             <a href="{{ $tautan(['bulat' => $kunciBulat($b)]) }}" class="sp-segmen-item"
                                @if ($b == $bulat) aria-current="page" @endif>{{ $teksBulat($b) }}</a>
-                        @endforeach
-                    </nav>
-                </div>
-            @elseif ($tampilkan === 'relatif' && $konteks->gender === null && count($kelompokTersedia) > 1)
-                <div>
-                    <span class="sp-label-isian">Kelompok</span>
-                    <nav class="sp-segmen" aria-label="Kelompok">
-                        @foreach ($kelompokTersedia as $g)
-                            <a href="{{ $tautan(['kelompok' => $g === '' ? 'tanpa' : $g]) }}" class="sp-segmen-item"
-                               @if ($g === $kelompok) aria-current="page" @endif>{{ $namaGender[$g] }}</a>
                         @endforeach
                     </nav>
                 </div>
@@ -131,12 +106,33 @@
             <p class="sp-pesan mt-6">Belum ada gerakan 1RM yang aktif.</p>
         @elseif ($beban === [])
             <p class="sp-pesan mt-6">Tidak ada atlet yang cocok dengan penyaring ini.</p>
-        @elseif ($tampilkan === 'beban')
-            @include('dasbor._kekuatan-beban')
-        @elseif ($tampilkan === 'persen')
-            @include('dasbor._kekuatan-persen')
+        @elseif ($tampilkan === '1rm')
+            @include('dasbor._kekuatan-1rm')
+            @include('dasbor._kekuatan-target')
+        @elseif ($tampilkan === 'kalkulator')
+            @include('dasbor._kekuatan-kalkulator')
         @else
             @include('dasbor._kekuatan-relatif')
+        @endif
+
+        {{--
+            Satu analisis yang TIDAK ada di Excel klien, disimpan tetapi
+            dilipat: tampilan utama halaman ini mengikuti sheet "1 RM".
+            % performance 1RM tidak diulang di sini; ia dibaca di Ringkasan
+            tim bersama item tes lain, begitu targetnya diisi.
+        --}}
+        @if ($kolom !== [] && $beban !== [])
+            <details class="sp-rincian sp-analisis-tambahan mt-8" @if ($tampilkan === 'relatif') open @endif>
+                <summary>Analisis tambahan (tidak ada di Excel)</summary>
+                @if ($tampilkan === 'relatif')
+                    <p class="sp-bantuan">Sedang menampilkan kekuatan relatif. Kembali ke tab 1RM atau Kalkulator beban di atas.</p>
+                @else
+                    <a href="{{ $tautan(['tampilkan' => 'relatif', 'gerakan' => null]) }}" class="sp-kartu-ringkas sp-kartu-tautan mt-2">
+                        <span class="sp-kartu-ringkas-label">Kekuatan relatif</span>
+                        <span class="sp-kartu-ringkas-teks">1RM ÷ berat badan. Membandingkan atlet berbeda ukuran; putra dan putri dipisah lewat penyaring "Putra atau putri".</span>
+                    </a>
+                @endif
+            </details>
         @endif
     @endif
 @endsection

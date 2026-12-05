@@ -44,12 +44,12 @@
     <span class="sp-kicker">Ringkasan tim</span>
     <h1 class="sp-judul mt-1">Ringkasan tim</h1>
 
-    @include('dasbor._pindah-ringkasan')
 
     <p class="sp-bantuan sp-bantuan-lebar mt-4">
         Seberapa dekat tiap atlet dengan target pada satu sesi tes. Persen lebih tinggi selalu lebih baik.
         Untuk Sprint 20 m dan T Test, waktu yang lebih cepat memberi persen lebih tinggi.
     </p>
+
 
     @if ($konteks->sesiTersedia === [])
         <p class="sp-pesan mt-6">Belum ada sesi tes.</p>
@@ -127,7 +127,7 @@
                     <ol class="sp-daftar-cek">
                         @foreach ($kartu['teratas'] as $t)
                             <li>
-                                <a href="{{ route('athletes.detail', $t['atlet']) }}">{{ $t['atlet']->code }}</a>
+                                <a href="{{ route('athletes.detail', $t['atlet']) }}">{{ $t['atlet']->label }}</a>
                                 <span class="sp-pil-merah">◆ {{ $t['merah'] }} dari {{ $jumlahTesAtlet[$t['atlet']->id] ?? 0 }} tes di bawah {{ $ambangK }}%</span>
                             </li>
                         @endforeach
@@ -144,7 +144,7 @@
             <li data-warna="hijau"><span aria-hidden="true">✓</span> {{ $ambangH }}% atau lebih: sudah baik</li>
             <li data-warna="kuning"><span aria-hidden="true">!</span> {{ $ambangK }}-{{ $ambangH }}%: perlu dipantau</li>
             <li data-warna="merah"><span aria-hidden="true">✕</span> di bawah {{ $ambangK }}%: perlu dikejar</li>
-            <li class="sp-legenda-pil-catatan"><span aria-hidden="true">ⓘ</span> Ambang masih sementara, belum dikonfirmasi pelatih.</li>
+            <li class="sp-legenda-pil-catatan"><span aria-hidden="true">ⓘ</span> Ambang masih sementara untuk uji coba (demo).</li>
         </ul>
 
         <div data-saring-wilayah>
@@ -158,9 +158,12 @@
                     {{-- Penyaring tanpa satu baris pun yang cocok tidak berguna, jadi tidak dibuat. --}}
                     @if (($kartu['bermerah'] ?? 0) > 0)
                     <div class="sp-segmen" role="group" aria-label="Saring baris atlet">
-                        <button type="button" class="sp-segmen-item" data-saring-reset aria-pressed="true">Semua atlet</button>
-                        <button type="button" class="sp-segmen-item" data-saring="tanda" data-nilai="merah" aria-pressed="false">
-                            Hanya yang punya <span aria-hidden="true">✕</span><span class="sr-only">tes di bawah {{ $ambangK }}%</span>
+                        <button type="button" class="sp-segmen-item" data-saring-reset aria-pressed="true">
+                            Semua atlet <span class="sp-redup">{{ count($baris) }}</span>
+                        </button>
+                        <button type="button" class="sp-segmen-item" data-saring="tanda" data-nilai="merah" aria-pressed="false"
+                                title="Atlet yang punya minimal satu tes di bawah {{ $ambangK }}% dari target">
+                            <span aria-hidden="true">✕</span> Perlu dikejar <span class="sp-redup">{{ $kartu['bermerah'] }}</span>
                         </button>
                     </div>
                     @endif
@@ -181,7 +184,9 @@
                 <p class="sp-pesan mt-6">Tidak ada atlet yang cocok dengan penyaring ini.</p>
             @else
                 <section class="sp-kartu sp-gulung sp-gulung-tinggi mt-3" aria-label="Heatmap benchmark per atlet">
-                    <table class="sp-heatmap" data-saring-tabel="atlet">
+                    <table class="sp-heatmap" data-saring-tabel="atlet"
+                           data-saring-teks-semua="Menampilkan semua {total} atlet."
+                           data-saring-teks="{tampil} dari {total} atlet punya tes yang perlu dikejar (di bawah {{ $ambangK }}% dari target).">
                         <thead>
                             <tr>
                                 <th scope="col" rowspan="3" class="sp-heatmap-atlet">Atlet</th>
@@ -215,7 +220,7 @@
                                     data-urut-merah="{{ $b['jumlah_persen'] === 0 ? -1 : $b['jumlah_merah'] }}"
                                     data-urut-rerata="{{ $b['rerata'] === null ? 9999 : round($b['rerata'], 2) }}">
                                     <th scope="row" class="sp-heatmap-atlet">
-                                        <a href="{{ route('athletes.detail', $atlet) }}" class="sp-heatmap-kode">{{ $atlet->code }}</a>
+                                        <a href="{{ route('athletes.detail', $atlet) }}" class="sp-heatmap-kode">{{ $atlet->label }}</a>
                                         <span class="sp-heatmap-meta">
                                             {{ $atlet->position ? ucfirst($atlet->position) : 'posisi kosong' }}
                                             · {{ $namaGender[$atlet->gender] ?? 'gender kosong' }}
@@ -283,11 +288,10 @@
                 </section>
 
                 <p class="sp-tabel-kosong" data-tabel-kosong hidden>Tidak ada atlet dengan tes di bawah {{ $ambangK }}%.</p>
-                <p class="sp-bantuan mt-2">Geser tabel ke samping untuk melihat semua tes.</p>
             @endif
         </div>
 
-        <details class="sp-rincian mt-6">
+        <details class="sp-penjelasan mt-6">
             <summary>Cara membaca tabel ini</summary>
             <ul class="sp-legenda mt-2">
                 <li>— belum diuji; "tanpa acuan" berarti nilainya ada tetapi target (benchmark) belum ada.</li>

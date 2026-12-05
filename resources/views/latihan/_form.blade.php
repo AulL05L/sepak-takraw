@@ -54,7 +54,7 @@
             hari di pinggir lapangan. Dilipat supaya tidak berdiri di antara
             pelatih dan pekerjaannya setiap kali.
         --}}
-        <details class="sp-rinci-bantuan">
+        <details class="sp-penjelasan">
             <summary>Cara mengisi</summary>
             <p class="sp-bantuan">
                 RPE 1 sampai 10, hanya disimpan untuk yang hadir. Kosongkan bila RPE belum dilaporkan atlet. Kehadiran dipilih sendiri untuk tiap atlet, tanpa nilai bawaan; yang berlabel Belum dicatat boleh dilewati saat mengubah sesi.
@@ -89,13 +89,13 @@
             <div class="sp-hadir-baris" role="group" aria-labelledby="kode{{ $i }}">
                 <input type="hidden" name="participations[{{ $i }}][athlete_id]" value="{{ $isian['athlete']->id }}">
                 <span class="sp-hadir-kode" id="kode{{ $i }}">
-                    {{ $isian['athlete']->code }}
+                    {{ $isian['athlete']->label }}
                     @unless ($wajib)
                         <span class="sp-lencana">Belum dicatat</span>
                     @endunless
                 </span>
 
-                <div class="sp-skala" role="radiogroup" aria-label="Kehadiran {{ $isian['athlete']->code }}">
+                <div class="sp-skala" role="radiogroup" aria-label="Kehadiran {{ $isian['athlete']->label }}">
                     @foreach (App\Enums\Attendance::cases() as $pilihan)
                         <div class="sp-skala-pil">
                             <input type="radio" id="h{{ $i }}-{{ $pilihan->value }}"

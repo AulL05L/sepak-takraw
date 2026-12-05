@@ -1,0 +1,79 @@
+{{--
+    Data diri, akun, dan aksi pengelolaan atlet, di bagian bawah halaman
+    profil. Dulu ini halaman sendiri (/atlet/{id}) terpisah dari grafiknya;
+    sekarang satu profil, satu tempat.
+--}}
+<section class="sp-kartu mt-8" aria-labelledby="judul-data-atlet" data-bagian="identitas">
+    <h2 id="judul-data-atlet" class="sp-kepala-bagian">Data atlet</h2>
+
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="sp-kartu-angka">
+            <span class="sp-label">Usia</span>
+            <span class="sp-nilai">{{ $athlete->ageOn() ?? '—' }}</span>
+            <span class="sp-sub">{{ $athlete->birth_date?->translatedFormat('j M Y') ?? 'tanggal lahir belum diisi' }}</span>
+        </div>
+        <div class="sp-kartu-angka">
+            <span class="sp-label">Tinggi</span>
+            <span class="sp-nilai">{{ $athlete->height_cm ?? '—' }}</span>
+            <span class="sp-sub">cm</span>
+        </div>
+        <div class="sp-kartu-angka">
+            <span class="sp-label">Gender</span>
+            <span class="sp-nilai">{{ $athlete->gender ?? '—' }}</span>
+            <span class="sp-sub">{{ $athlete->gender === 'P' ? 'putri' : ($athlete->gender === 'L' ? 'putra' : 'belum diisi') }}</span>
+        </div>
+        <div class="sp-kartu-angka" data-keadaan="{{ $athlete->requiresGuardianConsent() && ! $athlete->consent?->guardian_consent ? 'perhatian' : 'aman' }}">
+            <span class="sp-label">Persetujuan wali</span>
+            <span class="sp-nilai">
+                @if ($athlete->requiresGuardianConsent())
+                    {{ $athlete->consent?->guardian_consent ? 'Ada' : 'Belum' }}
+                @else
+                    Tidak wajib
+                @endif
+            </span>
+            <span class="sp-sub">{{ $athlete->requiresGuardianConsent() ? 'di bawah 18 tahun' : '18 tahun atau lebih' }}</span>
+        </div>
+    </div>
+
+    @can('createAccount', $athlete)
+        <h3 class="sp-kepala-bagian mt-6">Akun</h3>
+
+        @if ($athlete->user)
+            <p class="text-sm">
+                {{ $athlete->user->email }}
+                @if ($athlete->user->must_change_password)
+                    <span class="sp-lencana sp-lencana-aksen">belum ganti sandi awal</span>
+                @endif
+            </p>
+        @else
+            @if ($errors->any())
+                <div class="sp-pesan sp-pesan-galat mb-3">
+                    @foreach ($errors->all() as $error)
+                        <p>{{ $error }}</p>
+                    @endforeach
+                </div>
+            @endif
+
+            <form method="POST" action="/atlet/{{ $athlete->id }}/akun" class="flex flex-wrap items-end gap-3">
+                @csrf
+                <div class="min-w-0 flex-1">
+                    <label for="email" class="sp-label-isian">Email akun</label>
+                    <input id="email" name="email" type="email" required value="{{ old('email') }}">
+                </div>
+                <button type="submit" class="sp-tombol sp-tombol-utama">Buat akun</button>
+            </form>
+        @endif
+    @endcan
+
+    @can('delete', $athlete)
+        @if ($athlete->is_active)
+            <form method="POST" action="/atlet/{{ $athlete->id }}" class="mt-6 flex items-center gap-3"
+                  data-confirm="Nonaktifkan atlet {{ $athlete->label }}? Data dan riwayatnya tetap tersimpan.">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="sp-tautan-bahaya">Nonaktifkan atlet</button>
+                <span class="sp-redup">Data dan riwayatnya tetap tersimpan.</span>
+            </form>
+        @endif
+    @endcan
+</section>

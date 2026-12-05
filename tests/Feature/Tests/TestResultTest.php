@@ -587,4 +587,33 @@ class TestResultTest extends TestCase
             ->assertSee($this->alamat())
             ->assertSee('Menunggu berat badan');
     }
+
+    /**
+     * Tiap atlet di daftar hasil tes punya status, bukan hanya yang menunggu
+     * berat badan: Belum dites, Kurang N tes, atau Lengkap.
+     */
+    public function test_daftar_hasil_memberi_status_ke_setiap_atlet(): void
+    {
+        $lompat = TestItem::factory()->create(['name' => 'Lompat uji', 'unit' => 'cm', 'calc_type' => CalcType::Single]);
+        $belum = Athlete::factory()->create(['code' => 'Z01']);
+        $kurang = Athlete::factory()->create(['code' => 'Z02']);
+        $lengkap = Athlete::factory()->create(['code' => 'Z03']);
+
+        foreach ([[$kurang, [$lompat]], [$lengkap, [$lompat, $this->rast]]] as [$a, $item]) {
+            foreach ($item as $i) {
+                TestResult::factory()->create([
+                    'test_session_id' => $this->sesi->id, 'athlete_id' => $a->id,
+                    'test_item_id' => $i->id, 'side' => '', 'value' => 50,
+                ]);
+            }
+        }
+
+        $isi = preg_replace('/\s+/', ' ', strip_tags($this->actingAs($this->pelatih)->get("/tes/{$this->sesi->id}")->assertOk()->getContent()));
+
+        $this->assertStringContainsString('Z01 0 dari 2 ○ Belum dites', $isi);
+        $this->assertStringContainsString('Z02 1 dari 2 ▲ Kurang 1 tes', $isi);
+        $this->assertStringContainsString('Z03 2 dari 2 ● Lengkap', $isi);
+        unset($belum);
+    }
 }
+
