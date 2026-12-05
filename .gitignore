@@ -47,3 +47,7 @@ Thumbs.db
 
 # Rekaman demo dan tutorial: ratusan MB, disimpan di luar repo
 docs/*.mp4
+
+# Tangkapan layar sumber PDF pelatih: ~10 MB, bisa ditembak ulang dengan ambil2.py
+docs/sumber-pdf/coach/aset/
+docs/sumber-pdf/shots/
