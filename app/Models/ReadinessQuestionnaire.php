@@ -134,6 +134,8 @@ class ReadinessQuestionnaire extends Model
                     'text' => $question->text,
                     'scale_min' => $question->scale_min,
                     'scale_max' => $question->scale_max,
+                    'label_min' => $question->label_min,
+                    'label_max' => $question->label_max,
                     'higher_is_better' => $question->higher_is_better,
                 ]);
             }

@@ -7,6 +7,7 @@ use App\Models\Athlete;
 use App\Models\ReadinessEntry;
 use App\Models\ReadinessQuestionnaire;
 use App\Models\User;
+use App\Support\Pemulihan\ArahPemulihan;
 use App\Support\Readiness\ReadinessScorer;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -91,6 +92,42 @@ class ButirWellnessTest extends TestCase
         $this->assertSame(5.0, ReadinessScorer::score($butir->map(fn ($p): array => [$p, 5])));
         $this->assertSame(1.0, ReadinessScorer::score($butir->map(fn ($p): array => [$p, 1])));
         $this->assertSame(3.0, ReadinessScorer::score($butir->map(fn ($p): array => [$p, 3])));
+    }
+
+    /**
+     * Saran arah pemulihan dicocokkan dari KATA KUNCI teks pertanyaan, bukan
+     * nomor urut, jadi penggantian nama butir bisa diam-diam membuat satu
+     * butir tak bertema. Itu yang terjadi pada "Kesehatan", yang menggantikan
+     * "Nafsu makan": ia sempat jatuh ke keranjang 'lain'.
+     */
+    public function test_setiap_butir_punya_tema_arah_pemulihan(): void
+    {
+        $butir = $this->terbitkan()->questions()->orderBy('order')->get();
+
+        foreach ($butir as $p) {
+            $this->assertNotSame(
+                'lain',
+                ArahPemulihan::tema($p->text),
+                "Butir \"{$p->text}\" tidak dikenali ArahPemulihan::tema(), sarannya akan jadi umum."
+            );
+        }
+
+        $this->assertSame('kesehatan', ArahPemulihan::tema('Kesehatan'));
+        $this->assertSame('lelah', ArahPemulihan::tema('Kelelahan'));
+        $this->assertSame('semangat', ArahPemulihan::tema('Motivasi dan antusias latihan'));
+        $this->assertSame('suasana', ArahPemulihan::tema('Suasana hati (mood)'));
+    }
+
+    /** Menyalin kuesioner jadi draft tidak boleh menjatuhkan label ujung skala. */
+    public function test_salinan_draft_membawa_label(): void
+    {
+        $asal = $this->terbitkan();
+        $draft = $asal->duplicateAsDraft();
+
+        $this->assertSame(
+            $asal->questions()->orderBy('order')->pluck('label_max')->all(),
+            $draft->questions()->orderBy('order')->pluck('label_max')->all(),
+        );
     }
 
     /**

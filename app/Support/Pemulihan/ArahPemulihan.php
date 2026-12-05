@@ -160,6 +160,22 @@ final class ArahPemulihan
                 $alasanJawaban($makan).'.');
         }
 
+        /*
+         * --- Kesehatan ---
+         *
+         * Butir "Kesehatan" pada Tabel 2.3 berjalan dari "Sakit berat" ke
+         * "Sangat sehat". Tanpa tema sendiri ia jatuh ke keranjang 'lain' dan
+         * memperoleh saran umum "bicarakan dengan pelatih" bertema mental,
+         * padahal atlet yang melaporkan dirinya sakit adalah hal paling medis
+         * di seluruh kuesioner. Tingkat 2, setara nadi tinggi dan kelelahan.
+         */
+        $kesehatan = $rendah('kesehatan');
+        if ($kesehatan !== []) {
+            $saran[] = self::saran('medis', 2, 'Periksa kondisi kesehatan',
+                'Atlet melaporkan dirinya kurang sehat. Jangan dipaksakan berlatih berat; pastikan istirahat dan cairan cukup, dan rujuk ke tenaga medis bila ada demam, nyeri dada, atau sesak.',
+                $alasanJawaban($kesehatan).'.');
+        }
+
         // --- Mental: stres, suasana hati, semangat digabung jadi satu saran ---
         $mental = [...$rendah('stres'), ...$rendah('suasana'), ...$rendah('semangat')];
         if ($mental !== []) {
@@ -220,6 +236,7 @@ final class ArahPemulihan
             str_contains($t, 'suasana') || str_contains($t, 'mood') => 'suasana',
             str_contains($t, 'semangat') || str_contains($t, 'motivasi') => 'semangat',
             str_contains($t, 'makan') || str_contains($t, 'nafsu') => 'makan',
+            str_contains($t, 'sehat') || str_contains($t, 'sakit') => 'kesehatan',
             default => 'lain',
         };
     }
