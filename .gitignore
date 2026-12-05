@@ -44,3 +44,6 @@ Thumbs.db
 
 # Ruang kerja subagent-driven-development (scratch, jangan di-commit)
 /.superpowers/
+
+# Rekaman demo dan tutorial: ratusan MB, disimpan di luar repo
+docs/*.mp4
