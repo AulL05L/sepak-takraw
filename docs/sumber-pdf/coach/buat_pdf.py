@@ -272,8 +272,8 @@ c.append(Paragraph('Setiap pagi sebelum latihan, atlet menjawab tujuh pertanyaan
 img_hp = Image(os.path.join(ASET, 'hp-readiness.png'))
 img_hp.drawWidth, img_hp.drawHeight = 62 * mm, 62 * mm * img_hp.imageHeight / img_hp.imageWidth
 poin_hp = [Paragraph('Yang ditanyakan', s_h2)] + [butir(x) for x in [
-    'Kualitas tidur semalam', 'Nyeri otot hari ini', 'Tingkat kelelahan', 'Tingkat stres', 'Semangat untuk berlatih',
-    'Suasana hati', 'Nafsu makan']] + [Spacer(1, 6), Paragraph('Tambahan yang boleh dilewati', s_h2),
+    'Kualitas tidur', 'Kelelahan', 'Nyeri otot', 'Stres', 'Motivasi dan antusias latihan',
+    'Kesehatan', 'Suasana hati (mood)']] + [Spacer(1, 6), Paragraph('Tambahan yang boleh dilewati', s_h2),
     butir('Denyut nadi istirahat dan lama tidur.'),
     butir('Keluhan fisik beserta catatannya. Catatan keluhan <b>hanya dibaca pelatih fisik</b>.'),
     Spacer(1, 6), Paragraph('Setelah disimpan, status atlet langsung muncul di layar pelatih.', s_isi)]
