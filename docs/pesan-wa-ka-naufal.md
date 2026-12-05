@@ -20,30 +20,62 @@ meneruskan ke pelatih kalau perlu.
 
 ---
 
-## B. Minta data atlet (kirim bareng file Excelnya)
+## B. Minta data atlet
+
+Jangan buka dengan "Excel-nya kurang lengkap". Itu file kerja pelatih, dan
+Ka Naufal kemungkinan hanya menerima; menunjuk kekurangannya di pesan pertama
+membuat orang membela diri, bukan menjawab.
+
+Minta yang paling sedikit dulu: **nama 11 atlet subjek penelitian, dan email
+mereka.** Email memang tidak pernah ada di Excel mana pun, jadi memintanya
+bukan menyalahkan siapa pun. Profil selebihnya (L/P, tanggal lahir, posisi,
+tinggi) kemungkinan besar sudah ada: 13 baris Excel profilnya lengkap,
+sementara subjeknya 11 orang, jadi besar kemungkinan 11 nama itu jatuh di
+baris-baris yang sudah lengkap. Kalau ternyata ada yang jatuh di baris bolong,
+tanyakan nanti dan hanya untuk orang itu saja.
+
+Formulir Excel `permintaan-data-atlet.xlsx` dipakai sebagai cadangan: kalau
+dia justru lebih suka mengisi tabel sekalian, kirim file itu.
 
 **Pesan 1**
 
 > ka, sekalian mau minta tolong 🙏 aplikasinya udah siap diisi data atlet yang
-> asli nih ka. Tapi aku nggak mau ambil sendiri dari file Excel biomotornya,
-> soalnya pas aku cek, sebagian barisnya belum lengkap — ada yang cuma ada
-> namanya aja, belum ada posisi atau tanggal lahirnya. Di situ juga nggak ada
-> kode atletnya, jadi aku nggak bisa mastiin baris mana punya siapa.
-
-**Pesan 2** *(lampirkan file Excelnya di sini)*
-
-> Ini filenya ya ka. Yang diisi cuma kotak kuningnya aja: nama, L/P, tanggal
-> lahir, posisi, tinggi badan, sama email tiap atlet.
+> asli nih ka.
 >
-> Kalau ada yang belum pasti, dikosongin aja ka terus ditulis di kolom Catatan.
+> Yang aku butuh cuma dua ka:
+> 1. nama 11 atlet yang masuk penelitian
+> 2. email masing-masing
+>
+> Emailnya buat bikinin akun ka, soalnya tiap atlet nanti login sendiri buat
+> isi kesiapan pagi. Boleh email pribadi mereka, atau kalau lebih gampang
+> dibuatin aja yang khusus buat aplikasi ini 😊
+
+**Pesan 2**
+
+> Buat data lainnya kayak L/P, tanggal lahir, posisi, sama tinggi badan, aku
+> ambil dari Excel biomotor yang kemarin aja ya ka. Nanti kalau ada yang belum
+> kecatat di situ, aku tanyain lagi ke kakak 🙏
+
+**Pesan 3** *(kirim setelah dia kasih nama-namanya)*
+
+> Makasih ka 🙏 oh iya satu lagi, tiap atlet nanti dapet kode tetap di sistem
+> (A01, A02, dst) yang kepakai selamanya buat nandain datanya.
+>
+> Urutannya mau ngikut yang mana ka? Ikut urutan baris di Excel, atau urut
+> abjad nama aja?
+
+**Kalau dia malah minta dikirimi formulir**
+
+> Siap ka, ini aku kirim filenya. Yang diisi cuma kotak kuningnya aja, dan
+> kalau ada yang belum pasti dikosongin aja terus ditulis di kolom Catatan.
 > Mendingan kosong daripada dikira-kira, soalnya kalau salah malah repot
 > benerinnya nanti 🙏
 
-**Pesan 3**
+**Kalau nanti ketahuan ada atlet yang datanya belum lengkap di Excel**
 
-> Oiya di lembar terakhir ada 3 pertanyaan singkat ka. Yang paling penting yang
-> nomor 1: berapa atlet yang mau dimasukin ke sistem? Soalnya di proposal
-> tertulis 11 atlet, tapi di Excel biomotor ada 25 baris 😊
+> ka, dari 11 nama tadi ada [n] orang yang di Excel biomotor belum kecatat
+> [tanggal lahir / posisi / tingginya]. Kalau kakak ada datanya boleh tolong
+> kirim ya ka, kalau belum ada juga nggak apa-apa, nanti aku kosongin dulu 🙏
 
 ---
 
