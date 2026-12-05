@@ -12,6 +12,36 @@ GAYA = """document.addEventListener('DOMContentLoaded', () => { const s = docume
   s.textContent = '.sp-masuk-dev{display:none!important}'; document.head.appendChild(s); });"""
 PERAN = {'Atlet': 'atlet', 'Pelatih Fisik': 'pelatih_fisik', 'Pelatih Teknik': 'pelatih_teknik'}
 
+PHP = 'C:/laragon/bin/php/php-8.3.30-Win32-vs16-x64/php.exe'
+AKAR = 'C:/laragon/www/sepak-takraw'
+LINGKUNGAN = {**os.environ, 'DB_DATABASE': 'C:/laragon/www/sepak-takraw/database/video.sqlite'}
+
+
+def tinker(kode, **kw):
+    return subprocess.run([PHP, 'artisan', 'tinker', '--execute', kode],
+                          cwd=AKAR, env=LINGKUNGAN, check=True, **kw)
+
+
+# Skrip ini diakhiri dengan menghapus isian kesiapan A01 hari ini, supaya
+# formulir kesiapan terpotret dalam keadaan kosong. Akibatnya kartu "Arah
+# pemulihan" di /saya ikut hilang, dan run berikutnya berhenti menunggu
+# .sp-arah. Maka isian itu dipulihkan dulu di awal tiap run, supaya skrip
+# bisa dijalankan berulang tanpa seed ulang.
+def pulihkan_isian_a01():
+    tinker(
+        "$a = App\Models\Athlete::where('code','A01')->first();"
+        "$q = App\Models\ReadinessQuestionnaire::active();"
+        "if ($a && $q && ! App\Actions\Readiness\RecordReadinessEntry::sudahAdaHariIni($a)) {"
+        "  $jawab = $q->questions->mapWithKeys(fn ($p) => [$p->id => 4])->all();"
+        "  app(App\Actions\Readiness\RecordReadinessEntry::class)"
+        "    ->handle($a, $q, $jawab, false, null, $a->user, 58, 450);"
+        "}",
+        capture_output=True,
+    )
+
+
+pulihkan_isian_a01()
+
 
 def masuk(pg, peran):
     pg.context.clear_cookies()
@@ -80,10 +110,10 @@ with sync_playwright() as p:
     potret(pg, 'teknik-latihan', '/latihan', 900)
 
     # Formulir kesiapan kosong: hapus isian hari ini milik A01 di basis data demo.
-    subprocess.run([r'C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe', 'artisan', 'tinker', '--execute',
-                    "$a=App\\Models\\Athlete::where('code','A01')->first(); App\\Models\\ReadinessEntry::where('athlete_id',$a->id)->whereDate('entry_date', now('Asia/Jakarta')->toDateString())->delete();"],
-                   cwd=r'C:\laragon\www\sepak-takraw', env={**os.environ, 'DB_DATABASE': 'C:/laragon/www/sepak-takraw/database/video.sqlite'},
-                   check=True, capture_output=True)
+    tinker("$a=App\Models\Athlete::where('code','A01')->first();"
+           " App\Models\ReadinessEntry::where('athlete_id',$a->id)"
+           "->whereDate('entry_date', now('Asia/Jakarta')->toDateString())->delete();",
+           capture_output=True)
     masuk(pg, 'Atlet')
     potret(pg, 'readiness', '/readiness', 1000)
 
