@@ -50,6 +50,17 @@
         Untuk Sprint 20 m dan T Test, waktu yang lebih cepat memberi persen lebih tinggi.
     </p>
 
+    {{--
+        Cara membaca tiga kartu ringkas. Paragraf sp-bantuan berturut-turut di
+        bawah judul masuk ke pop-up ⓘ yang sama (lihat sepakSiapkanPopover di
+        app.js), jadi keterangan yang sama untuk tiap sesi tidak ikut memenuhi
+        kartunya. Angka yang berubah tiap sesi tetap tercetak di kartu.
+    --}}
+    <p class="sp-bantuan sp-bantuan-lebar">
+        <strong>Rerata tim:</strong> dua garis putih pada bar menandai {{ $ambangK }}% dan {{ $ambangH }}%.
+        <strong>Di atas target:</strong> atlet dengan rerata 100% atau lebih dari target (benchmark).
+        <strong>Perlu dicek:</strong> diurutkan dari yang paling banyak di bawah {{ $ambangK }}%.
+    </p>
 
     @if ($konteks->sesiTersedia === [])
         <p class="sp-pesan mt-6">Belum ada sesi tes.</p>
@@ -95,7 +106,6 @@
                         @if ($kartu['jumlah_baris'] > $kartu['jumlah_atlet'])
                             {{ $kartu['jumlah_baris'] - $kartu['jumlah_atlet'] }} atlet belum punya data.
                         @endif
-                        Garis putih: {{ $ambangK }}% dan {{ $ambangH }}%.
                     </p>
                 @else
                     <strong class="sp-kartu-ringkas-nilai">belum ada data</strong>
@@ -110,7 +120,6 @@
                         <span class="sp-bar-ambang-isi" data-warna="hijau"
                               style="width: {{ round($kartu['di_atas'] / max(1, $kartu['jumlah_atlet']) * 100, 1) }}%"></span>
                     </div>
-                    <p class="sp-kartu-ringkas-sub">Atlet dengan rerata 100% atau lebih dari target (benchmark).</p>
                 @else
                     <strong class="sp-kartu-ringkas-nilai">belum ada data</strong>
                 @endif
@@ -133,7 +142,6 @@
                         @endforeach
                     </ol>
                     <p class="sp-kartu-ringkas-sub">
-                        Diurutkan dari yang paling banyak di bawah {{ $ambangK }}%.
                         {{ $kartu['sel_merah'] }} dari {{ $kartu['nilai_terisi'] }} hasil tes tim di bawah {{ $ambangK }}%.
                     </p>
                 @endif
