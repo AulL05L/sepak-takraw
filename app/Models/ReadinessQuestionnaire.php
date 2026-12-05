@@ -158,6 +158,9 @@ class ReadinessQuestionnaire extends Model
                     'text' => $question['text'],
                     'scale_min' => $question['scale_min'],
                     'scale_max' => $question['scale_max'],
+                    // Label boleh kosong: kuesioner buatan pelatih tidak wajib memakainya.
+                    'label_min' => blank($question['label_min'] ?? null) ? null : $question['label_min'],
+                    'label_max' => blank($question['label_max'] ?? null) ? null : $question['label_max'],
                     'higher_is_better' => (bool) $question['higher_is_better'],
                 ]);
             }

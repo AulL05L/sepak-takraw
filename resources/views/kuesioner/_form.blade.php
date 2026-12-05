@@ -19,11 +19,13 @@
         'text' => $q->text,
         'scale_min' => $q->scale_min,
         'scale_max' => $q->scale_max,
+        'label_min' => $q->label_min ?? '',
+        'label_max' => $q->label_max ?? '',
         'higher_is_better' => $q->higher_is_better ? 1 : 0,
     ])->all() ?? []);
 
     // Selalu sediakan beberapa blok kosong supaya pelatih bisa menambah tanpa JavaScript.
-    $rows = array_pad($rows, count($rows) + 3, ['text' => '', 'scale_min' => 1, 'scale_max' => 5, 'higher_is_better' => 1]);
+    $rows = array_pad($rows, count($rows) + 3, ['text' => '', 'scale_min' => 1, 'scale_max' => 5, 'label_min' => '', 'label_max' => '', 'higher_is_better' => 1]);
 @endphp
 
 <section class="sp-kartu">
@@ -49,6 +51,18 @@
                 <label for="q{{ $i }}-max" class="sp-label-isian">Tertinggi</label>
                 <input id="q{{ $i }}-max" type="number" name="questions[{{ $i }}][scale_max]"
                        min="1" max="10" value="{{ $row['scale_max'] }}">
+            </div>
+
+            <div>
+                <label for="q{{ $i }}-label-min" class="sp-label-isian">Arti nilai terendah</label>
+                <input id="q{{ $i }}-label-min" type="text" name="questions[{{ $i }}][label_min]"
+                       maxlength="60" value="{{ $row['label_min'] }}" placeholder="misalnya Sangat nyeri">
+            </div>
+
+            <div>
+                <label for="q{{ $i }}-label-max" class="sp-label-isian">Arti nilai tertinggi</label>
+                <input id="q{{ $i }}-label-max" type="text" name="questions[{{ $i }}][label_max]"
+                       maxlength="60" value="{{ $row['label_max'] }}" placeholder="misalnya Tidak nyeri">
             </div>
 
             <div>

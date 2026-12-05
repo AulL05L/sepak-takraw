@@ -57,7 +57,12 @@
                     <tr>
                         <td class="text-redup">{{ $question->order }}</td>
                         <td>{{ $question->text }}</td>
-                        <td>{{ $question->scale_min }}–{{ $question->scale_max }}</td>
+                        <td>
+                            {{ $question->scale_min }}–{{ $question->scale_max }}
+                            @if ($question->label_min || $question->label_max)
+                                <small class="sp-redup">{{ $question->label_min }} → {{ $question->label_max }}</small>
+                            @endif
+                        </td>
                         <td class="text-redup">
                             {{ $question->higher_is_better ? 'Makin tinggi makin baik' : 'Makin tinggi makin buruk' }}
                         </td>

@@ -100,9 +100,14 @@
                                     </div>
                                 @endforeach
                             </div>
+                            {{--
+                                Label kata dipakai bila kuesionernya punya (Tabel 2.3).
+                                Tanpa label, atlet tidak bisa tahu arah skala butir
+                                seperti nyeri otot, dan jawabannya jadi tebakan.
+                            --}}
                             <div class="sp-skala-ujung">
-                                <span>{{ $pertanyaan->scale_min }} = terendah</span>
-                                <span>{{ $pertanyaan->scale_max }} = tertinggi</span>
+                                <span>{{ $pertanyaan->scale_min }} = {{ $pertanyaan->label_min ?? 'terendah' }}</span>
+                                <span>{{ $pertanyaan->scale_max }} = {{ $pertanyaan->label_max ?? 'tertinggi' }}</span>
                             </div>
                         </div>
                     </fieldset>

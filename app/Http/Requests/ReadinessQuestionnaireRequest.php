@@ -52,6 +52,8 @@ class ReadinessQuestionnaireRequest extends FormRequest
             'questions.*.text' => ['required', 'string', 'max:255'],
             'questions.*.scale_min' => ['required', 'integer', 'min:0', 'max:9'],
             'questions.*.scale_max' => ['required', 'integer', 'max:10', 'gt:questions.*.scale_min'],
+            'questions.*.label_min' => ['nullable', 'string', 'max:60'],
+            'questions.*.label_max' => ['nullable', 'string', 'max:60'],
             'questions.*.higher_is_better' => ['required', 'boolean'],
         ];
     }
@@ -68,11 +70,11 @@ class ReadinessQuestionnaireRequest extends FormRequest
     }
 
     /**
-     * @return list<array{text: string, scale_min: int, scale_max: int, higher_is_better: bool}>
+     * @return list<array{text: string, scale_min: int, scale_max: int, label_min: ?string, label_max: ?string, higher_is_better: bool}>
      */
     public function questions(): array
     {
-        /** @var list<array{text: string, scale_min: int, scale_max: int, higher_is_better: bool}> */
+        /** @var list<array{text: string, scale_min: int, scale_max: int, label_min: ?string, label_max: ?string, higher_is_better: bool}> */
         return $this->validated('questions');
     }
 }

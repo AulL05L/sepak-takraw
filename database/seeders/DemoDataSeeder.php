@@ -585,23 +585,37 @@ class DemoDataSeeder extends Seeder
         $aktif->version = ReadinessQuestionnaire::nextVersion();
         $aktif->save();
 
+        /*
+         * Tujuh butir, teks dan label persis Tabel 2.3 pada naskah klien
+         * (Formulir Monitoring Harian Atlet PPLM DKI Jakarta, 2026). Butir
+         * kedelapan formulir asli, sikap terhadap belajar, memang tidak dipakai.
+         *
+         * SELURUHNYA higher_is_better: pada tabel itu nilai 5 selalu kondisi
+         * paling baik, termasuk pada nyeri, kelelahan, dan stres, yang skalanya
+         * ditulis menuju "Tidak nyeri", "Sangat segar", dan "Sangat santai".
+         * Dulu ketiganya di sini berarah terbalik, sehingga atlet yang menjawab
+         * 5 di semua butir, yang menurut tabel berarti kondisi terbaik, hanya
+         * memperoleh skor 3,29 dari 5.
+         */
         $soal = [
-            ['Kualitas tidur semalam', true],
-            ['Nyeri otot hari ini', false],
-            ['Tingkat kelelahan hari ini', false],
-            ['Tingkat stres hari ini', false],
-            ['Semangat untuk berlatih', true],
-            ['Suasana hati hari ini', true],
-            ['Nafsu makan hari ini', true],
+            ['Kualitas tidur', 'Sangat sulit tidur', 'Sangat nyenyak'],
+            ['Kelelahan', 'Sangat lelah', 'Sangat segar'],
+            ['Nyeri otot', 'Sangat nyeri', 'Tidak nyeri'],
+            ['Stres', 'Sangat stres', 'Sangat santai'],
+            ['Motivasi dan antusias latihan', 'Tidak ada', 'Sangat antusias'],
+            ['Kesehatan', 'Sakit berat', 'Sangat sehat'],
+            ['Suasana hati (mood)', 'Sangat buruk', 'Sangat baik'],
         ];
 
-        foreach ($soal as $i => [$teks, $makinTinggiMakinBaik]) {
+        foreach ($soal as $i => [$teks, $labelTerendah, $labelTertinggi]) {
             $aktif->questions()->create([
                 'order' => $i + 1,
                 'text' => $teks,
                 'scale_min' => 1,
                 'scale_max' => 5,
-                'higher_is_better' => $makinTinggiMakinBaik,
+                'label_min' => $labelTerendah,
+                'label_max' => $labelTertinggi,
+                'higher_is_better' => true,
             ]);
         }
 

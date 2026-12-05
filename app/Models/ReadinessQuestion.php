@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['order', 'text', 'scale_min', 'scale_max', 'higher_is_better'])]
+#[Fillable(['order', 'text', 'scale_min', 'scale_max', 'label_min', 'label_max', 'higher_is_better'])]
 class ReadinessQuestion extends Model
 {
     /**
