@@ -493,7 +493,7 @@ class DemoSeederTest extends TestCase
         $this->assertSame(0, Athlete::where('code', 'A25')->count());
     }
 
-    public function test_demo_di_atas_database_seeder_tetap_jalan_dan_usia_pelajar(): void
+    public function test_demo_di_atas_database_seeder_tetap_jalan_dan_usia_mahasiswa(): void
     {
         $this->seed(DatabaseSeeder::class);
         $this->isiData();
@@ -501,12 +501,15 @@ class DemoSeederTest extends TestCase
         $this->assertSame(25, Athlete::count());
         $this->assertSame(24, Athlete::where('is_active', true)->count());
 
-        // Usia pelajar: lahir 2008 sampai 2011, termasuk A01-A13 dari DatabaseSeeder.
+        // PPLM memakai atlet mahasiswa, jadi tidak ada yang di bawah 18 tahun:
+        // lahir 2003 sampai 2007, termasuk A01-A13 dari DatabaseSeeder.
         foreach (Athlete::all() as $atlet) {
             $this->assertTrue(
-                $atlet->birth_date->between(Carbon::parse('2008-01-01'), Carbon::parse('2011-12-31')),
+                $atlet->birth_date->between(Carbon::parse('2003-01-01'), Carbon::parse('2007-12-31')),
                 "{$atlet->code} lahir {$atlet->birth_date->toDateString()}"
             );
+            $this->assertGreaterThanOrEqual(18, $atlet->ageOn(), "{$atlet->code} usianya di bawah 18");
+            $this->assertFalse($atlet->requiresGuardianConsent(), "{$atlet->code} masih dianggap butuh persetujuan wali");
         }
     }
 

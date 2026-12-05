@@ -313,10 +313,12 @@ class DemoDataSeeder extends Seeder
 
             // Profil yang belum diisi dilengkapi dengan angka buatan; profil
             // yang sudah ada tidak diubah.
-            // Skuad pelajar: lahir 2008 sampai 2011. Tanggal lahir contoh dari
-            // DatabaseSeeder (2003 sampai 2007) ikut diganti, karena seluruh
-            // atlet berkode di sini memang data contoh (dijaga tolakBilaBukanDemo).
-            $atlet->birth_date = Carbon::instance(fake()->dateTimeBetween('2008-01-01', '2011-12-31'))->toDateString();
+            // Skuad PPLM: atlet mahasiswa, jadi lahir 2003 sampai 2007 (sekitar
+            // 19 sampai 23 tahun), rentang yang sama dengan DatabaseSeeder dan
+            // AthleteFactory. Tanggal lahir yang sudah ada ikut ditulis ulang,
+            // karena seluruh atlet berkode di sini memang data contoh
+            // (dijaga tolakBilaBukanDemo).
+            $atlet->birth_date = Carbon::instance(fake()->dateTimeBetween('2003-01-01', '2007-12-31'))->toDateString();
 
             if ($atlet->gender === null) {
                 $putra = $nomor <= 8 || ($nomor >= 14 && $nomor <= 18) || $nomor === 25;
