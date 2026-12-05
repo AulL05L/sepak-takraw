@@ -6,7 +6,7 @@
 <section class="sp-kartu mt-8" aria-labelledby="judul-data-atlet" data-bagian="identitas">
     <h2 id="judul-data-atlet" class="sp-kepala-bagian">Data atlet</h2>
 
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div class="sp-kartu-angka">
             <span class="sp-label">Usia</span>
             <span class="sp-nilai">{{ $athlete->ageOn() ?? '—' }}</span>
@@ -21,17 +21,6 @@
             <span class="sp-label">Gender</span>
             <span class="sp-nilai">{{ $athlete->gender ?? '—' }}</span>
             <span class="sp-sub">{{ $athlete->gender === 'P' ? 'putri' : ($athlete->gender === 'L' ? 'putra' : 'belum diisi') }}</span>
-        </div>
-        <div class="sp-kartu-angka" data-keadaan="{{ $athlete->requiresGuardianConsent() && ! $athlete->consent?->guardian_consent ? 'perhatian' : 'aman' }}">
-            <span class="sp-label">Persetujuan wali</span>
-            <span class="sp-nilai">
-                @if ($athlete->requiresGuardianConsent())
-                    {{ $athlete->consent?->guardian_consent ? 'Ada' : 'Belum' }}
-                @else
-                    Tidak wajib
-                @endif
-            </span>
-            <span class="sp-sub">{{ $athlete->requiresGuardianConsent() ? 'di bawah 18 tahun' : '18 tahun atau lebih' }}</span>
         </div>
     </div>
 
