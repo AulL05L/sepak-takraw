@@ -703,20 +703,32 @@ class DemoDataSeeder extends Seeder
      */
     private function latihan(Collection $atlet, Carbon $hariIni): void
     {
-        $jenis = [['fisik', 7.0, 90], ['teknik', 5.0, 120], ['taktik', 5.5, 105], ['fisik', 7.5, 90], ['teknik', 5.0, 120], ['uji coba', 8.0, 90]];
+        // Pola mingguan berat-sedang-ringan, seperti program sungguhan. Pola lama
+        // memberi beban hampir sama tiap hari (600 sampai 700 AU), sehingga
+        // monotony 7 hari selalu di atas 2,0 dan semua atlet mendapat saran
+        // "Variasikan beban latihan". Dengan pola ini monotony sekitar 1,5
+        // sampai 1,8. Kunci = hari ISO (1 Senin ... 6 Sabtu).
+        $jenis = [
+            1 => ['fisik', 7.5, 100],
+            2 => ['teknik', 5.0, 90],
+            3 => ['pemulihan', 3.0, 45],
+            4 => ['fisik', 7.0, 100],
+            5 => ['taktik', 5.0, 90],
+            6 => ['uji coba', 8.0, 90],
+        ];
         $tingkatAtlet = $atlet->map(fn () => $this->normal(0.9));
-        $urut = 0;
 
         for ($selisih = self::HARI_LATIHAN - 1; $selisih >= 0; $selisih--) {
             $tanggal = $hariIni->copy()->subDays($selisih);
 
             // Minggu istirahat, kecuali hari ini: dasbor harus punya sesi dan beban
-            // pada hari apa pun seeder dijalankan, termasuk hari Minggu.
+            // pada hari apa pun seeder dijalankan. Sesi Minggu dibuat sangat ringan
+            // supaya pekan itu tetap punya satu hari hampir tanpa beban.
             if ($tanggal->isSunday() && $selisih !== 0) {
                 continue;
             }
 
-            [$label, $berat, $menit] = $jenis[$urut++ % count($jenis)];
+            [$label, $berat, $menit] = $jenis[$tanggal->dayOfWeekIso] ?? ['pemulihan', 2.0, 30];
 
             $sesi = TrainingSession::query()->create([
                 'session_date' => $tanggal->toDateString(),

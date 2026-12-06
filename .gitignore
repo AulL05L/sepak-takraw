@@ -51,3 +51,6 @@ docs/*.mp4
 # Tangkapan layar sumber PDF pelatih: ~10 MB, bisa ditembak ulang dengan ambil2.py
 docs/sumber-pdf/coach/aset/
 docs/sumber-pdf/shots/
+
+# Paket demo laptop (zip sekitar 50 MB): berkas hasil, tidak masuk repo
+docs/*.zip
