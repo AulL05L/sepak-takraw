@@ -10,6 +10,7 @@ use App\Enums\Role;
 use App\Models\Anthropometric;
 use App\Models\Athlete;
 use App\Models\Competition;
+use App\Models\ProcessTiming;
 use App\Models\ReadinessAnswer;
 use App\Models\ReadinessEntry;
 use App\Models\ReadinessQuestion;
@@ -271,6 +272,7 @@ class DemoDataSeeder extends Seeder
             $this->targetKekuatan();
             $this->periodisasi($hariIni);
             $this->keputusanPelatih($akun['pelatihFisik'], $hariIni);
+            $this->waktuProses($akun['pelatihFisik'], $hariIni);
 
             Setting::put(self::PENANDA, $hariIni->toDateString());
         });
@@ -393,6 +395,30 @@ class DemoDataSeeder extends Seeder
                     },
                     'catatan' => fake()->randomElement($catatan),
                     'user_id' => $pelatih->id,
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Catatan waktu proses contoh untuk layar Uji efektivitas: rentang waktu
+     * yang wajar untuk mengisi formulir di HP dan menyusun laporan.
+     */
+    private function waktuProses(User $pelatih, Carbon $hariIni): void
+    {
+        $rentang = [
+            'isi_kesiapan' => [35, 95, 120],
+            'isi_sesi_latihan' => [150, 420, 30],
+            'isi_hasil_tes' => [90, 240, 40],
+            'buat_laporan' => [0.4, 2.5, 25],
+        ];
+        foreach ($rentang as $jenis => [$min, $maks, $n]) {
+            for ($i = 0; $i < $n; $i++) {
+                ProcessTiming::query()->create([
+                    'jenis' => $jenis,
+                    'durasi_detik' => round(fake()->randomFloat(2, $min, $maks), 2),
+                    'user_id' => $pelatih->id,
+                    'created_at' => $hariIni->copy()->subDays(fake()->numberBetween(0, 27))->setTime(7, 0),
                 ]);
             }
         }

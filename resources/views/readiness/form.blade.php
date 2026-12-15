@@ -74,7 +74,7 @@
             </section>
         @endif
     @else
-        <form method="POST" action="{{ $untukAtlet ? '/readiness/atlet/'.$untukAtlet->id : '/readiness' }}" class="mt-6 grid gap-4">
+        <form method="POST" action="{{ $untukAtlet ? '/readiness/atlet/'.$untukAtlet->id : '/readiness' }}" class="mt-6 grid gap-4" data-catat-waktu>
             @csrf
 
             <section class="sp-kartu">

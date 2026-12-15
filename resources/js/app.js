@@ -1007,3 +1007,18 @@ function sepakSiapkanFakta(akar) {
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-fakta]').forEach(sepakSiapkanFakta);
 });
+
+/*
+ * Uji efektivitas: formulir bertanda data-catat-waktu membawa saat halaman
+ * dibuka, supaya server bisa mencatat berapa detik pengisiannya.
+ */
+document.addEventListener('DOMContentLoaded', () => {
+    const mulai = String(Date.now());
+    document.querySelectorAll('form[data-catat-waktu]').forEach((f) => {
+        const isian = document.createElement('input');
+        isian.type = 'hidden';
+        isian.name = 'waktu_mulai';
+        isian.value = mulai;
+        f.appendChild(isian);
+    });
+});

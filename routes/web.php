@@ -18,6 +18,7 @@ use App\Http\Controllers\Dashboard\StrengthTargetController;
 use App\Http\Controllers\Dashboard\TeamSummaryController;
 use App\Http\Controllers\Dashboard\TodayController;
 use App\Http\Controllers\Dev\QuickLoginController;
+use App\Http\Controllers\EfektivitasController;
 use App\Http\Controllers\LaporanAtletController;
 use App\Http\Controllers\LaporanTimController;
 use App\Http\Controllers\PeriodisasiController;
@@ -65,6 +66,8 @@ Route::middleware(['auth', 'peran.aktif'])->group(function () {
         Route::view('/beranda', 'beranda')->name('beranda');
         // Kalender periodisasi per cabor: fase latihan dan hari pertandingan.
         Route::get('/periodisasi', [PeriodisasiController::class, 'index'])->name('periodisasi.index');
+        Route::get('/efektivitas', [EfektivitasController::class, 'show'])->name('efektivitas');
+        Route::put('/efektivitas', [EfektivitasController::class, 'update'])->name('efektivitas.update');
         Route::get('/pengaturan/ambang', [AmbangController::class, 'show'])->name('ambang');
         Route::put('/pengaturan/ambang', [AmbangController::class, 'update'])->name('ambang.update');
         Route::get('/periodisasi/fase/{fase}', [PeriodisasiController::class, 'showFase'])->name('periodisasi.fase.show');
@@ -107,10 +110,10 @@ Route::middleware(['auth', 'peran.aktif'])->group(function () {
         // Detail: readiness 14 hari, beban, dan grafik tes. Dua segmen, jadi tidak bentrok dengan /atlet/{athlete}.
         Route::get('/atlet/{athlete}/detail', AthleteDetailController::class)->name('athletes.detail');
         // Laporan cetak (PDF lewat dialog cetak) per atlet dan per tim; Excel audit hanya untuk tim.
-        Route::get('/atlet/{athlete}/laporan', [LaporanAtletController::class, 'show'])->name('laporan.atlet');
-        Route::get('/atlet/{athlete}/laporan/kesiapan', [LaporanAtletController::class, 'kesiapan'])->name('laporan.atlet.kesiapan');
-        Route::get('/laporan', [LaporanTimController::class, 'show'])->name('laporan.tim')->middleware('satu.cabor:laporan_tim');
-        Route::get('/laporan/kesiapan', [LaporanTimController::class, 'kesiapan'])->name('laporan.tim.kesiapan')->middleware('satu.cabor:laporan_kesiapan_tim');
+        Route::get('/atlet/{athlete}/laporan', [LaporanAtletController::class, 'show'])->name('laporan.atlet')->middleware('catat.waktu:buat_laporan');
+        Route::get('/atlet/{athlete}/laporan/kesiapan', [LaporanAtletController::class, 'kesiapan'])->name('laporan.atlet.kesiapan')->middleware('catat.waktu:buat_laporan');
+        Route::get('/laporan', [LaporanTimController::class, 'show'])->name('laporan.tim')->middleware('satu.cabor:laporan_tim')->middleware('catat.waktu:buat_laporan');
+        Route::get('/laporan/kesiapan', [LaporanTimController::class, 'kesiapan'])->name('laporan.tim.kesiapan')->middleware('satu.cabor:laporan_kesiapan_tim')->middleware('catat.waktu:buat_laporan');
         Route::get('/laporan/excel', [LaporanTimController::class, 'excel'])->name('laporan.tim.excel')->middleware('satu.cabor:Excel_Biomotor');
         Route::get('/atlet/{athlete}/edit', [AthleteController::class, 'edit'])->name('athletes.edit');
         Route::put('/atlet/{athlete}', [AthleteController::class, 'update'])->name('athletes.update');
@@ -143,22 +146,22 @@ Route::middleware(['auth', 'peran.aktif'])->group(function () {
 
         // Atlet mengisi readiness harian untuk dirinya sendiri (P4).
         Route::get('/readiness', [ReadinessController::class, 'create'])->name('readiness.create');
-        Route::post('/readiness', [ReadinessController::class, 'store'])->name('readiness.store');
+        Route::post('/readiness', [ReadinessController::class, 'store'])->name('readiness.store')->middleware('catat.waktu:isi_kesiapan');
 
         // Pelatih fisik mengisi atas nama atlet yang tidak punya ponsel (P4).
         Route::get('/readiness/atlet/{athlete}', [ReadinessOnBehalfController::class, 'create'])
             ->name('readiness.on-behalf.create');
         Route::post('/readiness/atlet/{athlete}', [ReadinessOnBehalfController::class, 'store'])
-            ->name('readiness.on-behalf.store');
+            ->name('readiness.on-behalf.store')->middleware('catat.waktu:isi_kesiapan');
 
         // Sesi latihan, kehadiran, dan RPE (P5). Parameter {latihan} supaya tidak
         // bentrok dengan "session" milik Laravel.
         Route::get('/latihan', [TrainingSessionController::class, 'index'])->name('latihan.index');
         Route::get('/latihan/create', [TrainingSessionController::class, 'create'])->name('latihan.create');
-        Route::post('/latihan', [TrainingSessionController::class, 'store'])->name('latihan.store');
+        Route::post('/latihan', [TrainingSessionController::class, 'store'])->name('latihan.store')->middleware('catat.waktu:isi_sesi_latihan');
         Route::get('/latihan/{latihan}', [TrainingSessionController::class, 'show'])->name('latihan.show');
         Route::get('/latihan/{latihan}/edit', [TrainingSessionController::class, 'edit'])->name('latihan.edit');
-        Route::put('/latihan/{latihan}', [TrainingSessionController::class, 'update'])->name('latihan.update');
+        Route::put('/latihan/{latihan}', [TrainingSessionController::class, 'update'])->name('latihan.update')->middleware('catat.waktu:isi_sesi_latihan');
         // Atlet mengisi RPE barisnya sendiri; hanya rpe yang bisa diubah dari rute ini.
         Route::put('/latihan/{latihan}/partisipasi/{partisipasi}', [TrainingSessionController::class, 'updateRpe'])
             ->name('latihan.rpe');
@@ -179,7 +182,7 @@ Route::middleware(['auth', 'peran.aktif'])->group(function () {
 
         // Hasil tes fisik per atlet pada satu sesi tes (P3).
         Route::get('/tes/{tes}/atlet/{athlete}', [TestResultController::class, 'show'])->name('tes.hasil.show');
-        Route::post('/tes/{tes}/atlet/{athlete}', [TestResultController::class, 'store'])->name('tes.hasil.store');
+        Route::post('/tes/{tes}/atlet/{athlete}', [TestResultController::class, 'store'])->name('tes.hasil.store')->middleware('catat.waktu:isi_hasil_tes');
 
         // Seri readiness satu atlet sebagai JSON; bentuknya mengikuti Policy (D-1).
         Route::get('/api/readiness/atlet/{athlete}/series', ReadinessSeriesController::class)

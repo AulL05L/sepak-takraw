@@ -42,7 +42,7 @@
     @if ($dasbor !== null)
         @include('tes._dasbor-hasil')
     @else
-        <form method="POST" action="/tes/{{ $sesi->id }}/atlet/{{ $atlet->id }}" class="mt-5 grid gap-4">
+        <form method="POST" action="/tes/{{ $sesi->id }}/atlet/{{ $atlet->id }}" class="mt-5 grid gap-4" data-catat-waktu>
             @csrf
 
         {{-- Satu grid untuk semua item; nama kelompok ditulis kecil di tiap ubin, jadi

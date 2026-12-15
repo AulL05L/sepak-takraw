@@ -12,7 +12,7 @@
     </div>
 @endif
 
-<form method="POST" action="{{ $aksi }}" class="mt-6 grid gap-4">
+<form method="POST" action="{{ $aksi }}" class="mt-6 grid gap-4" data-catat-waktu>
     @csrf
     @if ($sesi->exists)
         @method('PUT')

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CatatWaktuProses;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\PastikanPeranAktif;
 use App\Http\Middleware\PastikanSatuCabor;
@@ -40,6 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'password.changed' => EnsurePasswordChanged::class,
             'peran.aktif' => PastikanPeranAktif::class,
             'satu.cabor' => PastikanSatuCabor::class,
+            'catat.waktu' => CatatWaktuProses::class,
         ]);
 
         $middleware->redirectGuestsTo('/login');

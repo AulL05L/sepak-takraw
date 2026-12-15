@@ -2040,6 +2040,14 @@
         --ikon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='7' width='17' height='10' rx='2'/%3E%3Cpath d='M22 11v2'/%3E%3Cpath d='m11 9-2 3h3l-2 3'/%3E%3C/svg%3E");
     }
 
+    .sp-nav-item[data-ikon='ambang']::before {
+        --ikon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h10'/%3E%3Cpath d='M18 6h2'/%3E%3Ccircle cx='16' cy='6' r='2'/%3E%3Cpath d='M4 12h4'/%3E%3Cpath d='M12 12h8'/%3E%3Ccircle cx='10' cy='12' r='2'/%3E%3Cpath d='M4 18h12'/%3E%3Ccircle cx='18' cy='18' r='2'/%3E%3C/svg%3E");
+    }
+
+    .sp-nav-item[data-ikon='uji-efektivitas']::before {
+        --ikon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='13' r='8'/%3E%3Cpath d='M12 9v4l2.5 2'/%3E%3Cpath d='M9.5 2h5'/%3E%3C/svg%3E");
+    }
+
     .sp-nav-item[data-ikon='dasar-ilmiah']::before {
         --ikon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5z'/%3E%3Cpath d='M12 6v14'/%3E%3C/svg%3E");
     }
@@ -6920,6 +6928,52 @@
     .sp-keputusan-tombol .sp-tombol[aria-pressed='true'] {
         border-color: var(--color-aksen);
         background: var(--color-aksen-latar);
+    }
+
+    .sp-efektif-manual {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .sp-efektif-manual input {
+        width: 6rem;
+    }
+
+    .sp-ambang-grid {
+        display: grid;
+        gap: 14px;
+        grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+    }
+
+    .sp-ambang {
+        display: grid;
+        gap: 4px;
+    }
+
+    .sp-ambang-isian {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .sp-ambang-isian input {
+        width: 8rem;
+    }
+
+    .sp-ambang-setuju {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .sp-ambang-setuju input[type='checkbox'] {
+        width: 22px;
+        height: 22px;
+        flex: none;
+        margin-top: 1px;
     }
 
     /* ---- Taper ---- */
