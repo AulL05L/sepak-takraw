@@ -7,7 +7,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Athlete;
 use App\Models\ReadinessEntry;
 use App\Support\Cabor\Cabor;
-use App\Support\Load\LoadCalculator;
 use App\Support\Pemulihan\ArahPemulihan;
 use App\Support\Pemulihan\SinyalPemulihan;
 use Illuminate\View\View;
@@ -26,8 +25,6 @@ class RecoveryController extends Controller
 {
     public const JENDELA_HARI = 14;
 
-    private const JENDELA_BEBAN = 7;
-
     /** Bagian skuad yang perlu dikurangi atau dipulihkan sebelum ada saran tingkat tim. */
     public const AMBANG_TIM = 0.3;
 
@@ -45,7 +42,6 @@ class RecoveryController extends Controller
         $id = $atlet->modelKeys();
 
         $sinyal = new SinyalPemulihan($id, $awal, $hariIni);
-        $beban = LoadCalculator::dailyLoadsForMany($id, $awal->copy()->subDays(self::JENDELA_BEBAN - 1), $hariIni);
         $bolehKeluhan = $atlet->mapWithKeys(
             fn (Athlete $a): array => [$a->id => $pengguna->can('viewComplaints', [ReadinessEntry::class, $a])],
         );
@@ -54,19 +50,9 @@ class RecoveryController extends Controller
         $hariIniArah = [];
         for ($t = $awal->copy(); $t->lte($hariIni); $t->addDay()) {
             $tanggal = $t->toDateString();
-            $total7 = [];
-            foreach ($id as $i) {
-                $total7[$i] = 0;
-                for ($k = 0; $k < self::JENDELA_BEBAN; $k++) {
-                    $total7[$i] += $beban[$i][$t->copy()->subDays($k)->toDateString()] ?? 0;
-                }
-            }
-            $rataTim = $total7 === [] ? 0 : array_sum($total7) / count($total7);
-
             $hitung = array_fill_keys(self::URUTAN_ARAH, 0);
             foreach ($atlet as $a) {
-                $arah = $sinyal->arah($a->id, $t, $bolehKeluhan[$a->id],
-                    $rataTim > 0 ? ($total7[$a->id] - $rataTim) / $rataTim * 100 : null);
+                $arah = $sinyal->arah($a->id, $t, $bolehKeluhan[$a->id]);
                 $hitung[$arah['arah'] ?? 'belum_isi']++;
                 if ($tanggal === $hariIni->toDateString()) {
                     $hariIniArah[$a->id] = $arah;

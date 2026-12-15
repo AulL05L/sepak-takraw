@@ -538,7 +538,9 @@ class AthleteDetailTest extends TestCase
         // Naik dari 25 ke 28 pada 15 Desember 2026: SinyalPemulihan membaca cabor
         // atlet, fase periodisasi, dan pertandingan untuk saran modalitas. Tiga
         // query tetap.
-        $this->assertLessThanOrEqual(28, $dasar);
+        // Naik ke 29 pada 16 Desember 2026: rekan satu cabor dimuat untuk
+        // pembanding beban tim, supaya saran sama di semua layar.
+        $this->assertLessThanOrEqual(29, $dasar);
     }
 
     // ---- Radar terhadap benchmark (spesifikasi 10.2) ----

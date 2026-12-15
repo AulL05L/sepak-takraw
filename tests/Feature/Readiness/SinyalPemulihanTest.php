@@ -178,4 +178,25 @@ class SinyalPemulihanTest extends TestCase
         // Pengukuran 10 Desember belum terjadi pada 30 November.
         $this->assertSame(62.5, $s['beratKg']);
     }
+
+    public function test_beban_dibanding_rekan_satu_cabor_tanpa_bergantung_daftar_yang_dimuat(): void
+    {
+        // Dua atlet takraw berbeban 600 dan 300, satu atlet silat berbeban 3000.
+        $a = Athlete::factory()->create(['sport' => 'sepak_takraw', 'is_active' => true]);
+        $b = Athlete::factory()->create(['sport' => 'sepak_takraw', 'is_active' => true]);
+        $c = Athlete::factory()->create(['sport' => 'pencak_silat', 'position' => 'seni', 'is_active' => true]);
+        $sesi = TrainingSession::factory()->create(['session_date' => '2026-11-29', 'duration_minutes' => 100]);
+        foreach ([[$a, 6], [$b, 3], [$c, 10]] as [$atlet, $rpe]) {
+            SessionParticipation::factory()->create(['training_session_id' => $sesi->id, 'athlete_id' => $atlet->id, 'attendance' => Attendance::Hadir, 'rpe' => $rpe]);
+        }
+        $sesi2 = TrainingSession::factory()->create(['session_date' => '2026-11-28', 'duration_minutes' => 200]);
+        SessionParticipation::factory()->create(['training_session_id' => $sesi2->id, 'athlete_id' => $c->id, 'attendance' => Attendance::Hadir, 'rpe' => 10]);
+
+        // Rata-rata takraw 450: A 33% di atas, apa pun daftar atlet yang dimuat.
+        $sendiri = (new SinyalPemulihan([$a->id], $this->hari, $this->hari))->bebanVsTim($a->id, $this->hari);
+        $bersama = (new SinyalPemulihan([$a->id, $b->id, $c->id], $this->hari, $this->hari))->bebanVsTim($a->id, $this->hari);
+
+        $this->assertEqualsWithDelta(33.33, $sendiri, 0.01);
+        $this->assertSame($sendiri, $bersama);
+    }
 }

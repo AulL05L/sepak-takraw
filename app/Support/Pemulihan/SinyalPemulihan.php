@@ -21,7 +21,11 @@ use Illuminate\Support\Facades\DB;
  *   yang sama dengan LoadCalculator::acwr();
  * - berat badan dari antropometri, untuk takaran nutrisi per kg;
  * - cabor atlet, fase periodisasi, dan pertandingan cabornya (Kalender), untuk
- *   saran modalitas yang mengikuti fase.
+ *   saran modalitas yang mengikuti fase;
+ * - rekan aktif satu cabor, untuk pembanding "beban 7 hari dibanding rata-rata
+ *   tim". Pembanding ini dihitung DI SINI, selalu terhadap rekan satu cabor,
+ *   supaya saran seorang atlet sama di semua layar dan tidak bergantung pada
+ *   cabor yang sedang dipilih di sidebar.
  *
  * Baseline nadi mengikuti aturan ReadinessScorer::baselineUkuran(): jendela
  * [D - N, D - 1], baris kosong dibuang, dan minimal entri dari Setting.
@@ -44,6 +48,9 @@ final class SinyalPemulihan
     private array $cabor = [];
 
     private ?Kalender $kalender = null;
+
+    /** @var array<string, list<int>> atlet aktif per cabor, pembanding beban tim */
+    private array $rekan = [];
 
     private int $jendela;
 
@@ -71,7 +78,16 @@ final class SinyalPemulihan
                 $this->entri[$e->athlete_id][$e->entry_date->toDateString()] = $e;
             });
 
-        $this->beban = LoadCalculator::dailyLoadsForMany($idAtlet, $awal->copy()->subDays(27), $akhir);
+        // Cabor atlet dan rekan aktif satu cabornya; beban rekan ikut dimuat dalam query yang sama.
+        $this->cabor = DB::table('athletes')->whereIn('id', $idAtlet)->pluck('sport', 'id')->all();
+        DB::table('athletes')->whereIn('sport', array_values(array_unique($this->cabor)))->where('is_active', true)
+            ->get(['id', 'sport'])
+            ->each(function ($r): void {
+                $this->rekan[$r->sport][] = (int) $r->id;
+            });
+        $semua = array_values(array_unique(array_merge($idAtlet, ...array_values($this->rekan ?: [[]]))));
+
+        $this->beban = LoadCalculator::dailyLoadsForMany($semua, $awal->copy()->subDays(27), $akhir);
 
         $this->sesiTertua = DB::table('session_participations as p')
             ->join('training_sessions as s', 's.id', '=', 'p.training_session_id')
@@ -95,7 +111,6 @@ final class SinyalPemulihan
             });
 
         // Fase periodisasi dan pertandingan cabor tiap atlet, untuk saran modalitas.
-        $this->cabor = DB::table('athletes')->whereIn('id', $idAtlet)->pluck('sport', 'id')->all();
         $this->kalender = new Kalender(array_values($this->cabor), $awal, $akhir);
     }
 
@@ -123,7 +138,7 @@ final class SinyalPemulihan
      *
      * @return array<string, mixed>|null
      */
-    public function untuk(int $idAtlet, CarbonInterface $hari, ?float $bebanVsTim = null): ?array
+    public function untuk(int $idAtlet, CarbonInterface $hari): ?array
     {
         $e = $this->entri($idAtlet, $hari);
         if ($e === null) {
@@ -165,7 +180,7 @@ final class SinyalPemulihan
             'tidurMenit' => $e->sleep_minutes,
             'monotony' => LoadCalculator::monotony($tujuh),
             'acwr' => $riwayatCukup ? LoadCalculator::acwrDariDeret($deret) : null,
-            'bebanVsTim' => $bebanVsTim,
+            'bebanVsTim' => $this->bebanVsTim($idAtlet, $hari),
             'beratKg' => $this->beratPada($idAtlet, $hari),
             'fase' => $this->kalender?->fasePada($this->cabor[$idAtlet] ?? null, $hari),
             'hariKePertandingan' => $this->kalender?->hariKePertandingan($this->cabor[$idAtlet] ?? null, $hari),
@@ -177,11 +192,34 @@ final class SinyalPemulihan
      *
      * @return array<string, mixed>|null
      */
-    public function arah(int $idAtlet, CarbonInterface $hari, bool $denganKeluhan, ?float $bebanVsTim = null): ?array
+    public function arah(int $idAtlet, CarbonInterface $hari, bool $denganKeluhan): ?array
     {
-        $s = $this->untuk($idAtlet, $hari, $bebanVsTim);
+        $s = $this->untuk($idAtlet, $hari);
 
         return $s === null ? null : ArahPemulihan::dari($s, $denganKeluhan);
+    }
+
+    /**
+     * Beban 7 hari atlet dibanding rata-rata rekan aktif satu cabornya, dalam
+     * persen. Null bila rata-ratanya nol.
+     */
+    public function bebanVsTim(int $idAtlet, CarbonInterface $hari): ?float
+    {
+        $tujuh = function (int $id) use ($hari): int {
+            $n = 0;
+            for ($i = 0; $i < 7; $i++) {
+                $n += $this->beban[$id][$hari->copy()->subDays($i)->toDateString()] ?? 0;
+            }
+
+            return $n;
+        };
+        $rekan = $this->rekan[$this->cabor[$idAtlet] ?? ''] ?? [];
+        if ($rekan === []) {
+            return null;
+        }
+        $rata = array_sum(array_map($tujuh, $rekan)) / count($rekan);
+
+        return $rata > 0 ? ($tujuh($idAtlet) - $rata) / $rata * 100 : null;
     }
 
     /** @return array{mean: ?float, sd: ?float} */

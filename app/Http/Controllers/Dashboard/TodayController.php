@@ -79,9 +79,6 @@ class TodayController extends Controller
         );
 
         // Arah pemulihan untuk atlet yang sudah mengisi: query tetap, berapa pun jumlahnya.
-        // Pembanding beban tim sama dengan bar beban di layar ini.
-        $totalBeban = array_map('array_sum', $beban);
-        $rataTim = $totalBeban === [] ? 0 : array_sum($totalBeban) / count($totalBeban);
         $pemulihan = new SinyalPemulihan($entri->keys()->all(), $hariIni, $hariIni);
 
         /*
@@ -95,7 +92,7 @@ class TodayController extends Controller
             fn (Athlete $a): array => [$a->id => $pengguna->can('viewComplaints', [ReadinessEntry::class, $a])],
         );
 
-        $baris = $atlet->map(function (Athlete $a) use ($entri, $beban, $bolehKeluhanPer, $skorKemarin, $pemulihan, $rataTim, $hariIni): array {
+        $baris = $atlet->map(function (Athlete $a) use ($entri, $beban, $bolehKeluhanPer, $skorKemarin, $pemulihan, $hariIni): array {
             $entriAtlet = $entri->get($a->id);
             $bolehKeluhan = $bolehKeluhanPer[$a->id];
 
@@ -120,12 +117,8 @@ class TodayController extends Controller
 
             // Arah pemulihan dihitung tanpa keluhan bagi pembaca yang tidak berhak (D-1).
             if ($entriAtlet !== null) {
-                $baris['arah'] = $pemulihan->arah(
-                    $a->id,
-                    $hariIni,
-                    $bolehKeluhan,
-                    $rataTim > 0 ? (array_sum($beban[$a->id]) - $rataTim) / $rataTim * 100 : null,
-                );
+                // Pembanding beban tim dihitung SinyalPemulihan terhadap rekan satu cabor.
+                $baris['arah'] = $pemulihan->arah($a->id, $hariIni, $bolehKeluhan);
             }
 
             // Kunci keluhan hanya ada bila pembaca berhak; bagi yang lain ia tidak ada sama sekali.
