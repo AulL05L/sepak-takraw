@@ -53,13 +53,14 @@
 
         // Posisi bar beban dan selisihnya terhadap rata-rata tim.
         $posisi = fn (int|float $nilai) => min(100, round($nilai / $skalaBeban * 100, 1));
-        $selisih = fn (int|float $nilai) => $rataBeban > 0 ? (int) round(($nilai - $rataBeban) / $rataBeban * 100) : null;
+        // Selisih terhadap rata-rata rekan satu cabor (lihat TodayController).
+        $selisih = fn (array $b) => $b['rata'] > 0 ? (int) round(($b['beban'] - $b['rata']) / $b['rata'] * 100) : null;
 
         // Ambang "jauh dari rata-rata" untuk tag beban (sementara, untuk uji coba).
         $ambangBeban = 35;
         $bebanMenonjol = $koleksi
-            ->filter(fn ($b) => ($s = $selisih($b['beban'])) !== null && abs($s) >= $ambangBeban)
-            ->sortByDesc(fn ($b) => $selisih($b['beban']))
+            ->filter(fn ($b) => ($s = $selisih($b)) !== null && abs($s) >= $ambangBeban)
+            ->sortByDesc(fn ($b) => $selisih($b))
             ->values();
     @endphp
 
@@ -154,7 +155,7 @@
                 <ul class="sp-kartu-perhatian-grid">
                     @foreach ($perhatian as $b)
                         @php
-                            $persen = $selisih($b['beban']);
+                            $persen = $selisih($b);
                             $beda = $b['skor'] !== null && $b['skor_kemarin'] !== null
                                 ? round((float) $b['skor'] - (float) $b['skor_kemarin'], 2)
                                 : null;
@@ -169,7 +170,7 @@
                                 Skor <strong>{{ $b['skor'] === null ? 'belum ada' : $angka($b['skor'], 2) }}</strong>
                             </p>
 
-                            @include('dasbor._bar-beban', ['nilai' => $b['beban']])
+                            @include('dasbor._bar-beban', ['b' => $b])
 
                             @if ($beda !== null)
                                 <p class="sp-kartu-perhatian-catatan">
@@ -249,12 +250,12 @@
 
                 <ul class="sp-kartu-perhatian-grid">
                     @foreach ($bebanMenonjol as $b)
-                        <li class="sp-kartu-perhatian" data-beban="{{ $selisih($b['beban']) > 0 ? 'tinggi' : 'rendah' }}">
+                        <li class="sp-kartu-perhatian" data-beban="{{ $selisih($b) > 0 ? 'tinggi' : 'rendah' }}">
                             <div class="sp-kartu-perhatian-kepala">
                                 <a href="/atlet/{{ $b['id'] }}/detail" class="sp-kartu-perhatian-kode">{{ $b['nama'] }}</a>
-                                <span class="sp-tag-beban">Beban {{ $selisih($b['beban']) > 0 ? 'tinggi' : 'rendah' }}</span>
+                                <span class="sp-tag-beban">Beban {{ $selisih($b) > 0 ? 'tinggi' : 'rendah' }}</span>
                             </div>
-                            @include('dasbor._bar-beban', ['nilai' => $b['beban']])
+                            @include('dasbor._bar-beban', ['b' => $b])
                         </li>
                     @endforeach
                 </ul>

@@ -17,6 +17,9 @@ final class Cabor
 {
     public const BAWAAN = 'sepak_takraw';
 
+    /** Nilai sesi untuk pilihan "Semua cabor". */
+    public const SEMUA = 'semua';
+
     private const KUNCI_SESI = 'cabor_aktif';
 
     /** @return array<string, string> kunci => nama */
@@ -62,18 +65,25 @@ final class Cabor
         return self::posisi(self::aktif());
     }
 
+    /**
+     * Cabor yang sedang dipilih, atau null untuk "Semua cabor". Bawaannya
+     * cabor pertama: pelatih biasanya membina satu cabor, dan layar tim baru
+     * bermakna bila tidak mencampur cabor. "Semua cabor" dipilih dengan sadar.
+     */
     public static function aktif(): ?string
     {
         $kunci = session(self::KUNCI_SESI);
 
-        return is_string($kunci) && self::ada($kunci) ? $kunci : null;
+        return match (true) {
+            $kunci === self::SEMUA => null,
+            is_string($kunci) && self::ada($kunci) => $kunci,
+            default => self::ada(self::BAWAAN) ? self::BAWAAN : null,
+        };
     }
 
     public static function pilih(?string $kunci): void
     {
-        self::ada($kunci)
-            ? session([self::KUNCI_SESI => $kunci])
-            : session()->forget(self::KUNCI_SESI);
+        session([self::KUNCI_SESI => self::ada($kunci) ? $kunci : self::SEMUA]);
     }
 
     /** Nama cabor aktif untuk judul dan laporan. */

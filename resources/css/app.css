@@ -6870,6 +6870,13 @@
         background: color-mix(in srgb, var(--fase-warna) 30%, transparent);
     }
 
+    .sp-pilih-cabor {
+        display: grid;
+        gap: 10px;
+        grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+        max-width: 720px;
+    }
+
     /* ---- Taper ---- */
     [data-taper='sesuai'] { --taper-warna: var(--color-sukses); }
     [data-taper='belum_turun'],

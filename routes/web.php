@@ -83,17 +83,17 @@ Route::middleware(['auth', 'peran.aktif'])->group(function () {
         Route::get('/dasbor/pemulihan', RecoveryController::class)->name('dasbor.pemulihan');
 
         // Dasbor Biomotor: rerata tim per item tes dan trennya, tanpa peringkat dan skor gabungan.
-        Route::get('/dasbor/biomotor', BiomotorController::class)->name('dasbor.biomotor');
+        Route::get('/dasbor/biomotor', BiomotorController::class)->name('dasbor.biomotor')->middleware('satu.cabor:dasbor_Biomotor');
 
         // Ringkasan tim: heatmap %Performance terhadap benchmark, satu baris per atlet.
-        Route::get('/dasbor/ringkasan-tim', TeamSummaryController::class)->name('dasbor.ringkasan-tim');
+        Route::get('/dasbor/ringkasan-tim', TeamSummaryController::class)->name('dasbor.ringkasan-tim')->middleware('satu.cabor:ringkasan_tim');
 
         // Kekuatan: peringkat kekuatan relatif dan beban latihan menurut %1RM.
-        Route::get('/dasbor/kekuatan', StrengthController::class)->name('dasbor.kekuatan');
+        Route::get('/dasbor/kekuatan', StrengthController::class)->name('dasbor.kekuatan')->middleware('satu.cabor:dasbor_Kekuatan');
         Route::put('/dasbor/kekuatan/target', StrengthTargetController::class)->name('dasbor.kekuatan.target');
 
         // Ringkasan manajemen: agregat skuad, tanpa data per atlet (CB-4).
-        Route::get('/ringkasan', ManagementController::class)->name('ringkasan');
+        Route::get('/ringkasan', ManagementController::class)->name('ringkasan')->middleware('satu.cabor:ringkasan');
 
         Route::get('/atlet', [AthleteController::class, 'index'])->name('athletes.index');
         Route::get('/atlet/create', [AthleteController::class, 'create'])->name('athletes.create');
@@ -104,9 +104,9 @@ Route::middleware(['auth', 'peran.aktif'])->group(function () {
         // Laporan cetak (PDF lewat dialog cetak) per atlet dan per tim; Excel audit hanya untuk tim.
         Route::get('/atlet/{athlete}/laporan', [LaporanAtletController::class, 'show'])->name('laporan.atlet');
         Route::get('/atlet/{athlete}/laporan/kesiapan', [LaporanAtletController::class, 'kesiapan'])->name('laporan.atlet.kesiapan');
-        Route::get('/laporan', [LaporanTimController::class, 'show'])->name('laporan.tim');
-        Route::get('/laporan/kesiapan', [LaporanTimController::class, 'kesiapan'])->name('laporan.tim.kesiapan');
-        Route::get('/laporan/excel', [LaporanTimController::class, 'excel'])->name('laporan.tim.excel');
+        Route::get('/laporan', [LaporanTimController::class, 'show'])->name('laporan.tim')->middleware('satu.cabor:laporan_tim');
+        Route::get('/laporan/kesiapan', [LaporanTimController::class, 'kesiapan'])->name('laporan.tim.kesiapan')->middleware('satu.cabor:laporan_kesiapan_tim');
+        Route::get('/laporan/excel', [LaporanTimController::class, 'excel'])->name('laporan.tim.excel')->middleware('satu.cabor:Excel_Biomotor');
         Route::get('/atlet/{athlete}/edit', [AthleteController::class, 'edit'])->name('athletes.edit');
         Route::put('/atlet/{athlete}', [AthleteController::class, 'update'])->name('athletes.update');
         Route::delete('/atlet/{athlete}', [AthleteController::class, 'destroy'])->name('athletes.destroy');

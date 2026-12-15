@@ -317,7 +317,7 @@ class TodayTest extends TestCase
 
         $respons = $this->buka(Role::PelatihFisik)->assertOk();
 
-        $respons->assertSee('2 dari 3 atlet sudah mengisi hari ini');
+        $respons->assertSee('2 dari 3 atlet Sepak Takraw sudah mengisi hari ini');
         // Jumlah merah ada di lencana dan kartu; kalimat hero tidak mengulangnya.
         $respons->assertSee('1 atlet perlu dicek');
         $respons->assertDontSee('atlet berstatus merah');
@@ -338,7 +338,7 @@ class TodayTest extends TestCase
         $respons = $this->buka(Role::PelatihFisik)->assertOk();
 
         $respons->assertSee('Menunggu data');
-        $respons->assertSee('0 dari 1 atlet sudah mengisi hari ini');
+        $respons->assertSee('0 dari 1 atlet Sepak Takraw sudah mengisi hari ini');
         $respons->assertSee('href="#belum-mengisi"', false);
         $respons->assertDontSee('id="perlu-dilihat"', false);
     }

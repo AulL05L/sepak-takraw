@@ -58,6 +58,9 @@ class CaborTest extends TestCase
         Athlete::factory()->create(['code' => 'A01', 'sport' => 'sepak_takraw']);
         Athlete::factory()->create(['code' => 'A02', 'sport' => 'pencak_silat', 'position' => 'seni']);
 
+        // Bawaan pelatih satu cabor (cabor pertama); "Semua cabor" dipilih dengan sadar.
+        $this->actingAs($fisik)->get('/atlet')->assertSee('A01')->assertDontSee('>A02<', false);
+        $this->actingAs($fisik)->post('/cabor-aktif', ['cabor' => '']);
         $this->actingAs($fisik)->get('/atlet')->assertSee('A01')->assertSee('A02');
 
         $this->actingAs($fisik)->from('/atlet')->post('/cabor-aktif', ['cabor' => 'pencak_silat'])->assertRedirect('/atlet');
@@ -85,5 +88,18 @@ class CaborTest extends TestCase
         $atlet = User::factory()->role(Role::Atlet)->create();
 
         $this->actingAs($atlet)->post('/cabor-aktif', ['cabor' => 'pencak_silat'])->assertForbidden();
+    }
+
+    public function test_layar_pembanding_meminta_satu_cabor_saat_semua_cabor(): void
+    {
+        $fisik = $this->fisik();
+        $this->actingAs($fisik)->post('/cabor-aktif', ['cabor' => '']);
+
+        foreach (['/dasbor/biomotor', '/dasbor/kekuatan', '/laporan', '/laporan/kesiapan'] as $url) {
+            $this->actingAs($fisik)->get($url)->assertOk()->assertSee('dibaca per cabor')->assertSee('Pencak Silat (contoh)');
+        }
+
+        $this->actingAs($fisik)->post('/cabor-aktif', ['cabor' => 'pencak_silat']);
+        $this->actingAs($fisik)->get('/dasbor/biomotor')->assertOk()->assertDontSee('dibaca per cabor');
     }
 }

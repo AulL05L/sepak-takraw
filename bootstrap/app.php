@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Middleware\EnsurePasswordChanged;
+use App\Http\Middleware\PastikanPeranAktif;
+use App\Http\Middleware\PastikanSatuCabor;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -36,7 +38,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'password.changed' => EnsurePasswordChanged::class,
-            'peran.aktif' => \App\Http\Middleware\PastikanPeranAktif::class,
+            'peran.aktif' => PastikanPeranAktif::class,
+            'satu.cabor' => PastikanSatuCabor::class,
         ]);
 
         $middleware->redirectGuestsTo('/login');

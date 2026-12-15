@@ -113,6 +113,7 @@ class TodayController extends Controller
                 'skor' => $entriAtlet?->score,
                 'skor_kemarin' => $skorKemarin->get($a->id),
                 'beban' => array_sum($beban[$a->id]),
+                'cabor' => $a->sport,
             ];
 
             // Arah pemulihan dihitung tanpa keluhan bagi pembaca yang tidak berhak (D-1).
@@ -147,6 +148,10 @@ class TodayController extends Controller
         // bergeser-geser hanya karena satu atlet naik sedikit.
         $semuaBeban = array_column($baris, 'beban');
         $rataBeban = $semuaBeban === [] ? 0 : array_sum($semuaBeban) / count($semuaBeban);
+
+        // Pembanding tiap atlet adalah rekan satu cabornya, juga saat "Semua cabor".
+        $rataCabor = collect($baris)->groupBy('cabor')->map(fn ($g) => $g->avg('beban'));
+        $baris = array_map(fn (array $b): array => $b + ['rata' => (float) $rataCabor[$b['cabor']]], $baris);
         $skalaBeban = max(500, (int) ceil(max([0, ...$semuaBeban]) * 1.05 / 500) * 500);
 
         $terakhir = $entri->max('created_at');
