@@ -10,8 +10,8 @@ use App\Models\ReadinessQuestion;
 use App\Models\Setting;
 use App\Models\TestItem;
 use App\Support\Benchmark\Asimetri;
-use App\Support\Benchmark\Perubahan;
 use App\Support\Benchmark\Persentase;
+use App\Support\Benchmark\Perubahan;
 use App\Support\Biomotor\Sparkline;
 use App\Support\Load\LoadCalculator;
 use App\Support\Pemulihan\SinyalPemulihan;
@@ -317,6 +317,7 @@ class AthleteDetailController extends Controller
 
         $item = TestItem::query()
             ->where('is_active', true)
+            ->untukCabor($athlete->sport)
             ->where(fn ($q) => $q->whereNotNull('target_l')->orWhereNotNull('target_p'))
             ->orderBy('order')
             ->orderBy('id')
@@ -383,7 +384,7 @@ class AthleteDetailController extends Controller
      * %Performance seluruh atlet aktif pada satu sesi, per sumbu ("itemId-sisi").
      * Atlet yang persennya tidak terhitung tidak ikut: bukan nol.
      *
-     * @param  \Illuminate\Support\Collection<int, TestItem>  $item  menurut id
+     * @param  Collection<int, TestItem>  $item  menurut id
      * @return array<string, list<float>>
      */
     private function nilaiTim(int $sesiId, $item): array

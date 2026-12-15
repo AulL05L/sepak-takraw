@@ -134,6 +134,7 @@
                             $u->can('viewAny', App\Models\Athlete::class)
                                 ? ['/laporan', 'Laporan', request()->is('laporan*')] : null,
                             ['/dasar-ilmiah', 'Dasar ilmiah', request()->is('dasar-ilmiah')],
+                            $bolehIsi ? ['/pengaturan/ambang', 'Ambang', request()->is('pengaturan/ambang')] : null,
                         ]),
                         'Akun' => [['/ganti-sandi', 'Ganti sandi', request()->is('ganti-sandi')]],
                     ];

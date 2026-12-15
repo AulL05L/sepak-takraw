@@ -37,6 +37,24 @@ class Setting extends Model
         return self::$memo[$key] ?? $default;
     }
 
+    /**
+     * Memuat beberapa kunci sekaligus dalam satu query, supaya pembaca banyak
+     * ambang tidak menambah satu query per kunci.
+     *
+     * @param  list<string>  $keys
+     */
+    public static function muat(array $keys): void
+    {
+        $belum = array_values(array_filter($keys, fn ($k) => ! array_key_exists($k, self::$memo)));
+        if ($belum === []) {
+            return;
+        }
+        $ada = static::query()->whereIn('key', $belum)->get()->keyBy('key');
+        foreach ($belum as $k) {
+            self::$memo[$k] = $ada->get($k)?->value;
+        }
+    }
+
     public static function put(string $key, mixed $value): void
     {
         static::query()->updateOrCreate(

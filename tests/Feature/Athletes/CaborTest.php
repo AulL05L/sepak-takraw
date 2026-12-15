@@ -4,7 +4,9 @@ namespace Tests\Feature\Athletes;
 
 use App\Enums\Role;
 use App\Models\Athlete;
+use App\Models\TestItem;
 use App\Models\User;
+use Database\Seeders\TestItemSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -101,5 +103,15 @@ class CaborTest extends TestCase
 
         $this->actingAs($fisik)->post('/cabor-aktif', ['cabor' => 'pencak_silat']);
         $this->actingAs($fisik)->get('/dasbor/biomotor')->assertOk()->assertDontSee('dibaca per cabor');
+    }
+
+    public function test_item_tes_khusus_cabor_hanya_untuk_atlet_cabor_itu(): void
+    {
+        $this->seed(TestItemSeeder::class);
+        $silat = TestItem::query()->where('sport', 'pencak_silat')->first();
+
+        $this->assertTrue($silat->berlakuUntuk('pencak_silat'));
+        $this->assertFalse($silat->berlakuUntuk('sepak_takraw'));
+        $this->assertSame(17, TestItem::query()->active()->untukCabor('sepak_takraw')->count());
     }
 }

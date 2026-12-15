@@ -4,6 +4,7 @@ namespace App\Support\Pemulihan;
 
 use App\Enums\FasePeriodisasi;
 use App\Enums\ReadinessStatus;
+use App\Models\Setting;
 
 /**
  * Arah pemulihan otomatis dari pemantauan harian satu atlet pada satu hari.
@@ -53,6 +54,27 @@ final class ArahPemulihan
 
     /** Beban 7 hari sekian persen di atas rata-rata tim, sama dengan layar Hari ini. */
     public const BEBAN_TIM_TINGGI = 35.0;
+
+    /** Kunci Setting untuk tiap ambang; nilainya bawaan dari konstanta di atas. */
+    public const KUNCI_AMBANG = [
+        'ACWR_TINGGI' => 'pemulihan.acwr_tinggi',
+        'MONOTONY_TINGGI' => 'pemulihan.monotony_tinggi',
+        'TIDUR_MINIMAL' => 'pemulihan.tidur_minimal_menit',
+        'SWC_FAKTOR' => 'pemulihan.swc_faktor',
+        'NADI_MINIMAL' => 'pemulihan.nadi_minimal',
+        'BEBAN_TIM_TINGGI' => 'pemulihan.beban_tim_tinggi',
+    ];
+
+    /**
+     * Ambang yang berlaku: yang ditetapkan pelatih di layar pengaturan, atau
+     * konstanta bawaan bila belum pernah diubah.
+     */
+    public static function ambang(string $nama): float
+    {
+        Setting::muat(array_values(self::KUNCI_AMBANG));
+
+        return (float) Setting::get(self::KUNCI_AMBANG[$nama], constant(self::class.'::'.$nama));
+    }
 
     public const ARAH = [
         'pulihkan' => ['Pemulihan dulu', 'Kondisi jauh di bawah kebiasaan. Utamakan sesi pemulihan atau latihan sangat ringan, dan bicarakan dengan pelatih sebelum latihan.'],
@@ -113,7 +135,7 @@ final class ArahPemulihan
         // --- Nadi istirahat terhadap kebiasaan atlet (baseline + SWC) ---
         $nadiNaik = false;
         if (($s['rhr'] ?? null) !== null && ($s['rhrBiasa'] ?? null) !== null) {
-            $swc = max(self::SWC_FAKTOR * (float) ($s['rhrSd'] ?? 0), self::NADI_MINIMAL);
+            $swc = max(self::ambangDari($s, 'SWC_FAKTOR') * (float) ($s['rhrSd'] ?? 0), self::ambangDari($s, 'NADI_MINIMAL'));
             $selisih = $s['rhr'] - $s['rhrBiasa'];
             if ($selisih > $swc) {
                 $nadiNaik = true;
@@ -134,22 +156,22 @@ final class ArahPemulihan
         }
 
         // --- Beban latihan ---
-        if (($s['acwr'] ?? null) !== null && $s['acwr'] > self::ACWR_TINGGI) {
+        if (($s['acwr'] ?? null) !== null && $s['acwr'] > self::ambangDari($s, 'ACWR_TINGGI')) {
             $saran[] = self::saran('beban', 2, 'Beban naik cepat',
                 'Beban minggu ini jauh di atas rata-rata empat minggu terakhir. Ini pengingat, bukan ramalan cedera: tanyakan kondisi atlet, tahan beban minggu depan, lalu naikkan bertahap dan sisipkan satu hari ringan (RPE 3 ke bawah).',
-                'Rasio beban akut dan kronis (ACWR) '.self::angka($s['acwr'], 2).', di atas '.self::angka(self::ACWR_TINGGI, 1).'.',
+                'Rasio beban akut dan kronis (ACWR) '.self::angka($s['acwr'], 2).', di atas '.self::angka(self::ambangDari($s, 'ACWR_TINGGI'), 1).'.',
                 'Gabbett, 2016; Impellizzeri dkk., 2020');
         }
-        if (($s['bebanVsTim'] ?? null) !== null && $s['bebanVsTim'] >= self::BEBAN_TIM_TINGGI) {
+        if (($s['bebanVsTim'] ?? null) !== null && $s['bebanVsTim'] >= self::ambangDari($s, 'BEBAN_TIM_TINGGI')) {
             $saran[] = self::saran('beban', 1, 'Beban 7 hari tinggi',
                 'Beban tujuh hari jauh di atas rata-rata tim. Jadikan sesi berikutnya paling banyak 60 persen beban harian biasanya, atau beri satu hari istirahat.',
                 'Beban 7 hari '.self::angka($s['bebanVsTim'], 0).'% di atas rata-rata tim.',
                 'Foster dkk., 2001');
         }
-        if (($s['monotony'] ?? null) !== null && $s['monotony'] > self::MONOTONY_TINGGI) {
+        if (($s['monotony'] ?? null) !== null && $s['monotony'] > self::ambangDari($s, 'MONOTONY_TINGGI')) {
             $saran[] = self::saran('beban', 1, 'Variasikan beban latihan',
-                'Beban harian terlalu seragam. Buat pola berat dan ringan: paling sedikit dua hari ringan atau istirahat per minggu, sampai monotony turun di bawah '.self::angka(self::MONOTONY_TINGGI, 1).'.',
-                'Monotony 7 hari '.self::angka($s['monotony'], 2).', di atas '.self::angka(self::MONOTONY_TINGGI, 1).'.',
+                'Beban harian terlalu seragam. Buat pola berat dan ringan: paling sedikit dua hari ringan atau istirahat per minggu, sampai monotony turun di bawah '.self::angka(self::ambangDari($s, 'MONOTONY_TINGGI'), 1).'.',
+                'Monotony 7 hari '.self::angka($s['monotony'], 2).', di atas '.self::angka(self::ambangDari($s, 'MONOTONY_TINGGI'), 1).'.',
                 'Foster, 1998');
         }
 
@@ -159,8 +181,8 @@ final class ArahPemulihan
         if ($tidur !== []) {
             $alasanTidur[] = $alasanJawaban($tidur);
         }
-        if (($s['tidurMenit'] ?? null) !== null && $s['tidurMenit'] < self::TIDUR_MINIMAL) {
-            $alasanTidur[] = 'Tidur '.self::angka($s['tidurMenit'] / 60).' jam, kurang dari '.(self::TIDUR_MINIMAL / 60).' jam';
+        if (($s['tidurMenit'] ?? null) !== null && $s['tidurMenit'] < self::ambangDari($s, 'TIDUR_MINIMAL')) {
+            $alasanTidur[] = 'Tidur '.self::angka($s['tidurMenit'] / 60).' jam, kurang dari '.(self::ambangDari($s, 'TIDUR_MINIMAL') / 60).' jam';
         }
         if ($alasanTidur !== []) {
             $saran[] = self::saran('tidur', 1, 'Utamakan tidur malam ini',
@@ -296,8 +318,8 @@ final class ArahPemulihan
         $fase = is_string($fase) ? FasePeriodisasi::tryFrom($fase) : $fase;
         $keTanding = $s['hariKePertandingan'] ?? null;
         $dekatTanding = $keTanding !== null && $keTanding >= -1 && $keTanding <= 3;
-        $bebanTinggi = (($s['acwr'] ?? null) !== null && $s['acwr'] > self::ACWR_TINGGI)
-            || (($s['bebanVsTim'] ?? null) !== null && $s['bebanVsTim'] >= self::BEBAN_TIM_TINGGI);
+        $bebanTinggi = (($s['acwr'] ?? null) !== null && $s['acwr'] > self::ambangDari($s, 'ACWR_TINGGI'))
+            || (($s['bebanVsTim'] ?? null) !== null && $s['bebanVsTim'] >= self::ambangDari($s, 'BEBAN_TIM_TINGGI'));
 
         // Pertandingan yang mendekat hanya mengubah PILIHAN modalitas; tanpa
         // tanda kelelahan ia tidak memunculkan saran, kecuali pada hari
@@ -312,7 +334,8 @@ final class ArahPemulihan
         // Prakompetisi masih memuat latihan kekuatan, jadi pendinginan baru
         // diutamakan bila pertandingan sudah dekat (Malta dkk., 2021; Mujika dkk., 2018).
         $pulihCepat = $dekatTanding || $fase === FasePeriodisasi::Kompetisi;
-        $jagaAdaptasi = ! $pulihCepat && ($fase?->adaLatihanKekuatan() ?? false);
+        // Hanya pada hari latihan kekuatan; bila tidak diketahui, dianggap ada.
+        $jagaAdaptasi = ! $pulihCepat && ($fase?->adaLatihanKekuatan() ?? false) && ($s['latihanKekuatan'] ?? true);
 
         if ($lelah || $otot || $nadiNaik) {
             if ($jagaAdaptasi) {
@@ -357,7 +380,7 @@ final class ArahPemulihan
         $rujukan = array_map(fn (string $k) => self::MODALITAS[$k][2], $kunci);
 
         $isi = match (true) {
-            $jagaAdaptasi => 'Fase ini masih membangun kekuatan: hindari ice bath dan contrast bath dalam 4 jam setelah latihan kekuatan, karena dingin menghambat adaptasi otot. Pilih yang berikut.',
+            $jagaAdaptasi => 'Hari ini ada latihan kekuatan di fase yang masih membangun kekuatan: hindari ice bath dan contrast bath dalam 4 jam setelahnya, karena dingin menghambat adaptasi otot. Pilih yang berikut.',
             $pulihCepat => 'Mendekati atau dalam masa pertandingan, pulih cepat diutamakan. Lakukan setelah latihan atau pertandingan.',
             default => 'Lakukan setelah latihan hari ini.',
         };
@@ -398,6 +421,12 @@ final class ArahPemulihan
             .'Minum %s sampai %s ml 2 sampai 4 jam sebelum latihan, lalu sedikit-sedikit tetapi sering. Dihitung dari berat badan %s kg.',
             $g(1.0), $g(1.2), $g(0.3), $g(5), $g(7), self::angka($beratKg)
         );
+    }
+
+    /** Ambang dari sinyal (diisi SinyalPemulihan dari pengaturan pelatih), atau bawaan. */
+    private static function ambangDari(array $s, string $nama): float
+    {
+        return (float) ($s['ambang'][$nama] ?? constant(self::class.'::'.$nama));
     }
 
     private static function angka(float $n, int $desimal = 1): string

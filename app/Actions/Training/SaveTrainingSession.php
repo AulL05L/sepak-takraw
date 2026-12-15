@@ -5,6 +5,7 @@ namespace App\Actions\Training;
 use App\Enums\Attendance;
 use App\Models\SessionParticipation;
 use App\Models\TrainingSession;
+use App\Support\Cabor\Cabor;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -30,7 +31,12 @@ class SaveTrainingSession
                 'duration_minutes' => $input['duration_minutes'],
                 'label' => $input['label'],
                 'notes' => $input['notes'] ?? null,
-            ])->save();
+            ]);
+            // Sesi baru menjadi milik cabor aktif; sesi lama mempertahankan cabornya.
+            if (! $sesi->exists) {
+                $sesi->sport = Cabor::aktif();
+            }
+            $sesi->save();
 
             foreach ($input['participations'] as $isian) {
                 // Atlet yang belum dicatat tidak mengirim kehadiran: lewati, jangan karang barisnya.

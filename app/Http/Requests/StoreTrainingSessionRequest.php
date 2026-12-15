@@ -39,7 +39,11 @@ class StoreTrainingSessionRequest extends FormRequest
             // 'today' mengikuti zona waktu aplikasi (WIB).
             'session_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'duration_minutes' => ['required', 'integer', 'between:1,480'],
-            'label' => ['required', 'string', 'max:50'],
+            // Pilihan tetap; label lama di luar daftar tetap boleh dipertahankan saat mengedit.
+            'label' => ['required', 'string', 'max:50', Rule::in(array_filter([
+                ...array_keys(TrainingSession::JENIS),
+                $edit ? $this->route('latihan')->label : null,
+            ]))],
             'notes' => ['nullable', 'string', 'max:2000'],
             'participations' => ['required', 'array', 'min:1', 'max:100'],
             'participations.*.athlete_id' => [
@@ -104,6 +108,7 @@ class StoreTrainingSessionRequest extends FormRequest
             'duration_minutes.integer' => 'Durasi harus berupa bilangan bulat menit.',
             'duration_minutes.between' => 'Durasi harus antara 1 dan 480 menit.',
             'label.required' => 'Jenis sesi wajib diisi.',
+            'label.in' => 'Pilih jenis sesi dari daftar.',
             'label.max' => 'Jenis sesi paling banyak 50 karakter.',
             'notes.max' => 'Catatan paling banyak 2000 karakter.',
             'participations.required' => 'Kehadiran atlet wajib diisi.',

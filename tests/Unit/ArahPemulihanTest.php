@@ -294,4 +294,11 @@ class ArahPemulihanTest extends TestCase
         $this->assertStringContainsString('bukan ramalan cedera', $s['isi']);
         $this->assertStringContainsString('Impellizzeri dkk., 2020', $s['rujukan']);
     }
+
+    public function test_fase_persiapan_tanpa_latihan_kekuatan_hari_itu_tidak_menahan_ice_bath(): void
+    {
+        $h = ArahPemulihan::dari($this->capek(['fase' => FasePeriodisasi::PersiapanUmum, 'latihanKekuatan' => false]), true);
+
+        $this->assertSame(['Ice bath (rendam air dingin)', 'Massage'], $this->modalitas($h));
+    }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AmbangController;
 use App\Http\Controllers\AnthropometricController;
 use App\Http\Controllers\Api\ReadinessSeriesController;
 use App\Http\Controllers\AthleteAccountController;
@@ -64,6 +65,8 @@ Route::middleware(['auth', 'peran.aktif'])->group(function () {
         Route::view('/beranda', 'beranda')->name('beranda');
         // Kalender periodisasi per cabor: fase latihan dan hari pertandingan.
         Route::get('/periodisasi', [PeriodisasiController::class, 'index'])->name('periodisasi.index');
+        Route::get('/pengaturan/ambang', [AmbangController::class, 'show'])->name('ambang');
+        Route::put('/pengaturan/ambang', [AmbangController::class, 'update'])->name('ambang.update');
         Route::get('/periodisasi/fase/{fase}', [PeriodisasiController::class, 'showFase'])->name('periodisasi.fase.show');
         Route::post('/periodisasi/fase', [PeriodisasiController::class, 'storeFase'])->name('periodisasi.fase.store');
         Route::delete('/periodisasi/fase/{fase}', [PeriodisasiController::class, 'destroyFase'])->name('periodisasi.fase.destroy');

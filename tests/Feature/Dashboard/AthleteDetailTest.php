@@ -540,7 +540,9 @@ class AthleteDetailTest extends TestCase
         // query tetap.
         // Naik ke 29 pada 16 Desember 2026: rekan satu cabor dimuat untuk
         // pembanding beban tim, supaya saran sama di semua layar.
-        $this->assertLessThanOrEqual(29, $dasar);
+        // Naik ke 31 pada hari yang sama: hari latihan kekuatan untuk aturan
+        // ice bath, dan ambang pemulihan dari pengaturan pelatih.
+        $this->assertLessThanOrEqual(31, $dasar);
     }
 
     // ---- Radar terhadap benchmark (spesifikasi 10.2) ----

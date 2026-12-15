@@ -195,6 +195,11 @@ class DemoDataSeeder extends Seeder
         '1 Leg Squat 1 menit' => [24.0, 20.0, 4.5, 1.2],
         'RAST 6 × 35 m' => [5.0, 5.5, 0.22, -0.04],
         'Bleep test' => [10.5, 8.5, 1.1, 0.35],
+        // Item khusus cabor (contoh).
+        'Tendangan sabit 30 detik (contoh)' => [31.0, 27.0, 3.0, 0.8],
+        'Pukulan lurus 30 detik (contoh)' => [64.0, 56.0, 5.0, 1.5],
+        'Shuttle run 6 titik (contoh)' => [19.0, 21.0, 0.9, -0.25],
+        'Footwork 4 sudut 1 menit (contoh)' => [25.0, 21.0, 2.5, 0.6],
     ];
 
     /** 1RM sebagai kelipatan berat badan: [putra, putri]. */
@@ -967,7 +972,7 @@ class DemoDataSeeder extends Seeder
                 // Berat untuk menurunkan beban 1RM, juga bagi atlet RAST tertunda.
                 $beratAcuan = $berat ?? $ciri[$kode]['berat'];
 
-                foreach ($butir as $item) {
+                foreach ($butir->filter(fn (TestItem $i) => $i->berlakuUntuk($a->sport)) as $item) {
                     foreach ($this->masukan($item, $a, $ciri[$kode], $nomor, $beratAcuan) as $sisi => $inputs) {
                         $hitung = CalculatorFactory::for($item->calc_type)->compute($inputs, $berat);
 

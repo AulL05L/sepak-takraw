@@ -199,7 +199,7 @@ final class LaporanTim
      */
     public static function persenSesi($atlet, int $sesiId): array
     {
-        $item = TestItem::query()->active()->get();
+        $item = TestItem::query()->active()->untukCabor(Cabor::aktif())->get();
         $hasil = DB::table('test_results')
             ->where('test_session_id', $sesiId)
             ->whereIn('athlete_id', $atlet->modelKeys())

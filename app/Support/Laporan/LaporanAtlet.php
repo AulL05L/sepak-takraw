@@ -162,7 +162,7 @@ final class LaporanAtlet
             'hitung' => $hitung,
             'deret' => $deret,
             'nadiBiasa' => $nadi['mean'],
-            'nadiSwc' => $nadi['mean'] === null ? null : max(ArahPemulihan::SWC_FAKTOR * $nadi['sd'], ArahPemulihan::NADI_MINIMAL),
+            'nadiSwc' => $nadi['mean'] === null ? null : max(ArahPemulihan::ambang('SWC_FAKTOR') * $nadi['sd'], ArahPemulihan::ambang('NADI_MINIMAL')),
             'bolehKeluhan' => $bolehKeluhan,
             'keluhan' => array_values(array_filter($deret, fn ($h) => $h['keluhan'] !== null)),
         ];
@@ -265,7 +265,7 @@ final class LaporanAtlet
             ->get()
             ->keyBy(fn (TestResult $r) => $r->test_item_id.'|'.$r->side);
 
-        $butir = TestItem::query()->active()->get();
+        $butir = TestItem::query()->active()->untukCabor($a->sport)->get();
 
         // Peringkat di skuad aktif SECABOR pada sesi yang sama, dari rata-rata persen target.
         $skuad = Athlete::query()->where('is_active', true)->where('sport', $a->sport)->get();

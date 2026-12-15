@@ -55,7 +55,7 @@ class BiomotorController extends Controller
         $gender = is_string($gender) && in_array($gender, ['L', 'P'], true) ? $gender : null;
         $banding = $request->query('banding') === 'awal' ? 'awal' : 'sebelumnya';
 
-        $item = TestItem::query()->orderByDesc('is_active')->orderBy('order')->get();
+        $item = TestItem::query()->untukCabor(Cabor::aktif())->orderByDesc('is_active')->orderBy('order')->get();
 
         $baris = DB::table('test_results as r')
             ->join('test_sessions as s', 's.id', '=', 'r.test_session_id')

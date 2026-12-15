@@ -400,17 +400,21 @@ class DemoSeederTest extends TestCase
         // Teksnya berubah pada 27 November 2026 saat lima kartu hitungan
         // dilebur jadi satu baris konteks; yang dijaga tetap sama, yaitu
         // skuadnya 24 dan A25 yang nonaktif tidak ikut terhitung.
+        // Hari ini dibaca untuk "Semua cabor"; Biomotor dan Ringkasan per cabor
+        // (bawaan sepak takraw, cabor A25), sejak 16 Desember 2026.
+        $this->actingAs($fisik)->post('/cabor-aktif', ['cabor' => '']);
         $hariIni = $this->actingAs($fisik)->get('/dasbor')->assertOk();
         $hariIni->assertSee('24 atlet aktif')->assertDontSee('25 atlet aktif')->assertDontSee('A25');
 
+        $this->actingAs($fisik)->post('/cabor-aktif', ['cabor' => 'sepak_takraw']);
         $biomotor = $this->actingAs($fisik)->get('/dasbor/biomotor')->assertOk();
-        $biomotor->assertSee('24 atlet aktif')
-            ->assertSee('(21 atlet)')
-            ->assertDontSee('(22 atlet)')
+        $biomotor->assertSee('13 atlet aktif')
+            ->assertSee('(13 atlet)')
+            ->assertDontSee('(14 atlet)')
             ->assertDontSee('A25');
 
         $ringkasan = $this->actingAs($manajemen)->get('/ringkasan')->assertOk();
-        $ringkasan->assertSee('dari 24 atlet aktif')->assertDontSee('(25 atlet)')->assertDontSee('A25');
+        $ringkasan->assertSee('dari 13 atlet aktif')->assertDontSee('(14 atlet)')->assertDontSee('A25');
 
         $this->actingAs($fisik)->get("/atlet/{$a25->id}/detail")->assertOk();
     }

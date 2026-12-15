@@ -34,7 +34,7 @@ class TestResultController extends Controller
             ->get()
             ->keyBy(fn (TestResult $r) => $r->test_item_id.'|'.$r->side);
 
-        $butir = TestItem::query()->active()->get();
+        $butir = TestItem::query()->active()->untukCabor($athlete->sport)->get();
         $bisaUbah = auth()->user()->can('create', [TestResult::class, $tes]);
 
         return view('tes.atlet', [

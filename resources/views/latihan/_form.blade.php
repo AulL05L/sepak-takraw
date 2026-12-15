@@ -35,8 +35,13 @@
             </div>
             <div>
                 <label for="label" class="sp-label-isian">Jenis sesi</label>
-                <input type="text" id="label" name="label" required maxlength="50"
-                       value="{{ old('label', $sesi->label) }}" placeholder="fisik, teknik, taktik">
+                @php $jenisKini = old('label', $sesi->label); @endphp
+                <select id="label" name="label" required>
+                    <option value="" disabled @selected(blank($jenisKini))>Pilih jenis</option>
+                    @foreach (App\Models\TrainingSession::JENIS + ($jenisKini && ! isset(App\Models\TrainingSession::JENIS[$jenisKini]) ? [$jenisKini => ucfirst($jenisKini)] : []) as $k => $n)
+                        <option value="{{ $k }}" @selected($jenisKini === $k)>{{ $n }}</option>
+                    @endforeach
+                </select>
             </div>
         </div>
 

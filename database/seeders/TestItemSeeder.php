@@ -26,9 +26,10 @@ use Illuminate\Database\Seeder;
 class TestItemSeeder extends Seeder
 {
     /**
-     * [biomotor, nama, satuan, tipe hitung, bilateral, tinggi baik, target L, target P, aktif]
+     * [biomotor, nama, satuan, tipe hitung, bilateral, tinggi baik, target L, target P, aktif, cabor?]
+     * Cabor kosong berarti item umum untuk semua cabor.
      *
-     * @return list<array{string, string, string, CalcType, bool, bool, float|null, float|null, bool}>
+     * @return list<array<int, mixed>>
      */
     private function items(): array
     {
@@ -53,18 +54,26 @@ class TestItemSeeder extends Seeder
             ['Strength', '1RM Lat Pull Down', 'kg', CalcType::Epley, false, true, null, null, true],
             // K-6: item lama, dipisah dari T Test dan dinonaktifkan.
             ['Agility', 'Y-Shaped Test', 'detik', CalcType::Single, false, false, null, null, false],
+            // Item khusus cabor, CONTOH sampai daftar PPLM tersedia (keputusan 16 Des 2026).
+            ['Agility', 'Tendangan sabit 30 detik (contoh)', 'repetisi', CalcType::Single, false, true, 34, 30, true, 'pencak_silat'],
+            ['Speed', 'Pukulan lurus 30 detik (contoh)', 'repetisi', CalcType::Single, false, true, 70, 62, true, 'pencak_silat'],
+            ['Agility', 'Shuttle run 6 titik (contoh)', 'detik', CalcType::Single, false, false, 18, 20, true, 'bulu_tangkis'],
+            ['Speed', 'Footwork 4 sudut 1 menit (contoh)', 'repetisi', CalcType::Single, false, true, 28, 24, true, 'bulu_tangkis'],
         ];
     }
 
     public function run(): void
     {
-        foreach ($this->items() as $urutan => [$biomotor, $nama, $satuan, $tipe, $bilateral, $tinggiBaik, $targetL, $targetP, $aktif]) {
+        foreach ($this->items() as $urutan => $baris) {
+            [$biomotor, $nama, $satuan, $tipe, $bilateral, $tinggiBaik, $targetL, $targetP, $aktif] = $baris;
+            $cabor = $baris[9] ?? null;
             if (TestItem::query()->where('name', $nama)->exists()) {
                 continue;
             }
 
             TestItem::create([
                 'biomotor' => $biomotor,
+                'sport' => $cabor,
                 'name' => $nama,
                 'unit' => $satuan,
                 'calc_type' => $tipe,

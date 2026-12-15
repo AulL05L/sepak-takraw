@@ -97,7 +97,8 @@ class StoreTestResultRequest extends FormRequest
             return;
         }
 
-        $aktif = TestItem::query()->active()->get()->keyBy('id');
+        // Hanya item yang berlaku untuk cabor atlet ini (item umum + item cabornya).
+        $aktif = TestItem::query()->active()->untukCabor($this->route('athlete')?->sport)->get()->keyBy('id');
         $this->terisi = [];
 
         foreach ((array) $this->input('hasil', []) as $id => $isian) {

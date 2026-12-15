@@ -8,6 +8,7 @@ use App\Models\TestItem;
 use App\Models\TestResult;
 use App\Support\Benchmark\KonteksSesi;
 use App\Support\Benchmark\Persentase;
+use App\Support\Cabor\Cabor;
 use App\Support\Tests\Bmi;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -52,7 +53,7 @@ class TeamSummaryController extends Controller
 
         $konteks = KonteksSesi::dariPermintaan($request, $request->user());
 
-        $item = TestItem::query()->where('is_active', true)->orderBy('order')->orderBy('id')->get();
+        $item = TestItem::query()->where('is_active', true)->untukCabor(Cabor::aktif())->orderBy('order')->orderBy('id')->get();
 
         // Hanya item yang punya benchmark jadi kolom; sisanya disebut di bawah tabel (D-26).
         [$berbenchmark, $tanpaAcuan] = $item->partition(fn (TestItem $i) => $i->target_l !== null || $i->target_p !== null);

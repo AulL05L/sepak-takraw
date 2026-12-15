@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * tidak bisa dinyatakan satu nilai calc_type. Karena itu ada kolom
  * is_bilateral; isBilateral() membacanya atau calc_type Bilateral.
  */
-#[Fillable(['biomotor', 'name', 'unit', 'calc_type', 'is_bilateral', 'higher_is_better', 'target_l', 'target_p', 'is_active', 'order'])]
+#[Fillable(['biomotor', 'sport', 'name', 'unit', 'calc_type', 'is_bilateral', 'higher_is_better', 'target_l', 'target_p', 'is_active', 'order'])]
 class TestItem extends Model
 {
     /** @use HasFactory<TestItemFactory> */
@@ -53,6 +53,23 @@ class TestItem extends Model
     public function scopeActive(Builder $query): void
     {
         $query->where('is_active', true)->orderBy('order');
+    }
+
+    /**
+     * Item yang berlaku untuk satu cabor: item umum ditambah item khusus cabor
+     * itu. Null berarti tanpa saringan (semua item).
+     */
+    public function scopeUntukCabor(Builder $query, ?string $cabor): void
+    {
+        if ($cabor !== null) {
+            $query->where(fn ($q) => $q->whereNull('sport')->orWhere('sport', $cabor));
+        }
+    }
+
+    /** Apakah item ini berlaku untuk cabor tersebut. */
+    public function berlakuUntuk(?string $cabor): bool
+    {
+        return $this->sport === null || $this->sport === $cabor;
     }
 
     /** Diukur per sisi (kanan dan kiri)? Berlaku juga untuk item epley bilateral. */

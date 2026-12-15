@@ -4,6 +4,7 @@ namespace App\Support\Pemulihan;
 
 use App\Models\ReadinessEntry;
 use App\Models\Setting;
+use App\Models\TrainingSession;
 use App\Support\Load\LoadCalculator;
 use App\Support\Periodisasi\Kalender;
 use Carbon\CarbonInterface;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Menyusun sinyal pemulihan untuk banyak atlet dan banyak hari sekaligus,
- * dengan jumlah query tetap (sepuluh) berapa pun jumlah atlet atau harinya.
+ * dengan jumlah query tetap (dua belas) berapa pun jumlah atlet atau harinya.
  *
  * Satu pemanggilan memuat:
  * - entri readiness pada [awal - jendela baseline, akhir] beserta jawabannya,
@@ -52,7 +53,13 @@ final class SinyalPemulihan
     /** @var array<string, list<int>> atlet aktif per cabor, pembanding beban tim */
     private array $rekan = [];
 
+    /** @var array<int, array<string, true>> hari atlet hadir di sesi latihan kekuatan */
+    private array $kekuatan = [];
+
     private int $jendela;
+
+    /** @var array<string, float> ambang pemulihan yang ditetapkan pelatih */
+    private array $ambang = [];
 
     private int $minimal;
 
@@ -63,6 +70,9 @@ final class SinyalPemulihan
     {
         $this->jendela = (int) Setting::get('readiness.baseline_window_days', 28);
         $this->minimal = (int) Setting::get('readiness.baseline_min_entries', 14);
+        foreach (array_keys(ArahPemulihan::KUNCI_AMBANG) as $k) {
+            $this->ambang[$k] = ArahPemulihan::ambang($k);
+        }
 
         if ($idAtlet === []) {
             return;
@@ -108,6 +118,19 @@ final class SinyalPemulihan
             ->get(['m.athlete_id', 'm.weight_kg', 't.test_date'])
             ->each(function ($b): void {
                 $this->berat[(int) $b->athlete_id][substr((string) $b->test_date, 0, 10)] = (float) $b->weight_kg;
+            });
+
+        // Hari latihan kekuatan: ice bath ditahan setelahnya di fase membangun.
+        DB::table('session_participations as p')
+            ->join('training_sessions as s', 's.id', '=', 'p.training_session_id')
+            ->whereIn('p.athlete_id', $idAtlet)
+            ->where('p.attendance', 'hadir')
+            ->whereIn('s.label', TrainingSession::JENIS_KEKUATAN)
+            ->whereDate('s.session_date', '>=', $awal->toDateString())
+            ->whereDate('s.session_date', '<=', $akhir->toDateString())
+            ->get(['p.athlete_id', 's.session_date'])
+            ->each(function ($r): void {
+                $this->kekuatan[(int) $r->athlete_id][substr((string) $r->session_date, 0, 10)] = true;
             });
 
         // Fase periodisasi dan pertandingan cabor tiap atlet, untuk saran modalitas.
@@ -181,6 +204,8 @@ final class SinyalPemulihan
             'monotony' => LoadCalculator::monotony($tujuh),
             'acwr' => $riwayatCukup ? LoadCalculator::acwrDariDeret($deret) : null,
             'bebanVsTim' => $this->bebanVsTim($idAtlet, $hari),
+            'ambang' => $this->ambang,
+            'latihanKekuatan' => isset($this->kekuatan[$idAtlet][$hari->toDateString()]),
             'beratKg' => $this->beratPada($idAtlet, $hari),
             'fase' => $this->kalender?->fasePada($this->cabor[$idAtlet] ?? null, $hari),
             'hariKePertandingan' => $this->kalender?->hariKePertandingan($this->cabor[$idAtlet] ?? null, $hari),

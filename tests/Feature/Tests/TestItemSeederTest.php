@@ -29,9 +29,11 @@ class TestItemSeederTest extends TestCase
     {
         $this->seedItems();
 
-        $this->assertSame(17, TestItem::where('is_active', true)->count());
-        $this->assertSame(17, TestItem::active()->count());
-        $this->assertSame(18, TestItem::count());
+        // 17 item umum dan 4 item contoh khusus cabor (16 Des 2026).
+        $this->assertSame(17, TestItem::where('is_active', true)->whereNull('sport')->count());
+        $this->assertSame(21, TestItem::active()->count());
+        $this->assertSame(22, TestItem::count());
+        $this->assertSame(19, TestItem::active()->untukCabor('pencak_silat')->count());
     }
 
     public function test_y_shaped_ada_tapi_nonaktif(): void
@@ -78,7 +80,7 @@ class TestItemSeederTest extends TestCase
     {
         $this->seedItems();
 
-        $rendahBaik = TestItem::where('higher_is_better', false)->orderBy('order')->pluck('name')->all();
+        $rendahBaik = TestItem::where('higher_is_better', false)->whereNull('sport')->orderBy('order')->pluck('name')->all();
 
         $this->assertSame(['Sprint 20 m', 'T Test', 'Y-Shaped Test'], $rendahBaik);
     }
@@ -111,7 +113,7 @@ class TestItemSeederTest extends TestCase
         $this->seedItems();
         $this->seedItems();
 
-        $this->assertSame(18, TestItem::count());
+        $this->assertSame(22, TestItem::count());
     }
 
     public function test_seeder_dasar_mengisi_master_item_juga_di_produksi_dan_aman_diulang(): void
@@ -124,12 +126,12 @@ class TestItemSeederTest extends TestCase
             $this->app->make(DatabaseSeeder::class)->run();
         } catch (\RuntimeException) {
         }
-        $this->assertSame(18, TestItem::count());
+        $this->assertSame(22, TestItem::count());
 
         $this->app->make(TestItemSeeder::class)->run();
         $this->app->make(TestItemSeeder::class)->run();
 
-        $this->assertSame(18, TestItem::count());
+        $this->assertSame(22, TestItem::count());
     }
 
     public function test_seeder_ulang_tidak_menimpa_ubahan_operator(): void
@@ -143,7 +145,7 @@ class TestItemSeederTest extends TestCase
 
         $this->assertTrue(TestItem::where('name', 'Y-Shaped Test')->firstOrFail()->is_active);
         $this->assertSame('2.80', TestItem::where('name', 'Sprint 20 m')->firstOrFail()->target_l);
-        $this->assertSame(18, TestItem::count());
+        $this->assertSame(22, TestItem::count());
     }
 
     public function test_side_default_string_kosong_mencegah_baris_ganda(): void

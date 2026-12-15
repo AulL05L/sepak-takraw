@@ -3,6 +3,7 @@
 namespace App\Support\Tests\Items;
 
 use App\Models\Athlete;
+use App\Models\TestItem;
 use App\Models\TestResult;
 use App\Models\TestSession;
 use App\Models\User;
@@ -51,20 +52,22 @@ class TestResultItem implements ItemButirTes
             ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $perAtlet->keys()))
             ->when($pengguna->role->isAtlet(), fn ($q) => $q->whereKey($pengguna->athlete_id ?? 0))
             ->orderBy('code')
-            ->get(['id', 'code']);
+            ->get(['id', 'code', 'sport']);
 
         // Jumlah hasil yang diharapkan per atlet: satu per item aktif, dua untuk item
         // dua sisi (kanan dan kiri). Dipakai untuk status Lengkap / Kurang N tes.
-        $diharapkan = \App\Models\TestItem::query()->where('is_active', true)->get()
-            ->sum(fn (\App\Models\TestItem $i) => $i->isBilateral() ? 2 : 1);
+        // Item khusus cabor hanya diharapkan dari atlet cabor itu.
+        $aktif = TestItem::query()->where('is_active', true)->get();
+        $diharapkanUntuk = fn (Athlete $a): int => (int) $aktif->filter(fn ($i) => $i->berlakuUntuk($a->sport))
+            ->sum(fn (TestItem $i) => $i->isBilateral() ? 2 : 1);
 
-        $ringkasan = $atlet->map(function (Athlete $a) use ($perAtlet, $diharapkan) {
+        $ringkasan = $atlet->map(function (Athlete $a) use ($perAtlet, $diharapkanUntuk) {
             $milik = $perAtlet->get($a->id, collect());
 
             return [
                 'atlet' => $a,
                 'terisi' => $milik->count(),
-                'diharapkan' => $diharapkan,
+                'diharapkan' => $diharapkanUntuk($a),
                 'menunggu' => $milik->filter(
                     fn (TestResult $r) => $r->value === null && ($r->extra['alasan'] ?? null) === AlasanHasil::MENUNGGU_BERAT,
                 )->count(),
