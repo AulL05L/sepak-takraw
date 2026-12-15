@@ -42,7 +42,7 @@
                 <tbody>
                     @foreach ($baris as $k => $b)
                         <tr>
-                            <th scope="row">{{ $b['nama'] }} <small class="sp-redup">{{ $b['per'] }}</small></th>
+                            <td><strong>{{ $b['nama'] }}</strong> <small class="sp-redup">{{ $b['per'] }}</small></td>
                             <td>{{ $b['n'] }}</td>
                             <td>{{ $waktu($b['web']) }}</td>
                             <td>

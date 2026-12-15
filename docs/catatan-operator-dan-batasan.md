@@ -43,7 +43,7 @@ Pada formulir sesi latihan, memilih **"Belum ada"** pada RPE seorang atlet **tid
 
 ```sh
 php artisan migrate:fresh --seed            # basis data bersih + akun login
-php artisan db:seed --class=DemoDataSeeder  # data contoh empat minggu
+php artisan db:seed --class=DemoDataSeeder  # data contoh sepuluh minggu
 ```
 
 Jangan jalankan `migrate:fresh` pada basis data yang berisi data atlet sungguhan.

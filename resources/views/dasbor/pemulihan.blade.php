@@ -173,7 +173,7 @@
                         @foreach (App\Enums\KeputusanPelatih::cases() as $k)
                             @php $r = $rekapKeputusan[$k->value]; @endphp
                             <tr>
-                                <th scope="row">{{ $k->label() }}</th>
+                                <td><strong>{{ $k->label() }}</strong></td>
                                 <td>{{ $r['jumlah'] }}</td>
                                 @foreach (array_keys($namaHasil) as $h)
                                     <td>{{ $r[$h] }}@if ($r['jumlah'] > 0 && $h !== 'belum') <small class="sp-redup">({{ round($r[$h] / $r['jumlah'] * 100) }}%)</small>@endif</td>

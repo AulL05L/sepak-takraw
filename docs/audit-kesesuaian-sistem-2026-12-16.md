@@ -158,3 +158,25 @@ Yang perlu disesuaikan sebelum validasi:
 
 - **Daftar cabor, item dan target tes per cabor, serta cara uji efektivitas memakai data contoh dulu.** Semua ditandai "contoh" di layar, dan bisa ditukar dengan data PPLM tanpa mengubah kode.
 - **Ambang divalidasi pelatih sebagai pengambil keputusan.** Sistem memberi nilai bawaan yang berujukan literatur. Pelatih fisik menyetujui atau mengubahnya lewat layar pengaturan, dan setiap perubahan tercatat (siapa, kapan, dari berapa ke berapa) dengan versi aturan yang naik. Validasi ahli tetap bisa ditambahkan di tahap uji kelayakan ADDIE tanpa mengubah alur ini.
+
+---
+
+## Status penerapan (16 Desember 2026)
+
+Semua butir prioritas tinggi dan sedang sudah dikerjakan dan di-commit:
+
+1. **Commit pekerjaan.** Selesai (`1de9742`).
+2. **L-1, L-2. Arah pemulihan sama di semua layar.** Pembanding beban dihitung di `SinyalPemulihan` terhadap rekan aktif satu cabor (`1c648e2`).
+3. **L-3, U-1. Cabor tidak dicampur.** Bawaan pelatih satu cabor. Biomotor, Kekuatan, Ringkasan, dan laporan tim meminta satu cabor bila "Semua cabor" dipilih. Beban di Hari ini dibanding rekan satu cabor (`a52633c`).
+4. **L-7. Keputusan pelatih dan evaluasi.** Kartu "Perlu ditindaklanjuti" punya tombol Diikuti, Disesuaikan, dan Tidak diikuti. Rekap pemulihan menilai hasilnya dari arah keesokan harinya (`a409b75`).
+5. **L-6. Item tes per cabor.** Item umum ditambah empat item contoh khusus Pencak Silat dan Bulu Tangkis, dipakai di layar, laporan, validasi, dan data demo.
+6. **L-4, L-5, U-3. Sesi latihan.** Sesi baru milik cabor aktif. Jenis sesi berupa pilihan tetap. Ice bath hanya ditahan pada hari latihan kekuatan.
+7. **L-10. Layar Ambang.** Pelatih fisik menetapkan dan menyetujui ambang kesiapan dan pemulihan. Perubahan tercatat dan menaikkan versi aturan (`9554cc4`).
+8. **Uji efektivitas.** Lama pengisian formulir dan penyusunan laporan tercatat otomatis, lalu dibandingkan dengan waktu manual contoh (`2cbc3ca`).
+9. **Laporan cetak.** Memuat kotak periodisasi (fase, pertandingan, status taper), plus pemilih sesi tes (`9ab3f74`, `c4a7bf4`).
+10. **U-4. Kotak taper.** Tidak lagi terhimpit di layar sempit.
+
+Yang belum:
+- **U-2. Panduan PDF dan video.** Belum diperbarui. Dikerjakan bersama paket folder validasi untuk klien.
+- **Grafik dan sheet per atlet di Excel.** Belum dikerjakan (prioritas rendah).
+- **Google Sheets.** Belum tersambung; butuh akun Google pengguna.
