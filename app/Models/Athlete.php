@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Cabor\Cabor;
 use Carbon\CarbonInterface;
 use Database\Factories\AthleteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -14,12 +15,16 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * opsional, diisi pelatih fisik atas permintaan klien (5 Desember 2026).
  * Layar memakai label: nama bila ada, kode bila belum.
  */
-#[Fillable(['code', 'name', 'gender', 'birth_date', 'position', 'height_cm', 'is_active'])]
+#[Fillable(['code', 'name', 'sport', 'gender', 'birth_date', 'position', 'height_cm', 'is_active'])]
 class Athlete extends Model
 {
     /** @use HasFactory<AthleteFactory> */
     use HasFactory;
 
+    /**
+     * Posisi cabor bawaan (Sepak Takraw). Posisi cabor lain ada di
+     * config/cabor.php; layar memakai Cabor::posisi() atau posisiAktif().
+     */
     public const POSITIONS = ['smash', 'umpan', 'tekong'];
 
     public const GENDERS = ['L', 'P'];
@@ -34,6 +39,11 @@ class Athlete extends Model
             'height_cm' => 'integer',
             'is_active' => 'boolean',
         ];
+    }
+
+    public function getNamaCaborAttribute(): string
+    {
+        return Cabor::nama($this->sport);
     }
 
     /** @return HasOne<User, $this> */

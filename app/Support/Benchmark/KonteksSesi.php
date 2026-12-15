@@ -5,6 +5,7 @@ namespace App\Support\Benchmark;
 use App\Models\Athlete;
 use App\Models\TestSession;
 use App\Models\User;
+use App\Support\Cabor\Cabor;
 use Illuminate\Http\Request;
 
 /**
@@ -107,12 +108,12 @@ final class KonteksSesi
             : ($tersedia[0]['id'] ?? null);
 
         $posisi = $request->query('posisi');
-        $posisi = is_string($posisi) && in_array($posisi, Athlete::POSITIONS, true) ? $posisi : null;
+        $posisi = is_string($posisi) && in_array($posisi, Cabor::posisiAktif(), true) ? $posisi : null;
 
         $gender = $request->query('gender');
         $gender = is_string($gender) && in_array($gender, ['L', 'P'], true) ? $gender : null;
 
-        $atlet = Athlete::query()
+        $atlet = Cabor::terapkan(Athlete::query())
             ->where('is_active', true)
             ->when($posisi !== null, fn ($q) => $q->where('position', $posisi))
             ->when($gender !== null, fn ($q) => $q->where('gender', $gender))

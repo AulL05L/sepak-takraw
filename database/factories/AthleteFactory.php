@@ -22,6 +22,7 @@ class AthleteFactory extends Factory
     {
         return [
             'code' => 'A'.fake()->unique()->numberBetween(100, 999),
+            'sport' => 'sepak_takraw',
             'gender' => fake()->randomElement(Athlete::GENDERS),
             'birth_date' => fake()->dateTimeBetween('-23 years', '-19 years')->format('Y-m-d'),
             'position' => fake()->randomElement(Athlete::POSITIONS),

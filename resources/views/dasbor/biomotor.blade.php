@@ -31,7 +31,7 @@
 @endphp
 
 @section('content')
-    <span class="sp-kicker">Dasbor Biomotor</span>
+    <span class="sp-kicker">Dasbor Biomotor &middot; {{ App\Support\Cabor\Cabor::namaAktif() }}</span>
     <h1 class="sp-judul mt-1">Kondisi fisik tim</h1>
     <p class="sp-bantuan sp-bantuan-lebar">
         Tren hasil tes tim dari sesi ke sesi. Titik lebih tinggi selalu berarti lebih baik, termasuk item yang
@@ -72,7 +72,7 @@
                     <label for="bio-posisi" class="sp-label-isian">Posisi</label>
                     <select id="bio-posisi" name="posisi">
                         <option value="">Semua</option>
-                        @foreach (App\Models\Athlete::POSITIONS as $p)
+                        @foreach (App\Support\Cabor\Cabor::posisiAktif() as $p)
                             <option value="{{ $p }}" @selected($p === $posisi)>{{ ucfirst($p) }}</option>
                         @endforeach
                     </select>

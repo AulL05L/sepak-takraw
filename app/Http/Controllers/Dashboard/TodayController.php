@@ -8,9 +8,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Athlete;
 use App\Models\ReadinessEntry;
 use App\Models\Setting;
+use App\Support\Cabor\Cabor;
 use App\Support\Load\LoadCalculator;
 use App\Support\Pemulihan\SinyalPemulihan;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 
 /**
  * Dasbor Hari Ini: kesiapan seluruh skuad pada hari WIB ini.
@@ -54,7 +57,7 @@ class TodayController extends Controller
         $pengguna = request()->user();
 
         // Hanya atlet aktif: yang nonaktif tidak muncul dan tidak ikut hitungan apa pun.
-        $atlet = Athlete::query()->where('is_active', true)->orderBy('code')->get();
+        $atlet = Cabor::terapkan(Athlete::query())->where('is_active', true)->orderBy('code')->get();
 
         $entri = ReadinessEntry::query()
             ->whereIn('athlete_id', $atlet->modelKeys())
@@ -182,11 +185,11 @@ class TodayController extends Controller
      * pada hari itu. Atlet yang baru dinonaktifkan hilang dari hari-hari lampau,
      * sama seperti di seluruh layar ini.
      *
-     * @param  \Illuminate\Support\Collection<int, Athlete>  $atlet
-     * @param  \Illuminate\Support\Collection<int, bool>  $bolehKeluhanPer
+     * @param  Collection<int, Athlete>  $atlet
+     * @param  Collection<int, bool>  $bolehKeluhanPer
      * @return list<array<string, mixed>>
      */
-    private function tren($atlet, $bolehKeluhanPer, \Carbon\CarbonInterface $hariIni): array
+    private function tren($atlet, $bolehKeluhanPer, CarbonInterface $hariIni): array
     {
         $awal = $hariIni->copy()->subDays(self::JENDELA_TREN_HARI - 1);
 

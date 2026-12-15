@@ -5,10 +5,10 @@ namespace App\Http\Controllers\Dashboard;
 use App\Actions\Readiness\RecordReadinessEntry;
 use App\Enums\ReadinessStatus;
 use App\Http\Controllers\Controller;
-use App\Models\Athlete;
 use App\Models\ReadinessEntry;
 use App\Models\Setting;
 use App\Support\Biomotor\Sparkline;
+use App\Support\Cabor\Cabor;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
@@ -62,7 +62,7 @@ class ManagementController extends Controller
 
         // Hanya posisi: tidak ada kolom yang mengenali satu atlet. Atlet tanpa posisi (null) menjadi kunci ''.
         $perPosisiAktif = [];
-        $baris = DB::table('athletes')
+        $baris = Cabor::terapkan(DB::table('athletes'))
             ->where('is_active', true)
             ->selectRaw('position, count(*) as jumlah')
             ->groupBy('position')
@@ -75,6 +75,7 @@ class ManagementController extends Controller
         $entri = DB::table('readiness_entries as e')
             ->join('athletes as a', 'a.id', '=', 'e.athlete_id')
             ->where('a.is_active', true)
+            ->when(Cabor::aktif() !== null, fn ($q) => $q->where('a.sport', Cabor::aktif()))
             ->whereDate('e.entry_date', '>=', $awal->toDateString())
             ->whereDate('e.entry_date', '<=', $hariIni->toDateString())
             ->get(['e.entry_date', 'e.score', 'e.status_tanpa_keluhan', 'a.position'])
@@ -156,7 +157,7 @@ class ManagementController extends Controller
      */
     private function posisi(array $perPosisiAktif, array $entriHariIni): array
     {
-        $kunci = Athlete::POSITIONS;
+        $kunci = Cabor::posisiAktif();
         if (isset($perPosisiAktif[''])) {
             $kunci[] = '';
         }

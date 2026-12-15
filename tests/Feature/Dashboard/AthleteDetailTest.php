@@ -532,8 +532,13 @@ class AthleteDetailTest extends TestCase
         // (SinyalPemulihan) memuat entri + jawaban + pertanyaan, beban harian
         // (dua query), sesi tertua, dan dua pengaturan baseline. Tujuh query
         // tetap untuk tujuh hari sekaligus, berapa pun data atletnya.
+        // Naik dari 24 ke 25 pada 14 Desember 2026: SinyalPemulihan memuat berat
+        // badan dari antropometri untuk takaran nutrisi per kg. Satu query tetap.
         $this->assertSame($dasar, $hitung($besar));
-        $this->assertLessThanOrEqual(24, $dasar);
+        // Naik dari 25 ke 28 pada 15 Desember 2026: SinyalPemulihan membaca cabor
+        // atlet, fase periodisasi, dan pertandingan untuk saran modalitas. Tiga
+        // query tetap.
+        $this->assertLessThanOrEqual(28, $dasar);
     }
 
     // ---- Radar terhadap benchmark (spesifikasi 10.2) ----

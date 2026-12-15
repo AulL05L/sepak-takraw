@@ -3,6 +3,7 @@
 namespace App\Support\Laporan;
 
 use App\Actions\Readiness\RecordReadinessEntry;
+use App\Enums\Attendance;
 use App\Enums\CalcType;
 use App\Enums\ReadinessStatus;
 use App\Models\Athlete;
@@ -12,9 +13,12 @@ use App\Models\TestResult;
 use App\Models\TestSession;
 use App\Support\Benchmark\DasborHasilTes;
 use App\Support\Load\LoadCalculator;
+use App\Support\Pemulihan\ArahPemulihan;
 use App\Support\Pemulihan\SinyalPemulihan;
+use App\Support\Readiness\ReadinessScorer;
 use App\Support\Tests\Bmi;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -87,7 +91,7 @@ final class LaporanAtlet
 
         $acwr = $l['beban']['acwr'];
         if ($acwr !== null && $acwr > 1.5) {
-            $hasil[] = 'Beban naik terlalu cepat (ACWR '.number_format($acwr, 2, ',', '.').'): naikkan beban secara bertahap.';
+            $hasil[] = 'Beban naik cepat (ACWR '.number_format($acwr, 2, ',', '.').'): cek kondisi atlet dan naikkan beban secara bertahap.';
         }
 
         $imt = $l['antropometri']['terakhir'];
@@ -149,7 +153,7 @@ final class LaporanAtlet
         }
 
         // Kebiasaan nadi istirahat atlet (baseline) dan SWC, sama dengan arah pemulihan.
-        $nadi = \App\Support\Readiness\ReadinessScorer::baselineUkuran($a, 'rhr_bpm', $hari);
+        $nadi = ReadinessScorer::baselineUkuran($a, 'rhr_bpm', $hari);
 
         return [
             'terisi' => $entri->count(),
@@ -158,7 +162,7 @@ final class LaporanAtlet
             'hitung' => $hitung,
             'deret' => $deret,
             'nadiBiasa' => $nadi['mean'],
-            'nadiSwc' => $nadi['mean'] === null ? null : max(\App\Support\Pemulihan\ArahPemulihan::SWC_FAKTOR * $nadi['sd'], \App\Support\Pemulihan\ArahPemulihan::NADI_MINIMAL),
+            'nadiSwc' => $nadi['mean'] === null ? null : max(ArahPemulihan::SWC_FAKTOR * $nadi['sd'], ArahPemulihan::NADI_MINIMAL),
             'bolehKeluhan' => $bolehKeluhan,
             'keluhan' => array_values(array_filter($deret, fn ($h) => $h['keluhan'] !== null)),
         ];
@@ -174,7 +178,7 @@ final class LaporanAtlet
         $rpe = DB::table('session_participations as p')
             ->join('training_sessions as s', 's.id', '=', 'p.training_session_id')
             ->where('p.athlete_id', $a->id)
-            ->where('p.attendance', \App\Enums\Attendance::Hadir->value)
+            ->where('p.attendance', Attendance::Hadir->value)
             ->whereNotNull('p.rpe')
             ->whereDate('s.session_date', '>=', $hari->copy()->subDays(self::HARI_KESIAPAN - 1)->toDateString())
             ->whereDate('s.session_date', '<=', $hari->toDateString())
@@ -223,7 +227,7 @@ final class LaporanAtlet
             ->get(['a.height_cm', 'a.weight_kg', 'a.bmi', 's.label', 's.test_date'])
             ->map(fn (object $b) => [
                 'sesi' => $b->label,
-                'tanggal' => \Illuminate\Support\Carbon::parse($b->test_date),
+                'tanggal' => Carbon::parse($b->test_date),
                 'tinggi' => (int) $b->height_cm,
                 'berat' => (float) $b->weight_kg,
                 'bmi' => (float) $b->bmi,
@@ -263,8 +267,8 @@ final class LaporanAtlet
 
         $butir = TestItem::query()->active()->get();
 
-        // Peringkat di skuad aktif pada sesi yang sama, dari rata-rata persen target.
-        $skuad = Athlete::query()->where('is_active', true)->get();
+        // Peringkat di skuad aktif SECABOR pada sesi yang sama, dari rata-rata persen target.
+        $skuad = Athlete::query()->where('is_active', true)->where('sport', $a->sport)->get();
         $rata = collect(LaporanTim::persenSesi($skuad, $sesi->id)['perAtlet'])
             ->map(fn ($p) => $p['rata'])->filter(fn ($p) => $p !== null)->sortDesc();
         $urutan = array_search($a->id, $rata->keys()->all(), true);

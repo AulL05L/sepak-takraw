@@ -29,7 +29,7 @@ use RuntimeException;
 use Tests\TestCase;
 
 /**
- * Data contoh empat minggu untuk demo sempro. Tiap keadaan "aneh" di sini sengaja
+ * Data contoh sepuluh minggu untuk demo sempro. Tiap keadaan "aneh" di sini sengaja
  * ada untuk memperlihatkan satu perilaku sistem, jadi jumlahnya dijaga persis.
  */
 class DemoSeederTest extends TestCase
@@ -85,7 +85,7 @@ class DemoSeederTest extends TestCase
         return Athlete::query()->where('is_active', true)->pluck('id')->all();
     }
 
-    public function test_dua_puluh_delapan_hari_entri_readiness(): void
+    public function test_tujuh_puluh_hari_entri_readiness(): void
     {
         $this->isiData();
 
@@ -94,14 +94,14 @@ class DemoSeederTest extends TestCase
             ->groupBy('athlete_id')
             ->pluck('jumlah', 'athlete_id');
 
-        // 22 atlet aktif punya 28 entri penuh; yang bergabung baru (9) dan atlet nonaktif (25) berbeda.
-        $this->assertCount(22, $perAtlet->filter(fn ($n) => (int) $n === 28));
+        // 22 atlet aktif punya 70 entri penuh; yang bergabung baru (9) dan atlet nonaktif berbeda.
+        $this->assertCount(22, $perAtlet->filter(fn ($n) => (int) $n === 70));
 
-        // Hari-harinya berurutan tanpa lubang: 28 tanggal berbeda, rentang 28 hari.
-        $penuh = $perAtlet->filter(fn ($n) => (int) $n === 28)->keys();
+        // Hari-harinya berurutan tanpa lubang: 70 tanggal berbeda, rentang 70 hari.
+        $penuh = $perAtlet->filter(fn ($n) => (int) $n === 70)->keys();
         foreach ($penuh as $id) {
             $tanggal = ReadinessEntry::where('athlete_id', $id)->orderBy('entry_date')->pluck('entry_date');
-            $this->assertSame(27, (int) $tanggal->first()->diffInDays($tanggal->last()));
+            $this->assertSame(69, (int) $tanggal->first()->diffInDays($tanggal->last()));
         }
 
         // Pengisi bukan satu-satunya atlet itu sendiri: ada entri yang diisikan pelatih fisik.
@@ -148,7 +148,7 @@ class DemoSeederTest extends TestCase
 
         // Keduanya punya riwayat lengkap, bukan atlet tanpa data.
         foreach ($belum as $id) {
-            $this->assertSame(28, ReadinessEntry::where('athlete_id', $id)->count());
+            $this->assertSame(70, ReadinessEntry::where('athlete_id', $id)->count());
         }
         $this->assertSame(24, Athlete::where('is_active', true)->count());
         $this->assertSame(1, Athlete::where('is_active', false)->count());
@@ -242,21 +242,18 @@ class DemoSeederTest extends TestCase
         }
     }
 
-    public function test_acwr_belum_cukup_data(): void
+    public function test_acwr_hanya_untuk_atlet_dengan_riwayat_28_hari(): void
     {
         $this->isiData();
 
-        $awal = TrainingSession::min('session_date');
-        $akhir = TrainingSession::max('session_date');
-
-        $this->assertLessThan(
-            28,
-            Carbon::parse($awal)->diffInDays(Carbon::parse($akhir)) + 1
-        );
-
         $hariIni = Carbon::now('Asia/Jakarta')->startOfDay();
         foreach (Athlete::where('is_active', true)->get() as $atlet) {
-            $this->assertNull(LoadCalculator::acwr($atlet, $hariIni));
+            $acwr = LoadCalculator::acwr($atlet, $hariIni);
+            if (in_array($atlet->code, ['A21', 'A22'], true)) {
+                $this->assertNull($acwr, "{$atlet->code} baru 9 hari berlatih");
+            } else {
+                $this->assertNotNull($acwr, "{$atlet->code} punya riwayat 10 minggu");
+            }
         }
 
         // Ada sesi latihan hari ini supaya dasbor Hari Ini punya beban.
@@ -290,7 +287,7 @@ class DemoSeederTest extends TestCase
         $entri = ReadinessEntry::with(['athlete', 'questionnaire.questions'])->get();
         $jawaban = ReadinessAnswer::get()->groupBy('entry_id');
 
-        $this->assertCount(22 * 28 + 2 * 9 + 25, $entri);
+        $this->assertCount(22 * 70 + 2 * 9 + 67, $entri);
 
         foreach ($entri as $e) {
             $pasangan = $e->questionnaire->questions->map(
@@ -601,8 +598,6 @@ class DemoSeederTest extends TestCase
      *
      * Berbenih-benih di sini karena satu benih saja tidak membuktikan apa pun:
      * yang rapuh justru kebergantungan pada undian.
-     *
-     * @param  int  $benih
      */
     #[DataProvider('benihAcak')]
     public function test_seeder_tidak_gagal_pada_benih_acak_mana_pun(int $benih): void

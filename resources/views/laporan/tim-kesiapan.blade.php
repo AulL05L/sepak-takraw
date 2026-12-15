@@ -25,7 +25,7 @@
 
 @section('content')
 <div class="sp-pr">
-    @include('laporan._kop', ['judul' => 'Laporan tim · kesiapan harian', 'tanggal' => $l['tanggal']])
+    @include('laporan._kop', ['judul' => 'Laporan tim · kesiapan harian · '.App\Support\Cabor\Cabor::namaAktif(), 'tanggal' => $l['tanggal']])
 
     <div class="sp-pr-nama">
         <strong>PPLM DKI Jakarta</strong>

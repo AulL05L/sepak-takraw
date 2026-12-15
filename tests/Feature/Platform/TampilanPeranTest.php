@@ -118,7 +118,7 @@ class TampilanPeranTest extends TestCase
         $this->assertSame('/dasbor', $u->homePath());
         $menu = $this->menu($u);
         // Ia hanya membaca: latihan dan tes ada di "Riwayat", bukan "Input data".
-        $this->assertStringContainsString('Riwayat Latihan Tes', $menu);
+        $this->assertStringContainsString('Riwayat Periodisasi Latihan Tes', $menu);
         $this->assertStringNotContainsString('Input data', $menu);
     }
 

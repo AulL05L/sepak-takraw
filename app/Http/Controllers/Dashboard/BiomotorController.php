@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Dashboard;
 
+use App\Enums\CalcType;
 use App\Http\Controllers\Controller;
 use App\Models\Athlete;
 use App\Models\TestItem;
 use App\Models\TestResult;
 use App\Support\Benchmark\Persentase;
 use App\Support\Biomotor\Sparkline;
+use App\Support\Cabor\Cabor;
 use App\Support\Tests\PresisiNilai;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
@@ -48,7 +50,7 @@ class BiomotorController extends Controller
 
         // Penyaring: posisi dan gender mempersempit atlet; banding memilih sesi pembanding.
         $posisi = $request->query('posisi');
-        $posisi = is_string($posisi) && in_array($posisi, Athlete::POSITIONS, true) ? $posisi : null;
+        $posisi = is_string($posisi) && in_array($posisi, Cabor::posisiAktif(), true) ? $posisi : null;
         $gender = $request->query('gender');
         $gender = is_string($gender) && in_array($gender, ['L', 'P'], true) ? $gender : null;
         $banding = $request->query('banding') === 'awal' ? 'awal' : 'sebelumnya';
@@ -59,6 +61,7 @@ class BiomotorController extends Controller
             ->join('test_sessions as s', 's.id', '=', 'r.test_session_id')
             ->join('athletes as a', 'a.id', '=', 'r.athlete_id')
             ->where('a.is_active', true)
+            ->when(Cabor::aktif() !== null, fn ($q) => $q->where('a.sport', Cabor::aktif()))
             ->when($posisi !== null, fn ($q) => $q->where('a.position', $posisi))
             ->when($gender !== null, fn ($q) => $q->where('a.gender', $gender))
             ->whereNotNull('r.value')
@@ -121,7 +124,7 @@ class BiomotorController extends Controller
             'ambangAsimetri' => self::AMBANG_ASIMETRI,
             'kelompok' => $kelompok,
             'sesi' => $sesi,
-            'jumlahAtlet' => Athlete::query()->where('is_active', true)
+            'jumlahAtlet' => Cabor::terapkan(Athlete::query())->where('is_active', true)
                 ->when($posisi !== null, fn ($q) => $q->where('position', $posisi))
                 ->when($gender !== null, fn ($q) => $q->where('gender', $gender))
                 ->count(),
@@ -173,7 +176,7 @@ class BiomotorController extends Controller
             'aktif' => $item->is_active,
             'tinggi_baik' => $item->higher_is_better,
             // 1RM dihitung dari beban dan repetisi (Epley): estimasi, bukan pengukuran langsung.
-            'estimasi' => $item->calc_type === \App\Enums\CalcType::Epley,
+            'estimasi' => $item->calc_type === CalcType::Epley,
             'bilateral' => $item->isBilateral(),
             'sisi' => $sisi,
             'desimal' => $desimal,
@@ -430,7 +433,7 @@ class BiomotorController extends Controller
      */
     private function perPosisi(array $data, array $sisi): array
     {
-        $urutan = array_flip(Athlete::POSITIONS);
+        $urutan = array_flip(Cabor::posisi());
         $kelompok = [];
         foreach ($data as $d) {
             $kelompok[$d->position ?? ''][] = $d;

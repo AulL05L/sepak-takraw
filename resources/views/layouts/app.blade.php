@@ -109,6 +109,8 @@
                         'Pantau' => array_filter([
                             $u->can('viewTeam', App\Models\ReadinessEntry::class)
                                 ? ['/dasbor', 'Hari ini', request()->is('dasbor')] : null,
+                            $u->can('viewTeam', App\Models\ReadinessEntry::class)
+                                ? ['/dasbor/pemulihan', 'Pemulihan', request()->is('dasbor/pemulihan')] : null,
                             ($bolehRingkasanTim || $bolehRingkasanAgregat)
                                 ? [$bolehRingkasanTim ? '/dasbor/ringkasan-tim' : '/ringkasan', 'Ringkasan', request()->is('dasbor/ringkasan-tim') || request()->is('ringkasan')] : null,
                             $u->can('viewAny', App\Models\Athlete::class)
@@ -117,6 +119,8 @@
                         ($bolehIsi ? 'Input data' : 'Riwayat') => array_filter([
                             $u->can('viewAny', App\Models\ReadinessQuestionnaire::class)
                                 ? ['/kuesioner', 'Kuesioner', request()->is('kuesioner*')] : null,
+                            $u->can('viewAny', App\Models\TrainingPhase::class)
+                                ? ['/periodisasi', 'Periodisasi', request()->is('periodisasi*')] : null,
                             $u->can('viewAny', App\Models\TrainingSession::class)
                                 ? ['/latihan', 'Latihan', request()->is('latihan*')] : null,
                             $u->can('viewAny', App\Models\TestSession::class)
@@ -129,11 +133,27 @@
                                 ? ['/dasbor/kekuatan', 'Kekuatan', request()->is('dasbor/kekuatan')] : null,
                             $u->can('viewAny', App\Models\Athlete::class)
                                 ? ['/laporan', 'Laporan', request()->is('laporan*')] : null,
+                            ['/dasar-ilmiah', 'Dasar ilmiah', request()->is('dasar-ilmiah')],
                         ]),
                         'Akun' => [['/ganti-sandi', 'Ganti sandi', request()->is('ganti-sandi')]],
                     ];
                 }
             @endphp
+
+            @unless ($u->role->isAtlet())
+                {{-- Cabor aktif: menyaring semua layar tim sekaligus (Cabor::terapkan). --}}
+                <form method="POST" action="/cabor-aktif" class="sp-nav-cabor" data-kirim-otomatis>
+                    @csrf
+                    <label for="cabor-aktif" class="sp-nav-kelompok">Cabor</label>
+                    <select id="cabor-aktif" name="cabor">
+                        <option value="">Semua cabor</option>
+                        @foreach (App\Support\Cabor\Cabor::daftar() as $kunciCabor => $namaCabor)
+                            <option value="{{ $kunciCabor }}" @selected(App\Support\Cabor\Cabor::aktif() === $kunciCabor)>{{ $namaCabor }}</option>
+                        @endforeach
+                    </select>
+                    <noscript><button type="submit" class="sp-tombol">Terapkan</button></noscript>
+                </form>
+            @endunless
 
             @foreach ($kelompokNav as $judulKelompok => $butir)
                 @if ($butir !== [])

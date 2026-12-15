@@ -4,12 +4,13 @@ namespace Tests\Feature\Readiness;
 
 use App\Enums\Attendance;
 use App\Enums\ReadinessStatus;
+use App\Models\Anthropometric;
 use App\Models\Athlete;
 use App\Models\ReadinessAnswer;
 use App\Models\ReadinessEntry;
 use App\Models\ReadinessQuestionnaire;
 use App\Models\SessionParticipation;
-use App\Models\Setting;
+use App\Models\TestSession;
 use App\Models\TrainingSession;
 use App\Support\Pemulihan\SinyalPemulihan;
 use Carbon\Carbon;
@@ -158,5 +159,23 @@ class SinyalPemulihanTest extends TestCase
 
         $hitung(1); // pengaturan baseline di-cache setelah panggilan pertama
         $this->assertSame($hitung(2), $hitung(5));
+    }
+
+    public function test_berat_badan_terakhir_sampai_hari_itu(): void
+    {
+        $a = Athlete::factory()->create();
+        $this->entri($a, '2026-11-30', null);
+        foreach (['2026-10-01' => 60.0, '2026-11-15' => 62.5, '2026-12-10' => 70.0] as $tanggal => $kg) {
+            Anthropometric::factory()->create([
+                'athlete_id' => $a->id,
+                'test_session_id' => TestSession::factory()->create(['test_date' => $tanggal])->id,
+                'weight_kg' => $kg,
+            ]);
+        }
+
+        $s = (new SinyalPemulihan([$a->id], $this->hari, $this->hari))->untuk($a->id, $this->hari);
+
+        // Pengukuran 10 Desember belum terjadi pada 30 November.
+        $this->assertSame(62.5, $s['beratKg']);
     }
 }

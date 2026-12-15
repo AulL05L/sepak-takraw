@@ -5,19 +5,27 @@ use App\Http\Controllers\Api\ReadinessSeriesController;
 use App\Http\Controllers\AthleteAccountController;
 use App\Http\Controllers\AthleteController;
 use App\Http\Controllers\AthleteDetailController;
+use App\Http\Controllers\AthleteHomeController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\CaborAktifController;
 use App\Http\Controllers\Dashboard\BiomotorController;
 use App\Http\Controllers\Dashboard\ManagementController;
+use App\Http\Controllers\Dashboard\RecoveryController;
 use App\Http\Controllers\Dashboard\StrengthController;
+use App\Http\Controllers\Dashboard\StrengthTargetController;
 use App\Http\Controllers\Dashboard\TeamSummaryController;
 use App\Http\Controllers\Dashboard\TodayController;
 use App\Http\Controllers\Dev\QuickLoginController;
+use App\Http\Controllers\LaporanAtletController;
+use App\Http\Controllers\LaporanTimController;
+use App\Http\Controllers\PeriodisasiController;
 use App\Http\Controllers\ReadinessController;
 use App\Http\Controllers\ReadinessOnBehalfController;
 use App\Http\Controllers\ReadinessQuestionnaireController;
 use App\Http\Controllers\TestResultController;
 use App\Http\Controllers\TestSessionController;
+use App\Http\Controllers\TestSessionReportController;
 use App\Http\Controllers\TrainingSessionController;
 use Illuminate\Support\Facades\Route;
 
@@ -53,11 +61,26 @@ Route::middleware(['auth', 'peran.aktif'])->group(function () {
 
     Route::middleware('password.changed')->group(function () {
         Route::view('/beranda', 'beranda')->name('beranda');
+        // Kalender periodisasi per cabor: fase latihan dan hari pertandingan.
+        Route::get('/periodisasi', [PeriodisasiController::class, 'index'])->name('periodisasi.index');
+        Route::get('/periodisasi/fase/{fase}', [PeriodisasiController::class, 'showFase'])->name('periodisasi.fase.show');
+        Route::post('/periodisasi/fase', [PeriodisasiController::class, 'storeFase'])->name('periodisasi.fase.store');
+        Route::delete('/periodisasi/fase/{fase}', [PeriodisasiController::class, 'destroyFase'])->name('periodisasi.fase.destroy');
+        Route::post('/periodisasi/pertandingan', [PeriodisasiController::class, 'storePertandingan'])->name('periodisasi.pertandingan.store');
+        Route::delete('/periodisasi/pertandingan/{pertandingan}', [PeriodisasiController::class, 'destroyPertandingan'])->name('periodisasi.pertandingan.destroy');
+
+        // Dasar ilmiah: indikator, ambang interpretasi, dasar saran pemulihan, dan pustaka.
+        Route::view('/dasar-ilmiah', 'pemulihan.dasar-ilmiah')->name('dasar-ilmiah');
+        // Cabor aktif: satu saringan cabor untuk semua layar tim, dipilih di sidebar.
+        Route::post('/cabor-aktif', CaborAktifController::class)->name('cabor-aktif');
         // Beranda atlet: tugas hari ini (kesiapan, RPE) lebih dulu, data diri sesudahnya.
-        Route::get('/saya', App\Http\Controllers\AthleteHomeController::class)->name('saya');
+        Route::get('/saya', AthleteHomeController::class)->name('saya');
 
         // Dasbor Hari Ini: kesiapan skuad, yang perlu perhatian di atas.
         Route::get('/dasbor', TodayController::class)->name('dasbor.hari-ini');
+
+        // Rekap pemulihan tim: sebaran arah pemulihan, tema saran, dan tindak lanjut.
+        Route::get('/dasbor/pemulihan', RecoveryController::class)->name('dasbor.pemulihan');
 
         // Dasbor Biomotor: rerata tim per item tes dan trennya, tanpa peringkat dan skor gabungan.
         Route::get('/dasbor/biomotor', BiomotorController::class)->name('dasbor.biomotor');
@@ -67,7 +90,7 @@ Route::middleware(['auth', 'peran.aktif'])->group(function () {
 
         // Kekuatan: peringkat kekuatan relatif dan beban latihan menurut %1RM.
         Route::get('/dasbor/kekuatan', StrengthController::class)->name('dasbor.kekuatan');
-        Route::put('/dasbor/kekuatan/target', App\Http\Controllers\Dashboard\StrengthTargetController::class)->name('dasbor.kekuatan.target');
+        Route::put('/dasbor/kekuatan/target', StrengthTargetController::class)->name('dasbor.kekuatan.target');
 
         // Ringkasan manajemen: agregat skuad, tanpa data per atlet (CB-4).
         Route::get('/ringkasan', ManagementController::class)->name('ringkasan');
@@ -79,11 +102,11 @@ Route::middleware(['auth', 'peran.aktif'])->group(function () {
         // Detail: readiness 14 hari, beban, dan grafik tes. Dua segmen, jadi tidak bentrok dengan /atlet/{athlete}.
         Route::get('/atlet/{athlete}/detail', AthleteDetailController::class)->name('athletes.detail');
         // Laporan cetak (PDF lewat dialog cetak) per atlet dan per tim; Excel audit hanya untuk tim.
-        Route::get('/atlet/{athlete}/laporan', [App\Http\Controllers\LaporanAtletController::class, 'show'])->name('laporan.atlet');
-        Route::get('/atlet/{athlete}/laporan/kesiapan', [App\Http\Controllers\LaporanAtletController::class, 'kesiapan'])->name('laporan.atlet.kesiapan');
-        Route::get('/laporan', [App\Http\Controllers\LaporanTimController::class, 'show'])->name('laporan.tim');
-        Route::get('/laporan/kesiapan', [App\Http\Controllers\LaporanTimController::class, 'kesiapan'])->name('laporan.tim.kesiapan');
-        Route::get('/laporan/excel', [App\Http\Controllers\LaporanTimController::class, 'excel'])->name('laporan.tim.excel');
+        Route::get('/atlet/{athlete}/laporan', [LaporanAtletController::class, 'show'])->name('laporan.atlet');
+        Route::get('/atlet/{athlete}/laporan/kesiapan', [LaporanAtletController::class, 'kesiapan'])->name('laporan.atlet.kesiapan');
+        Route::get('/laporan', [LaporanTimController::class, 'show'])->name('laporan.tim');
+        Route::get('/laporan/kesiapan', [LaporanTimController::class, 'kesiapan'])->name('laporan.tim.kesiapan');
+        Route::get('/laporan/excel', [LaporanTimController::class, 'excel'])->name('laporan.tim.excel');
         Route::get('/atlet/{athlete}/edit', [AthleteController::class, 'edit'])->name('athletes.edit');
         Route::put('/atlet/{athlete}', [AthleteController::class, 'update'])->name('athletes.update');
         Route::delete('/atlet/{athlete}', [AthleteController::class, 'destroy'])->name('athletes.destroy');
@@ -143,7 +166,7 @@ Route::middleware(['auth', 'peran.aktif'])->group(function () {
         Route::get('/tes/{tes}/edit', [TestSessionController::class, 'edit'])->name('tes.edit');
         Route::put('/tes/{tes}', [TestSessionController::class, 'update'])->name('tes.update');
         // Tandai selesai dan kirim (ulang) laporan ke Google Sheets.
-        Route::post('/tes/{tes}/selesai', App\Http\Controllers\TestSessionReportController::class)->name('tes.selesai');
+        Route::post('/tes/{tes}/selesai', TestSessionReportController::class)->name('tes.selesai');
         Route::post('/tes/{tes}/antropometri', [AnthropometricController::class, 'store'])->name('tes.antropometri.store');
         Route::get('/tes/{tes}/antropometri/{antropometri}', [AnthropometricController::class, 'show'])->name('tes.antropometri.show');
         Route::get('/tes/{tes}/antropometri/{antropometri}/edit', [AnthropometricController::class, 'edit'])->name('tes.antropometri.edit');

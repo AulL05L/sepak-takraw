@@ -24,24 +24,42 @@
     </div>
 
     <div>
-        <label for="gender" class="sp-label-isian">Gender</label>
-        <select id="gender" name="gender">
-            <option value="">Belum diisi</option>
-            @foreach (App\Models\Athlete::GENDERS as $gender)
-                <option value="{{ $gender }}" @selected(old('gender', $athlete?->gender) === $gender)>
-                    {{ $gender }}
+        <label for="sport" class="sp-label-isian">Cabor</label>
+        <select id="sport" name="sport" required data-cabor-sumber>
+            @foreach (App\Support\Cabor\Cabor::daftar() as $kunci => $namaCabor)
+                <option value="{{ $kunci }}" @selected(old('sport', $athlete?->sport ?? App\Support\Cabor\Cabor::aktif() ?? App\Support\Cabor\Cabor::BAWAAN) === $kunci)>
+                    {{ $namaCabor }}
                 </option>
             @endforeach
         </select>
     </div>
 
     <div>
-        <label for="position" class="sp-label-isian">Posisi</label>
-        <select id="position" name="position">
+        <label for="position" class="sp-label-isian">Posisi atau nomor</label>
+        {{-- Posisi dikelompokkan per cabor; app.js menyembunyikan kelompok cabor lain. --}}
+        <select id="position" name="position" data-cabor-posisi>
             <option value="">Belum diisi</option>
-            @foreach (App\Models\Athlete::POSITIONS as $position)
-                <option value="{{ $position }}" @selected(old('position', $athlete?->position) === $position)>
-                    {{ ucfirst($position) }}
+            @foreach (App\Support\Cabor\Cabor::daftar() as $kunci => $namaCabor)
+                @if (App\Support\Cabor\Cabor::posisi($kunci) !== [])
+                    <optgroup label="{{ $namaCabor }}" data-cabor="{{ $kunci }}">
+                        @foreach (App\Support\Cabor\Cabor::posisi($kunci) as $position)
+                            <option value="{{ $position }}" @selected(old('sport', $athlete?->sport) === $kunci && old('position', $athlete?->position) === $position)>
+                                {{ ucfirst($position) }}
+                            </option>
+                        @endforeach
+                    </optgroup>
+                @endif
+            @endforeach
+        </select>
+    </div>
+
+    <div>
+        <label for="gender" class="sp-label-isian">Gender</label>
+        <select id="gender" name="gender">
+            <option value="">Belum diisi</option>
+            @foreach (App\Models\Athlete::GENDERS as $gender)
+                <option value="{{ $gender }}" @selected(old('gender', $athlete?->gender) === $gender)>
+                    {{ $gender }}
                 </option>
             @endforeach
         </select>

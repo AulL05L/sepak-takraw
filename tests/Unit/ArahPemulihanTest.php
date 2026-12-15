@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Enums\FasePeriodisasi;
 use App\Enums\ReadinessStatus;
 use App\Support\Pemulihan\ArahPemulihan;
 use PHPUnit\Framework\TestCase;
@@ -94,7 +95,7 @@ class ArahPemulihanTest extends TestCase
         $judul = array_column($h['saran'], 'judul');
 
         $this->assertSame('kurangi', $h['arah']);
-        $this->assertContains('Beban naik terlalu cepat', $judul);
+        $this->assertContains('Beban naik cepat', $judul);
         $this->assertContains('Variasikan beban latihan', $judul);
     }
 
@@ -138,7 +139,8 @@ class ArahPemulihanTest extends TestCase
             'jawaban' => [['tema' => 'makan', 'teks' => 'Nafsu makan hari ini', 'nilai' => 1, 'maks' => 5, 'jarak' => 0]],
         ]), true);
 
-        $this->assertSame(['beban', 'tidur', 'nutrisi'], $this->tema($h));
+        // ACWR tinggi juga memicu saran modalitas (pakaian kompresi), urutannya sesudah tidur.
+        $this->assertSame(['beban', 'tidur', 'modalitas', 'nutrisi'], $this->tema($h));
     }
 
     public function test_belum_ada_baseline_tetap_memberi_saran(): void
@@ -161,5 +163,135 @@ class ArahPemulihanTest extends TestCase
         $this->assertSame('lelah', ArahPemulihan::tema('Tingkat kelelahan hari ini'));
         $this->assertSame('makan', ArahPemulihan::tema('Nafsu makan hari ini'));
         $this->assertSame('lain', ArahPemulihan::tema('Konsentrasi saat kuliah'));
+    }
+
+    public function test_setiap_saran_membawa_rujukan(): void
+    {
+        $h = ArahPemulihan::dari($this->sinyal([
+            'keluhan' => true,
+            'rhr' => 66,
+            'tidurMenit' => 300,
+            'monotony' => 2.5,
+            'acwr' => 1.8,
+            'bebanVsTim' => 50.0,
+            'jawaban' => [
+                ['tema' => 'lelah', 'teks' => 'Kelelahan', 'nilai' => 1, 'maks' => 5, 'jarak' => 0],
+                ['tema' => 'otot', 'teks' => 'Nyeri otot', 'nilai' => 1, 'maks' => 5, 'jarak' => 0],
+                ['tema' => 'makan', 'teks' => 'Nafsu makan', 'nilai' => 1, 'maks' => 5, 'jarak' => 0],
+                ['tema' => 'kesehatan', 'teks' => 'Kesehatan', 'nilai' => 1, 'maks' => 5, 'jarak' => 0],
+                ['tema' => 'stres', 'teks' => 'Stres', 'nilai' => 5, 'maks' => 5, 'jarak' => 0],
+                ['tema' => 'lain', 'teks' => 'Konsentrasi', 'nilai' => 1, 'maks' => 5, 'jarak' => 0],
+            ],
+        ]), true);
+
+        $this->assertCount(13, $h['saran']);
+        foreach ($h['saran'] as $saran) {
+            $this->assertMatchesRegularExpression('/\\d{4}/', $saran['rujukan'], $saran['judul']);
+        }
+    }
+
+    public function test_takaran_nutrisi_dihitung_dari_berat_badan(): void
+    {
+        $h = ArahPemulihan::dari($this->sinyal([
+            'beratKg' => 60.0,
+            'jawaban' => [['tema' => 'makan', 'teks' => 'Nafsu makan', 'nilai' => 1, 'maks' => 5, 'jarak' => 0]],
+        ]), true);
+
+        // 1,0 dan 1,2 g/kg = 60 dan 72 g (dibulatkan ke 5: 70); protein 0,3 g/kg = 18 g (20); cairan 5 dan 7 ml/kg = 300 dan 420 ml.
+        $isi = $h['saran'][0]['isi'];
+        $this->assertStringContainsString('karbohidrat 60 sampai 70 g', $isi);
+        $this->assertStringContainsString('protein sekitar 20 g', $isi);
+        $this->assertStringContainsString('Minum 300 sampai 420 ml', $isi);
+        $this->assertStringContainsString('60,0 kg', $isi);
+    }
+
+    public function test_takaran_nutrisi_tanpa_berat_badan_memakai_rumus_per_kg(): void
+    {
+        $this->assertStringContainsString('1,0 sampai 1,2 g per kg', ArahPemulihan::takaranNutrisi(null));
+    }
+
+    /** Lelah dan nyeri otot: sinyal yang memicu modalitas pendinginan. */
+    private function capek(array $ubah = []): array
+    {
+        return $this->sinyal(array_merge([
+            'jawaban' => [
+                ['tema' => 'lelah', 'teks' => 'Kelelahan', 'nilai' => 1, 'maks' => 5, 'jarak' => 0],
+                ['tema' => 'otot', 'teks' => 'Nyeri otot', 'nilai' => 1, 'maks' => 5, 'jarak' => 0],
+            ],
+        ], $ubah));
+    }
+
+    private function modalitas(array $hasil): array
+    {
+        $saran = array_values(array_filter($hasil['saran'], fn ($x) => $x['tema'] === 'modalitas'));
+
+        return $saran === [] ? [] : array_column($saran[0]['rincian'], 'nama');
+    }
+
+    public function test_tanpa_tanda_tidak_ada_modalitas(): void
+    {
+        $this->assertSame([], $this->modalitas(ArahPemulihan::dari($this->sinyal(), true)));
+    }
+
+    public function test_nyeri_otot_tanpa_fase_memberi_ice_bath_dan_massage(): void
+    {
+        $this->assertSame(['Ice bath (rendam air dingin)', 'Massage'], $this->modalitas(ArahPemulihan::dari($this->capek(), true)));
+    }
+
+    public function test_fase_persiapan_menahan_ice_bath(): void
+    {
+        $h = ArahPemulihan::dari($this->capek(['fase' => FasePeriodisasi::PersiapanUmum]), true);
+
+        $this->assertSame(['Pemulihan aktif', 'Massage'], $this->modalitas($h));
+        $saran = array_values(array_filter($h['saran'], fn ($x) => $x['tema'] === 'modalitas'))[0];
+        $this->assertStringContainsString('Roberts dkk., 2015', $saran['rujukan']);
+        $this->assertStringContainsString('fase persiapan umum', $saran['alasan']);
+    }
+
+    public function test_pertandingan_dekat_mengutamakan_pulih_cepat_walau_fase_persiapan(): void
+    {
+        $h = ArahPemulihan::dari($this->capek(['fase' => FasePeriodisasi::PersiapanKhusus, 'hariKePertandingan' => 2]), true);
+
+        $this->assertSame(['Ice bath (rendam air dingin)', 'Massage'], $this->modalitas($h));
+    }
+
+    public function test_pertandingan_mendekat_tanpa_tanda_tidak_memunculkan_saran(): void
+    {
+        $this->assertSame([], $this->modalitas(ArahPemulihan::dari($this->sinyal(['fase' => 'kompetisi', 'hariKePertandingan' => 2]), true)));
+    }
+
+    public function test_hari_setelah_pertandingan_tanpa_tanda_tetap_memberi_kompresi(): void
+    {
+        $h = ArahPemulihan::dari($this->sinyal(['fase' => 'kompetisi', 'hariKePertandingan' => -1]), true);
+
+        $this->assertSame(['Pakaian kompresi'], $this->modalitas($h));
+    }
+
+    public function test_lelah_tanpa_nyeri_otot_memberi_contrast_bath(): void
+    {
+        $h = ArahPemulihan::dari($this->sinyal([
+            'fase' => FasePeriodisasi::Kompetisi,
+            'jawaban' => [['tema' => 'lelah', 'teks' => 'Kelelahan', 'nilai' => 1, 'maks' => 5, 'jarak' => 0]],
+        ]), true);
+
+        $this->assertSame(['Contrast bath'], $this->modalitas($h));
+    }
+
+    public function test_prakompetisi_menahan_ice_bath_kecuali_pertandingan_dekat(): void
+    {
+        $jauh = ArahPemulihan::dari($this->capek(['fase' => FasePeriodisasi::Prakompetisi]), true);
+        $this->assertSame(['Pemulihan aktif', 'Massage'], $this->modalitas($jauh));
+
+        $dekat = ArahPemulihan::dari($this->capek(['fase' => FasePeriodisasi::Prakompetisi, 'hariKePertandingan' => 2]), true);
+        $this->assertSame(['Ice bath (rendam air dingin)', 'Massage'], $this->modalitas($dekat));
+    }
+
+    public function test_saran_acwr_berbingkai_pengingat_dengan_rujukan_kritik(): void
+    {
+        $h = ArahPemulihan::dari($this->sinyal(['acwr' => 1.8]), true);
+        $s = array_values(array_filter($h['saran'], fn ($x) => $x['judul'] === 'Beban naik cepat'))[0];
+
+        $this->assertStringContainsString('bukan ramalan cedera', $s['isi']);
+        $this->assertStringContainsString('Impellizzeri dkk., 2020', $s['rujukan']);
     }
 }

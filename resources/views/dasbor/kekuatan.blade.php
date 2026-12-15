@@ -27,7 +27,7 @@
 @endphp
 
 @section('content')
-    <span class="sp-kicker">Dasbor tim</span>
+    <span class="sp-kicker">Dasbor tim &middot; {{ App\Support\Cabor\Cabor::namaAktif() }}</span>
     <h1 class="sp-judul mt-1">Kekuatan</h1>
     <p class="sp-bantuan sp-bantuan-lebar">
         @if ($tampilkan === 'relatif')

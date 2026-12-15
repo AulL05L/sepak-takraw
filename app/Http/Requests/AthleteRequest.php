@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Athlete;
+use App\Support\Cabor\Cabor;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -41,9 +42,31 @@ class AthleteRequest extends FormRequest
             'name' => ['nullable', 'string', 'max:100'],
             'gender' => ['nullable', Rule::in(Athlete::GENDERS)],
             'birth_date' => ['nullable', 'date', 'before:today'],
-            'position' => ['nullable', Rule::in(Athlete::POSITIONS)],
+            // Boleh tidak dikirim: atlet baru menjadi cabor bawaan, atlet lama tetap cabornya.
+            'sport' => ['sometimes', 'required', Rule::in(array_keys(Cabor::daftar()))],
+            // Posisi harus milik cabor atlet itu, bukan sembarang posisi cabor lain.
+            'position' => ['nullable', Rule::in(Cabor::posisi($this->caborTujuan($athlete)))],
             'height_cm' => ['nullable', 'integer', 'min:100', 'max:250'],
         ];
+    }
+
+    private function caborTujuan(?Athlete $athlete): string
+    {
+        $diminta = $this->input('sport');
+
+        return match (true) {
+            is_string($diminta) && Cabor::ada($diminta) => $diminta,
+            $athlete !== null && Cabor::ada($athlete->sport) => $athlete->sport,
+            default => Cabor::BAWAAN,
+        };
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return ['sport' => 'cabor'];
     }
 
     /**
@@ -53,6 +76,7 @@ class AthleteRequest extends FormRequest
     {
         return [
             'code.regex' => 'Kode atlet memakai format A01 sampai A999.',
+            'position.in' => 'Posisi ini bukan posisi cabor yang dipilih.',
         ];
     }
 }

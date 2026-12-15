@@ -4,11 +4,11 @@ namespace App\Support\Laporan;
 
 use App\Actions\Readiness\RecordReadinessEntry;
 use App\Enums\Attendance;
-use App\Enums\CalcType;
 use App\Models\Athlete;
 use App\Models\TestItem;
 use App\Models\TestSession;
 use App\Support\Benchmark\Persentase;
+use App\Support\Cabor\Cabor;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -98,7 +98,7 @@ final class ExcelBiomotor
 
     private function muat(): void
     {
-        $this->atlet = Athlete::query()->where('is_active', true)->orderBy('code')->get();
+        $this->atlet = Cabor::terapkan(Athlete::query())->where('is_active', true)->orderBy('code')->get();
         $this->item = TestItem::query()->get()->keyBy('name')->all();
         $this->sesi = TestSession::query()->orderByDesc('test_date')->orderByDesc('id')->limit(self::TES)->get()->reverse()->values()->all();
 

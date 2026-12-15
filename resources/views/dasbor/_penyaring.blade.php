@@ -20,7 +20,7 @@
 @php
     $sembunyi ??= [];
     // Dari konstanta yang sama dengan validasi di KonteksSesi: satu posisi baru tidak boleh lolos validasi tetapi hilang dari pilihan.
-    $namaPosisi = array_combine(\App\Models\Athlete::POSITIONS, array_map('ucfirst', \App\Models\Athlete::POSITIONS));
+    $namaPosisi = array_combine(\App\Support\Cabor\Cabor::posisiAktif(), array_map('ucfirst', \App\Support\Cabor\Cabor::posisiAktif()));
 @endphp
 
 <form method="get" action="{{ route($aksi) }}" class="sp-penyaring" data-kirim-otomatis>

@@ -48,6 +48,7 @@
             <h1 class="sp-judul mt-1">{{ $athlete->label }}@if ($athlete->name) <small class="sp-redup">{{ $athlete->code }}</small>@endif</h1>
             <p class="sp-redup mt-1">
                 {{ $athlete->is_active ? 'Aktif' : 'Nonaktif' }}
+                &middot; {{ $athlete->nama_cabor }}
                 @if ($athlete->position) &middot; {{ ucfirst($athlete->position) }} @endif
                 &middot; per {{ $tgl($tanggal, 'j F Y') }}
             </p>

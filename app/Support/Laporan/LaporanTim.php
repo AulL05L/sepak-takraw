@@ -3,15 +3,18 @@
 namespace App\Support\Laporan;
 
 use App\Actions\Readiness\RecordReadinessEntry;
+use App\Enums\Attendance;
 use App\Models\Athlete;
 use App\Models\ReadinessEntry;
 use App\Models\TestItem;
 use App\Models\TestSession;
 use App\Models\User;
 use App\Support\Benchmark\Persentase;
+use App\Support\Cabor\Cabor;
 use App\Support\Load\LoadCalculator;
 use App\Support\Pemulihan\SinyalPemulihan;
 use App\Support\Tests\Bmi;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -27,7 +30,7 @@ final class LaporanTim
     public static function buat(User $pembaca): array
     {
         $hariIni = RecordReadinessEntry::hariIni();
-        $atlet = Athlete::query()->where('is_active', true)->orderBy('code')->get();
+        $atlet = Cabor::terapkan(Athlete::query())->where('is_active', true)->orderBy('code')->get();
         $id = $atlet->modelKeys();
 
         $entri = ReadinessEntry::query()
@@ -55,7 +58,7 @@ final class LaporanTim
         $rpe = DB::table('session_participations as p')
             ->join('training_sessions as s', 's.id', '=', 'p.training_session_id')
             ->whereIn('p.athlete_id', $id)
-            ->where('p.attendance', \App\Enums\Attendance::Hadir->value)
+            ->where('p.attendance', Attendance::Hadir->value)
             ->whereNotNull('p.rpe')
             ->whereDate('s.session_date', '>=', $hariIni->copy()->subDays(6)->toDateString())
             ->whereDate('s.session_date', '<=', $hariIni->toDateString())
@@ -171,7 +174,7 @@ final class LaporanTim
      * Persen dari target per atlet per item pada sesi tes terakhir yang punya
      * hasil. Item kanan-kiri memakai rerata kedua sisinya.
      *
-     * @param  \Illuminate\Support\Collection<int, Athlete>  $atlet
+     * @param  Collection<int, Athlete>  $atlet
      * @return array{sesi: ?TestSession, item: list<TestItem>, nilai: array<int, array<int, ?float>>, perAtlet: array<int, array{rata: ?float, merah: int}>}
      */
     private static function tes($atlet): array
@@ -192,7 +195,7 @@ final class LaporanTim
      * per atlet. Dipakai laporan tim dan peringkat di laporan atlet, supaya
      * keduanya tidak pernah berselisih.
      *
-     * @param  \Illuminate\Support\Collection<int, Athlete>  $atlet
+     * @param  Collection<int, Athlete>  $atlet
      * @return array{item: list<TestItem>, nilai: array<int, array<int, ?float>>, perAtlet: array<int, array{rata: ?float, merah: int}>}
      */
     public static function persenSesi($atlet, int $sesiId): array

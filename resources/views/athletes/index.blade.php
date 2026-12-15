@@ -13,7 +13,7 @@
             <span class="sp-kicker">Master atlet</span>
             <h1 class="sp-judul mt-1">Daftar atlet</h1>
             <p class="sp-bantuan sp-bantuan-lebar mt-1">
-                {{ $athletes->count() }} terdaftar &middot; {{ $aktif }} aktif &middot; {{ $nonaktif }} nonaktif.
+                {{ App\Support\Cabor\Cabor::namaAktif() }} &middot; {{ $athletes->count() }} terdaftar &middot; {{ $aktif }} aktif &middot; {{ $nonaktif }} nonaktif.
                 Kode atlet adalah nomor identitas; nama lengkap diisi lewat Ubah.
             </p>
         </div>
@@ -38,7 +38,7 @@
                 <label for="saring-posisi" class="sp-label-isian">Posisi</label>
                 <select id="saring-posisi" data-daftar-saring="posisi">
                     <option value="">Semua</option>
-                    @foreach (App\Models\Athlete::POSITIONS as $p)
+                    @foreach (App\Support\Cabor\Cabor::posisiAktif() as $p)
                         <option value="{{ $p }}">{{ ucfirst($p) }}</option>
                     @endforeach
                 </select>
@@ -66,6 +66,7 @@
                 <thead>
                     <tr>
                         <th scope="col">Atlet</th>
+                        <th scope="col">Cabor</th>
                         <th scope="col">Gender</th>
                         <th scope="col">Posisi</th>
                         <th scope="col">Usia</th>
@@ -86,6 +87,7 @@
                             <td>
                                 <a href="{{ route('athletes.detail', $athlete) }}" class="sp-tabel-atlet-kode">{{ $athlete->label }}</a>@if ($athlete->name)<small class="sp-redup"> {{ $athlete->code }}</small>@endif
                             </td>
+                            <td>{{ $athlete->nama_cabor }}</td>
                             <td>{{ $athlete->gender ?? '—' }}</td>
                             <td>{{ $athlete->position ? ucfirst($athlete->position) : '—' }}</td>
                             <td>{{ $athlete->ageOn() ?? '—' }}</td>
@@ -116,7 +118,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="text-center text-redup">Belum ada atlet.</td>
+                            <td colspan="9" class="text-center text-redup">Belum ada atlet.</td>
                         </tr>
                     @endforelse
                 </tbody>

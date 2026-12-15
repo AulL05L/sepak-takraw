@@ -5,19 +5,23 @@ namespace App\Support\Pemulihan;
 use App\Models\ReadinessEntry;
 use App\Models\Setting;
 use App\Support\Load\LoadCalculator;
+use App\Support\Periodisasi\Kalender;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Menyusun sinyal pemulihan untuk banyak atlet dan banyak hari sekaligus,
- * dengan jumlah query tetap (enam) berapa pun jumlah atlet atau harinya.
+ * dengan jumlah query tetap (sepuluh) berapa pun jumlah atlet atau harinya.
  *
  * Satu pemanggilan memuat:
  * - entri readiness pada [awal - jendela baseline, akhir] beserta jawabannya,
  *   untuk entri hari yang dinilai sekaligus baseline nadi istirahat;
  * - beban harian pada [awal - 27, akhir], untuk monotony 7 hari dan ACWR 28 hari;
  * - tanggal sesi tertua tiap atlet, untuk aturan "riwayat kurang dari 28 hari"
- *   yang sama dengan LoadCalculator::acwr().
+ *   yang sama dengan LoadCalculator::acwr();
+ * - berat badan dari antropometri, untuk takaran nutrisi per kg;
+ * - cabor atlet, fase periodisasi, dan pertandingan cabornya (Kalender), untuk
+ *   saran modalitas yang mengikuti fase.
  *
  * Baseline nadi mengikuti aturan ReadinessScorer::baselineUkuran(): jendela
  * [D - N, D - 1], baris kosong dibuang, dan minimal entri dari Setting.
@@ -32,6 +36,14 @@ final class SinyalPemulihan
 
     /** @var array<int, ?string> */
     private array $sesiTertua = [];
+
+    /** @var array<int, array<string, float>> berat badan per atlet per tanggal tes, tertua dulu */
+    private array $berat = [];
+
+    /** @var array<int, string> cabor per atlet */
+    private array $cabor = [];
+
+    private ?Kalender $kalender = null;
 
     private int $jendela;
 
@@ -69,6 +81,36 @@ final class SinyalPemulihan
             ->pluck('tertua', 'athlete_id')
             ->map(fn ($t) => $t === null ? null : substr((string) $t, 0, 10))
             ->all();
+
+        // Berat badan untuk takaran nutrisi: antropometri pada sesi tes sampai hari terakhir.
+        DB::table('anthropometrics as m')
+            ->join('test_sessions as t', 't.id', '=', 'm.test_session_id')
+            ->whereIn('m.athlete_id', $idAtlet)
+            ->whereDate('t.test_date', '<=', $akhir->toDateString())
+            ->orderBy('t.test_date')
+            ->orderBy('t.id')
+            ->get(['m.athlete_id', 'm.weight_kg', 't.test_date'])
+            ->each(function ($b): void {
+                $this->berat[(int) $b->athlete_id][substr((string) $b->test_date, 0, 10)] = (float) $b->weight_kg;
+            });
+
+        // Fase periodisasi dan pertandingan cabor tiap atlet, untuk saran modalitas.
+        $this->cabor = DB::table('athletes')->whereIn('id', $idAtlet)->pluck('sport', 'id')->all();
+        $this->kalender = new Kalender(array_values($this->cabor), $awal, $akhir);
+    }
+
+    /** Berat badan terakhir yang diukur sampai hari itu, atau null. */
+    public function beratPada(int $idAtlet, CarbonInterface $hari): ?float
+    {
+        $hasil = null;
+        foreach ($this->berat[$idAtlet] ?? [] as $tanggal => $kg) {
+            if ($tanggal > $hari->toDateString()) {
+                break;
+            }
+            $hasil = $kg;
+        }
+
+        return $hasil;
     }
 
     public function entri(int $idAtlet, CarbonInterface $hari): ?ReadinessEntry
@@ -124,6 +166,9 @@ final class SinyalPemulihan
             'monotony' => LoadCalculator::monotony($tujuh),
             'acwr' => $riwayatCukup ? LoadCalculator::acwrDariDeret($deret) : null,
             'bebanVsTim' => $bebanVsTim,
+            'beratKg' => $this->beratPada($idAtlet, $hari),
+            'fase' => $this->kalender?->fasePada($this->cabor[$idAtlet] ?? null, $hari),
+            'hariKePertandingan' => $this->kalender?->hariKePertandingan($this->cabor[$idAtlet] ?? null, $hari),
         ];
     }
 

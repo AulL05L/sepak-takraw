@@ -22,7 +22,7 @@
 @endphp
 
 @section('content')
-    <span class="sp-kicker">Ringkasan</span>
+    <span class="sp-kicker">Ringkasan &middot; {{ App\Support\Cabor\Cabor::namaAktif() }}</span>
     <h1 class="sp-judul mt-1">Kondisi skuad</h1>
     <p class="sp-bantuan">
         Gambaran skuad secara keseluruhan, {{ $tanggal->translatedFormat('l, j F Y') }}.

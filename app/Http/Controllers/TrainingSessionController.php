@@ -10,10 +10,11 @@ use App\Models\Athlete;
 use App\Models\AuditLog;
 use App\Models\SessionParticipation;
 use App\Models\TrainingSession;
+use App\Support\Cabor\Cabor;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
-use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
 /**
@@ -267,7 +268,7 @@ class TrainingSessionController extends Controller
      * seluruh skuad: sesi yang separuh RPE-nya belum masuk kalau dibagi jumlah
      * skuad akan terlihat ringan padahal hanya belum lengkap.
      *
-     * @return array{baris: list<array{label: string, tanggal: \Carbon\Carbon, rerata: float|null, n: int, ini: bool}>, puncak: float}|null
+     * @return array{baris: list<array{label: string, tanggal: Carbon, rerata: float|null, n: int, ini: bool}>, puncak: float}|null
      */
     private function trenBeban(TrainingSession $sesi): ?array
     {
@@ -359,7 +360,8 @@ class TrainingSessionController extends Controller
         $ada = $sesi?->participations()->get()->keyBy('athlete_id') ?? collect();
 
         return Athlete::query()
-            ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $ada->keys()))
+            // Atlet baru ditawarkan dari cabor aktif saja; yang sudah tercatat di sesi tetap tampil.
+            ->where(fn ($q) => $q->where(fn ($q) => Cabor::terapkan($q->where('is_active', true)))->orWhereIn('id', $ada->keys()))
             ->orderBy('code')
             ->get(['id', 'code'])
             ->map(fn (Athlete $atlet) => [

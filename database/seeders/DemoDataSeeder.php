@@ -8,6 +8,7 @@ use App\Enums\ReadinessStatus;
 use App\Enums\Role;
 use App\Models\Anthropometric;
 use App\Models\Athlete;
+use App\Models\Competition;
 use App\Models\ReadinessAnswer;
 use App\Models\ReadinessEntry;
 use App\Models\ReadinessQuestion;
@@ -18,8 +19,10 @@ use App\Models\Setting;
 use App\Models\TestItem;
 use App\Models\TestResult;
 use App\Models\TestSession;
+use App\Models\TrainingPhase;
 use App\Models\TrainingSession;
 use App\Models\User;
+use App\Support\Cabor\Cabor;
 use App\Support\Readiness\ReadinessScorer;
 use App\Support\Tests\CalculatorFactory;
 use Carbon\Carbon;
@@ -30,7 +33,7 @@ use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 
 /**
- * Data contoh empat minggu untuk demo sempro: skuad 24 atlet aktif (A01 sampai
+ * Data contoh sepuluh minggu untuk demo sempro: skuad 24 atlet aktif (A01 sampai
  * A24) ditambah satu atlet nonaktif berdata (A25), entri readiness, sesi latihan
  * dengan RPE, lima sesi tes, dan akun contoh.
  *
@@ -56,7 +59,8 @@ use RuntimeException;
  * - Dua atlet belum mengisi hari ini: "belum isi" tampil di atas hijau.
  * - Satu baris RAST bernilai null karena berat badannya sengaja tidak diisi:
  *   jalur hitung ulang tertunda.
- * - Sesi latihan kurang dari 28 hari: ACWR tidak terdefinisi.
+ * - Atlet baru baru 9 hari berlatih: ACWR mereka tidak terdefinisi, sementara
+ *   atlet lama punya riwayat 10 minggu.
  * - Beberapa keluhan bercatatan yang membuat status lengkap merah sementara
  *   status tanpa keluhan hijau (D-1).
  *
@@ -160,7 +164,21 @@ class DemoDataSeeder extends Seeder
     /** Selisih hari sesi tes terhadap hari ini: lima sesi, jarak enam minggu, yang terakhir empat hari lalu. */
     private const SESI_TES = [-168, -126, -84, -42, -4];
 
-    private const HARI_LATIHAN = 21;
+    private const HARI_LATIHAN = 70;
+
+    /**
+     * Panjang riwayat isian pagi atlet lama. Sepuluh minggu, supaya dasbor fase
+     * periodisasi berisi (persiapan umum dan persiapan khusus) dan ACWR atlet
+     * lama terhitung. Atlet baru tetap 9 entri: ACWR dan baseline mereka
+     * sengaja belum ada.
+     */
+    private const HARI_RIWAYAT = 70;
+
+    /**
+     * Atlet yang dua minggu sakit lalu langsung berlatih berat: contoh lonjakan
+     * beban (ACWR di atas 1,5) yang memicu saran menurunkan beban.
+     */
+    private const LONJAKAN_BEBAN = 'A03';
 
     /** Dasar tiap item tes: [putra, putri, simpangan antar atlet, perubahan per sesi]. */
     private const DASAR = [
@@ -243,11 +261,12 @@ class DemoDataSeeder extends Seeder
             $this->latihan($atlet, $hariIni);
             $this->tes($atlet, $hariIni);
             $this->targetKekuatan();
+            $this->periodisasi($hariIni);
 
             Setting::put(self::PENANDA, $hariIni->toDateString());
         });
 
-        $this->command?->info('Data contoh empat minggu selesai: '.self::JUMLAH_ATLET.' atlet, '
+        $this->command?->info('Data contoh sepuluh minggu selesai: '.self::JUMLAH_ATLET.' atlet, '
             .ReadinessEntry::count().' entri readiness, '
             .TestResult::count().' hasil tes.');
     }
@@ -299,6 +318,53 @@ class DemoDataSeeder extends Seeder
     // ------------------------------------------------------------------
 
     /**
+     * Kalender periodisasi contoh, relatif terhadap hari ini, supaya tiap
+     * cabor memperlihatkan satu perilaku saran modalitas:
+     * - Sepak Takraw di persiapan khusus, uji coba dua hari lagi: pulih cepat
+     *   karena pertandingan dekat.
+     * - Pencak Silat di persiapan umum tanpa pertandingan dekat: ice bath ditahan.
+     * - Bulu Tangkis di fase kompetisi, bertanding besok: ice bath diutamakan.
+     */
+    private function periodisasi(Carbon $hariIni): void
+    {
+        $h = fn (int $n) => $hariIni->copy()->addDays($n)->toDateString();
+        $fase = [
+            ['sepak_takraw', 'persiapan_umum', -70, -29],
+            ['sepak_takraw', 'persiapan_khusus', -28, 13],
+            ['sepak_takraw', 'prakompetisi', 14, 34],
+            ['sepak_takraw', 'kompetisi', 35, 49],
+            ['sepak_takraw', 'transisi', 50, 63],
+            ['pencak_silat', 'persiapan_umum', -21, 27],
+            ['pencak_silat', 'persiapan_khusus', 28, 69],
+            ['bulu_tangkis', 'prakompetisi', -35, -8],
+            ['bulu_tangkis', 'kompetisi', -7, 20],
+        ];
+        foreach ($fase as [$cabor, $nama, $mulai, $selesai]) {
+            TrainingPhase::query()->create(['sport' => $cabor, 'phase' => $nama, 'start_date' => $h($mulai), 'end_date' => $h($selesai)]);
+        }
+        $tanding = [
+            ['sepak_takraw', 2, 'Uji coba antar PPLM'],
+            ['sepak_takraw', 40, 'Kejurnas, babak grup'],
+            ['sepak_takraw', 41, 'Kejurnas, babak gugur'],
+            ['bulu_tangkis', 1, 'Kejurda, hari pertama'],
+            ['bulu_tangkis', 2, 'Kejurda, hari kedua'],
+        ];
+        foreach ($tanding as [$cabor, $hari, $nama]) {
+            Competition::query()->create(['sport' => $cabor, 'match_date' => $h($hari), 'name' => $nama]);
+        }
+    }
+
+    /** Cabor atlet demo menurut nomor kodenya. */
+    public static function caborDemo(int $nomor): string
+    {
+        return match (true) {
+            $nomor >= 14 && $nomor <= 19 => 'pencak_silat',
+            $nomor >= 20 && $nomor <= 24 => 'bulu_tangkis',
+            default => Cabor::BAWAAN,
+        };
+    }
+
+    /**
      * @return Collection<string, Athlete> menurut kode
      */
     private function skuad(): Collection
@@ -320,11 +386,21 @@ class DemoDataSeeder extends Seeder
             // (dijaga tolakBilaBukanDemo).
             $atlet->birth_date = Carbon::instance(fake()->dateTimeBetween('2003-01-01', '2007-12-31'))->toDateString();
 
+            // Lebih dari satu cabor (revisi sempro): A14 sampai A19 Pencak Silat
+            // dan A20 sampai A24 Bulu Tangkis, keduanya cabor contoh.
+            $atlet->sport = self::caborDemo($nomor);
+
             if ($atlet->gender === null) {
                 $putra = $nomor <= 8 || ($nomor >= 14 && $nomor <= 18) || $nomor === 25;
                 $atlet->gender = $putra ? 'L' : 'P';
-                $atlet->position = fake()->randomElement(Athlete::POSITIONS);
+                $atlet->position = fake()->randomElement(Cabor::posisi($atlet->sport));
                 $atlet->height_cm = $putra ? fake()->numberBetween(165, 182) : fake()->numberBetween(155, 172);
+            }
+
+            // Basis data lama: posisi takraw pada atlet yang kini bercabor lain.
+            $posisiCabor = Cabor::posisi($atlet->sport);
+            if ($atlet->position !== null && ! in_array($atlet->position, $posisiCabor, true)) {
+                $atlet->position = $posisiCabor[$nomor % count($posisiCabor)];
             }
 
             $atlet->is_active = $aktif;
@@ -413,9 +489,9 @@ class DemoDataSeeder extends Seeder
         foreach ($atlet as $kode => $a) {
             [$mulai, $akhir] = match (true) {
                 in_array($kode, self::ATLET_BARU, true) => [8, 0],
-                in_array($kode, self::BELUM_ISI_HARI_INI, true) => [28, 1],
-                $kode === self::ATLET_NONAKTIF => [27, self::NONAKTIF_BERHENTI],
-                default => [27, 0],
+                in_array($kode, self::BELUM_ISI_HARI_INI, true) => [self::HARI_RIWAYAT, 1],
+                $kode === self::ATLET_NONAKTIF => [self::HARI_RIWAYAT - 1, self::NONAKTIF_BERHENTI],
+                default => [self::HARI_RIWAYAT - 1, 0],
             };
 
             $dasar = fake()->randomFloat(3, 0.62, 0.82);
@@ -695,8 +771,8 @@ class DemoDataSeeder extends Seeder
     // ------------------------------------------------------------------
 
     /**
-     * Dua puluh satu hari terakhir tanpa hari Minggu, kurang dari 28 hari: ACWR
-     * sengaja tidak terdefinisi. TrainingSession dan SessionParticipation disimpan
+     * Tujuh puluh hari terakhir tanpa hari Minggu. ACWR atlet lama terhitung;
+     * atlet baru (9 hari) tetap tanpa ACWR. TrainingSession dan SessionParticipation disimpan
      * lewat model supaya load_au dihitung oleh event saving.
      *
      * @param  Collection<string, Athlete>  $atlet
@@ -730,6 +806,17 @@ class DemoDataSeeder extends Seeder
 
             [$label, $berat, $menit] = $jenis[$tanggal->dayOfWeekIso] ?? ['pemulihan', 2.0, 30];
 
+            // Mengikuti kalender periodisasi contoh: persiapan umum bervolume
+            // tinggi dengan intensitas sedang, satu minggu ringan sebelum ganti
+            // fase, lalu persiapan khusus yang lebih intens tetapi lebih pendek.
+            [$tambahRpe, $kaliMenit] = match (true) {
+                $selisih >= 35 => [-0.8, 1.2],
+                $selisih >= 29 => [-1.8, 0.7],
+                default => [0.3, 0.95],
+            };
+            $berat += $tambahRpe;
+            $menit = (int) (round($menit * $kaliMenit / 5) * 5);
+
             $sesi = TrainingSession::query()->create([
                 'session_date' => $tanggal->toDateString(),
                 'duration_minutes' => $menit,
@@ -749,7 +836,10 @@ class DemoDataSeeder extends Seeder
                 }
 
                 $acak = fake()->randomFloat(3, 0, 1);
+                $kembaliSakit = $kode === self::LONJAKAN_BEBAN;
                 $kehadiran = match (true) {
+                    $kembaliSakit && $selisih >= 7 && $selisih <= 17 => Attendance::Sakit,
+                    $kembaliSakit => Attendance::Hadir,
                     $acak < 0.90 => Attendance::Hadir,
                     $acak < 0.94 => Attendance::Sakit,
                     $acak < 0.98 => Attendance::Izin,
@@ -758,7 +848,13 @@ class DemoDataSeeder extends Seeder
 
                 $rpe = null;
                 if ($kehadiran->countsAsPresent() && ! in_array($kode, $belumDiisi, true)) {
-                    $rpe = (int) max(2, min(10, round($berat + $tingkatAtlet[$kode] + $this->normal(0.8))));
+                    $rpe = (int) max(2, min(10, round($berat + $tingkatAtlet[$kode] + $this->normal(0.8) + ($kembaliSakit ? 1.5 : 0))));
+                    // Bulu tangkis sedang taper menuju Kejurda besok: volume
+                    // sekitar separuh sejak 12 hari lalu. Sepak takraw sengaja
+                    // tidak, supaya kalender memperlihatkan "belum cukup turun".
+                    if ($selisih <= 12 && self::caborDemo((int) substr($kode, 1)) === 'bulu_tangkis') {
+                        $rpe = (int) max(1, round($rpe * 0.4));
+                    }
                 }
 
                 $baris = new SessionParticipation([

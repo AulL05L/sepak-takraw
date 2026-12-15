@@ -1,12 +1,15 @@
 {{--
     Arah pemulihan ringkas untuk kartu pelatih: label arah dan dua saran teratas.
     Butuh: $arah dari ArahPemulihan::dari() (sudah disaring hak keluhan pembaca).
+    Opsional: $tanpaKepala bila judul bagian di sekitarnya sudah menyebut arah pemulihan.
 --}}
 @php
     $simbolArah = ['pulihkan' => '◆', 'kurangi' => '▲', 'lanjut' => '●', 'belum' => '◇'];
 @endphp
 <div class="sp-arah-ringkas" data-arah="{{ $arah['arah'] }}">
-    <span class="sp-arah-ringkas-kepala">Arah pemulihan</span>
+    @unless ($tanpaKepala ?? false)
+        <span class="sp-arah-ringkas-kepala">Arah pemulihan</span>
+    @endunless
     <span class="sp-arah-label">{{ $simbolArah[$arah['arah']] }} {{ $arah['label'] }}</span>
     @if ($arah['saran'] !== [])
         <ul>

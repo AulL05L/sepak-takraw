@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\AthleteRequest;
 use App\Models\Athlete;
+use App\Support\Cabor\Cabor;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 
@@ -13,7 +14,7 @@ class AthleteController extends Controller
     {
         $this->authorize('viewAny', Athlete::class);
 
-        $athletes = Athlete::query()
+        $athletes = Cabor::terapkan(Athlete::query())
             ->with('user:id,athlete_id,email,must_change_password')
             ->orderBy('code')
             ->get();

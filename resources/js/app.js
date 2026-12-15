@@ -881,3 +881,129 @@ document.addEventListener('click', (event) => {
         window.print();
     }
 });
+
+/**
+ * Formulir atlet: pilihan posisi mengikuti cabor yang dipilih. Kelompok posisi
+ * cabor lain disembunyikan, dan posisi yang tidak cocok dikosongkan.
+ * Tanpa JavaScript semua kelompok tampil dan server tetap menolak posisi yang
+ * bukan milik cabornya.
+ */
+function sepakSelaraskanPosisi(sumber) {
+    const form = sumber.closest('form');
+    const posisi = form?.querySelector('select[data-cabor-posisi]');
+
+    if (!posisi) {
+        return;
+    }
+
+    posisi.querySelectorAll('optgroup[data-cabor]').forEach((grup) => {
+        const cocok = grup.dataset.cabor === sumber.value;
+        grup.hidden = !cocok;
+        grup.disabled = !cocok;
+    });
+
+    const terpilih = posisi.selectedOptions[0];
+    if (terpilih && terpilih.parentElement instanceof HTMLOptGroupElement && terpilih.parentElement.disabled) {
+        posisi.value = '';
+    }
+}
+
+document.addEventListener('change', (event) => {
+    if (event.target instanceof HTMLSelectElement && event.target.matches('[data-cabor-sumber]')) {
+        sepakSelaraskanPosisi(event.target);
+    }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('select[data-cabor-sumber]').forEach(sepakSelaraskanPosisi);
+});
+
+/*
+ * Slider fakta di Dasar ilmiah. Jalurnya daftar geser biasa (scroll-snap),
+ * jadi usapan jari dan tanpa-JS tetap jalan; skrip ini menambah tombol,
+ * titik, dan geser otomatis. Waktunya mengikuti animasi isi titik aktif:
+ * saat animasinya selesai, slider pindah. Berhenti saat disorot kursor atau
+ * fokus, dan tidak jalan sendiri bila pengguna meminta gerak dikurangi.
+ */
+function sepakSiapkanFakta(akar) {
+    const jalur = akar.querySelector('[data-fakta-jalur]');
+    const slide = [...jalur.children];
+    const titik = [...akar.querySelectorAll('[data-fakta-ke]')];
+    const hitung = akar.querySelector('[data-fakta-hitung]');
+    const jeda = akar.querySelector('[data-fakta-jeda]');
+    const kurangiGerak = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let kini = 0;
+    let jalan = !kurangiGerak;
+
+    const tandai = (i) => {
+        kini = i;
+        titik.forEach((t, n) => {
+            t.toggleAttribute('data-lalu', n < i);
+            t.setAttribute('aria-current', n === i ? 'true' : 'false');
+        });
+        slide.forEach((s, n) => s.toggleAttribute('inert', n !== i));
+        hitung.textContent = `${i + 1} dari ${slide.length}`;
+        // Mulai ulang animasi pengatur waktu di titik aktif.
+        akar.removeAttribute('data-jalan');
+        void akar.offsetWidth;
+        akar.toggleAttribute('data-jalan', jalan);
+    };
+
+    const ke = (i, olehPengguna = false) => {
+        const tujuan = (i + slide.length) % slide.length;
+        jalur.setAttribute('aria-live', olehPengguna ? 'polite' : 'off');
+        jalur.scrollTo({ left: tujuan * jalur.clientWidth, behavior: kurangiGerak ? 'auto' : 'smooth' });
+        tandai(tujuan);
+    };
+
+    const aturJalan = (nyala) => {
+        jalan = nyala;
+        jeda.setAttribute('aria-pressed', nyala ? 'false' : 'true');
+        jeda.setAttribute('aria-label', nyala ? 'Hentikan geser otomatis' : 'Jalankan geser otomatis');
+        akar.toggleAttribute('data-jalan', nyala);
+    };
+
+    titik.forEach((t, n) => {
+        t.addEventListener('click', () => ke(n, true));
+        t.querySelector('span').addEventListener('animationend', () => {
+            if (jalan && n === kini) {
+                ke(kini + 1);
+            }
+        });
+    });
+    akar.querySelectorAll('[data-fakta-geser]').forEach((b) =>
+        b.addEventListener('click', () => ke(kini + Number(b.dataset.faktaGeser), true)),
+    );
+    jeda.addEventListener('click', () => aturJalan(!jalan));
+
+    // Usapan atau geser manual: ikuti slide yang berhenti di tengah.
+    let tunda;
+    jalur.addEventListener('scroll', () => {
+        clearTimeout(tunda);
+        tunda = setTimeout(() => {
+            const i = Math.round(jalur.scrollLeft / jalur.clientWidth);
+            if (i !== kini) {
+                tandai(i);
+            }
+        }, 120);
+    });
+
+    akar.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            ke(kini + (e.key === 'ArrowRight' ? 1 : -1), true);
+        }
+    });
+
+    // Tahan sementara saat dibaca: kursor di atasnya atau fokus di dalamnya.
+    const tahan = () => akar.toggleAttribute('data-tahan', akar.matches(':hover') || akar.contains(document.activeElement));
+    ['mouseenter', 'mouseleave', 'focusin', 'focusout'].forEach((n) => akar.addEventListener(n, () => setTimeout(tahan)));
+    document.addEventListener('visibilitychange', () => akar.toggleAttribute('data-tahan', document.hidden || akar.matches(':hover')));
+
+    aturJalan(jalan);
+    tandai(0);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-fakta]').forEach(sepakSiapkanFakta);
+});

@@ -8,6 +8,7 @@ use App\Models\Athlete;
 use App\Models\TestItem;
 use App\Models\TestResult;
 use App\Support\Benchmark\KonteksSesi;
+use App\Support\Cabor\Cabor;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -461,12 +462,12 @@ class StrengthController extends Controller
             $dapat[] = ['atlet' => $atlet, 'nilai' => $v, 'berat' => $kg, 'relatif' => $v / $kg];
         }
 
-        $urutan = array_flip(Athlete::POSITIONS);
+        $urutan = array_flip(Cabor::posisi());
         $kelompok = [];
         foreach ($dapat as $d) {
             $kelompok[$d['atlet']->position ?? ''][] = $d;
         }
-        // Urutan posisi mengikuti Athlete::POSITIONS, "Tanpa posisi" terakhir (BiomotorController::perPosisi).
+        // Urutan posisi mengikuti config/cabor.php, "Tanpa posisi" terakhir (BiomotorController::perPosisi).
         uksort($kelompok, fn ($a, $b) => ($urutan[$a] ?? 99) <=> ($urutan[$b] ?? 99) ?: strcmp((string) $a, (string) $b));
 
         $perPosisi = [];

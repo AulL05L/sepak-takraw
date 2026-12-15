@@ -71,6 +71,8 @@
         @endif
     </p>
 
+    @include('periodisasi._strip')
+
     {{-- Hero: satu pertanyaan, satu jawaban. Berapa yang sudah mengisi, dan apa yang harus dilakukan. --}}
     <section class="sp-hero-hari mt-4" aria-labelledby="judul-hari-ini">
         @if ($total['terisi'] === 0)
@@ -84,7 +86,7 @@
         @endif
 
         <h1 id="judul-hari-ini" class="sp-hero-hari-judul">
-            {{ $total['terisi'] }} dari {{ $total['semua'] }} atlet sudah mengisi hari ini
+            {{ $total['terisi'] }} dari {{ $total['semua'] }} atlet {{ App\Support\Cabor\Cabor::aktif() ? App\Support\Cabor\Cabor::namaAktif().' ' : '' }}sudah mengisi hari ini
         </h1>
 
         <div class="sp-hero-hari-bar" aria-hidden="true">

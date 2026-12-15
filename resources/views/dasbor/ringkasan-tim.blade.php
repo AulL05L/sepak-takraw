@@ -41,7 +41,7 @@
         $skala = 110;
     @endphp
 
-    <span class="sp-kicker">Ringkasan tim</span>
+    <span class="sp-kicker">Ringkasan tim &middot; {{ App\Support\Cabor\Cabor::namaAktif() }}</span>
     <h1 class="sp-judul mt-1">Ringkasan tim</h1>
 
 
