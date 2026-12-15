@@ -104,6 +104,7 @@
 
 @section('content')
 <div class="sp-pr">
+    @include('laporan._pilih-sesi', ['terpilih' => $tes['sesi'] ?? null])
     @include('laporan._kop', ['judul' => 'Profil kondisi fisik atlet', 'tanggal' => $l['tanggal']])
 
     <div class="sp-pr-nama">

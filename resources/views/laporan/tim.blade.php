@@ -37,6 +37,7 @@
 
 @section('content')
 <div class="sp-pr">
+    @include('laporan._pilih-sesi', ['terpilih' => $sesi])
     @include('laporan._kop', ['judul' => 'Laporan tim · tes fisik · '.App\Support\Cabor\Cabor::namaAktif(), 'tanggal' => $l['tanggal']])
 
     <div class="sp-pr-nama">

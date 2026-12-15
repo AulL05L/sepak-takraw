@@ -253,6 +253,10 @@ final class LaporanAtlet
             ->orderByDesc('s.test_date')
             ->orderByDesc('s.id')
             ->value('s.id');
+        $pilih = request()->integer('sesi');
+        if ($pilih > 0 && TestSession::query()->whereKey($pilih)->exists()) {
+            $sesiId = $pilih;
+        }
 
         if ($sesiId === null) {
             return null;

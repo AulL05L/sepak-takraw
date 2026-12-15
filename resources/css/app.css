@@ -8052,6 +8052,24 @@
         background: var(--pr-oranye);
     }
 
+    .sp-pilih-sesi {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+
+    .sp-pilih-sesi select {
+        max-width: 280px;
+    }
+
+    @media print {
+        .sp-pilih-sesi {
+            display: none;
+        }
+    }
+
     .sp-pr-periodisasi {
         margin: 6px 0 10px;
     }

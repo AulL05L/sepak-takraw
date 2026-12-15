@@ -182,6 +182,11 @@ final class LaporanTim
         $sesiId = DB::table('test_results')->whereNotNull('value')
             ->join('test_sessions as s', 's.id', '=', 'test_results.test_session_id')
             ->orderByDesc('s.test_date')->orderByDesc('s.id')->value('s.id');
+        // Pemilih sesi di laporan (?sesi=), supaya Tes 3 bisa dicetak untuk dibandingkan dengan Tes 5.
+        $pilih = request()->integer('sesi');
+        if ($pilih > 0 && TestSession::query()->whereKey($pilih)->exists()) {
+            $sesiId = $pilih;
+        }
         if ($sesiId === null) {
             return $kosong;
         }
