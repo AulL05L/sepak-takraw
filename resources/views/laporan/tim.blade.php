@@ -44,6 +44,8 @@
         <span>{{ $r['aktif'] }} atlet aktif{{ $sesi ? ' · '.$sesi->label.' ('.$sesi->test_date->translatedFormat('j F Y').')' : '' }}</span>
     </div>
 
+    @include('laporan._periodisasi', ['cabor' => App\Support\Cabor\Cabor::aktif()])
+
     <div class="sp-pr-angka sp-tim-angka">
         <div><span>Rata-rata tim</span><strong data-warna="{{ $warna($r['rataPersen']) }}">{{ $r['rataPersen'] === null ? '–' : $f($r['rataPersen'], 0).'%' }}</strong><small>dari target</small></div>
         <div><span>Di bawah 75%</span><strong>{{ count(array_filter($l['baris'], fn ($b) => $b['persen'] !== null && $b['persen'] < 75)) }}</strong><small>atlet perlu dikejar</small></div>

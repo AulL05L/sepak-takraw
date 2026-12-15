@@ -32,6 +32,8 @@
         <span>{{ $r['aktif'] }} atlet aktif · {{ $l['tanggal14'][0]->translatedFormat('j M') }} – {{ $l['tanggal']->translatedFormat('j M Y') }}</span>
     </div>
 
+    @include('laporan._periodisasi', ['cabor' => App\Support\Cabor\Cabor::aktif()])
+
     <div class="sp-pr-angka sp-tim-angka">
         <div><span>Mengisi hari ini</span><strong>{{ $r['mengisi'] }}/{{ $r['aktif'] }}</strong><small>merah {{ $r['merah'] }} · kuning {{ $r['kuning'] }}</small></div>
         <div><span>Perlu pemulihan</span><strong>{{ $r['pulihkan'] + $r['kurangi'] }}</strong><small>{{ $r['pulihkan'] }} pulihkan · {{ $r['kurangi'] }} kurangi</small></div>

@@ -36,6 +36,8 @@
         <div><dt>Periode</dt><dd>{{ $l['kesiapan']['deret'][0]['tanggal']->translatedFormat('j M') }} – {{ $l['tanggal']->translatedFormat('j M Y') }}</dd></div>
     </dl>
 
+    @include('laporan._periodisasi', ['cabor' => $l['atlet']->sport])
+
     <div class="sp-pr-angka sp-tim-angka">
         <div><span>Terisi</span><strong>{{ $l['kesiapan']['terisi'] }}/{{ $l['kesiapan']['hari'] }}</strong><small>hari</small></div>
         <div><span>Skor rata-rata</span><strong>{{ $f($l['kesiapan']['rata'], 2) }}</strong><small>skala 1–5</small></div>

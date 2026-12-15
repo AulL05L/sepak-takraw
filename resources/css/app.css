@@ -6998,7 +6998,7 @@
 
     .sp-taper {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
         gap: 10px 24px;
         align-items: start;
         padding: 14px 16px;
@@ -8050,6 +8050,15 @@
     .sp-pr-chip[data-kategori='RENDAH'],
     .sp-pr-chip[data-kategori='TINGGI'] {
         background: var(--pr-oranye);
+    }
+
+    .sp-pr-periodisasi {
+        margin: 6px 0 10px;
+    }
+
+    .sp-pr-periodisasi p {
+        margin: 0;
+        font-size: 8pt;
     }
 
     .sp-pr-kotak {

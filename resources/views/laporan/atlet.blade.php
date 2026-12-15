@@ -121,6 +121,8 @@
         <div><dt>Sesi</dt><dd>{{ $tes ? $tes['sesi']->label : '–' }}</dd></div>
     </dl>
 
+    @include('laporan._periodisasi', ['cabor' => $l['atlet']->sport])
+
     {{-- Data fisik --}}
     <h2 class="sp-pr-sub">Data fisik</h2>
     <div class="sp-pr-dua">
