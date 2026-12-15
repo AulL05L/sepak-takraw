@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\Attendance;
 use App\Enums\CalcType;
+use App\Enums\KeputusanPelatih;
 use App\Enums\ReadinessStatus;
 use App\Enums\Role;
 use App\Models\Anthropometric;
@@ -13,6 +14,7 @@ use App\Models\ReadinessAnswer;
 use App\Models\ReadinessEntry;
 use App\Models\ReadinessQuestion;
 use App\Models\ReadinessQuestionnaire;
+use App\Models\RecoveryDecision;
 use App\Models\RuleVersion;
 use App\Models\SessionParticipation;
 use App\Models\Setting;
@@ -23,6 +25,7 @@ use App\Models\TrainingPhase;
 use App\Models\TrainingSession;
 use App\Models\User;
 use App\Support\Cabor\Cabor;
+use App\Support\Pemulihan\SinyalPemulihan;
 use App\Support\Readiness\ReadinessScorer;
 use App\Support\Tests\CalculatorFactory;
 use Carbon\Carbon;
@@ -262,6 +265,7 @@ class DemoDataSeeder extends Seeder
             $this->tes($atlet, $hariIni);
             $this->targetKekuatan();
             $this->periodisasi($hariIni);
+            $this->keputusanPelatih($akun['pelatihFisik'], $hariIni);
 
             Setting::put(self::PENANDA, $hariIni->toDateString());
         });
@@ -351,6 +355,41 @@ class DemoDataSeeder extends Seeder
         ];
         foreach ($tanding as [$cabor, $hari, $nama]) {
             Competition::query()->create(['sport' => $cabor, 'match_date' => $h($hari), 'name' => $nama]);
+        }
+    }
+
+    /**
+     * Keputusan pelatih atas arah pemulihan 13 hari terakhir (hari ini sengaja
+     * kosong supaya bisa dicoba saat demo): sebagian besar diikuti, sebagian
+     * disesuaikan, sedikit tidak diikuti. Arah dihitung dengan mesin yang sama.
+     */
+    private function keputusanPelatih(User $pelatih, Carbon $hariIni): void
+    {
+        $id = Athlete::query()->where('is_active', true)->pluck('id')->all();
+        $awal = $hariIni->copy()->subDays(13);
+        $sinyal = new SinyalPemulihan($id, $awal, $hariIni->copy()->subDay());
+        $catatan = ['Volume dikurangi separuh', 'Ganti sesi pemulihan', 'Sudah bicara dengan atlet', null, null];
+
+        for ($t = $awal->copy(); $t->lt($hariIni); $t->addDay()) {
+            foreach ($id as $i) {
+                $arah = $sinyal->arah($i, $t, true)['arah'] ?? null;
+                if (! in_array($arah, ['pulihkan', 'kurangi'], true)) {
+                    continue;
+                }
+                $acak = fake()->randomFloat(3, 0, 1);
+                RecoveryDecision::query()->create([
+                    'athlete_id' => $i,
+                    'decided_for' => $t->toDateString(),
+                    'arah' => $arah,
+                    'keputusan' => match (true) {
+                        $acak < 0.7 => KeputusanPelatih::Diikuti,
+                        $acak < 0.9 => KeputusanPelatih::Disesuaikan,
+                        default => KeputusanPelatih::TidakDiikuti,
+                    },
+                    'catatan' => fake()->randomElement($catatan),
+                    'user_id' => $pelatih->id,
+                ]);
+            }
         }
     }
 

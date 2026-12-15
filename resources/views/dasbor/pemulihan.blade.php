@@ -114,6 +114,10 @@
         </section>
     </div>
 
+    @if ($errors->has('keputusan'))
+        <p class="sp-pesan sp-pesan-galat mt-6">{{ $errors->first('keputusan') }}</p>
+    @endif
+
     <section class="mt-6" aria-labelledby="judul-tindak">
         <h2 id="judul-tindak" class="sp-hari-subjudul">Perlu ditindaklanjuti hari ini</h2>
         @if ($tindakLanjut->isEmpty())
@@ -134,8 +138,50 @@
                             <small class="sp-redup">{{ implode(', ', $keterangan) }}</small>
                         @endif
                         @include('pemulihan._arah-ringkas', ['arah' => $b['arah'], 'tanpaKepala' => true])
+                        @include('pemulihan._keputusan', ['atlet' => $b['atlet'], 'keputusan' => $keputusanHariIni->get($b['atlet']->id)])
                     </article>
                 @endforeach
+            </div>
+        @endif
+    </section>
+
+    @php
+        $jumlahKeputusan = array_sum(array_column($rekapKeputusan, 'jumlah'));
+        $namaHasil = App\Support\Pemulihan\EvaluasiKeputusan::HASIL;
+    @endphp
+    <section class="sp-kartu mt-6" aria-labelledby="judul-evaluasi">
+        <h2 id="judul-evaluasi" class="sp-hari-subjudul">Keputusan pelatih dan hasilnya</h2>
+        <p class="sp-bantuan">
+            Keputusan pelatih atas arah pemulihan dalam {{ RecoveryController::JENDELA_HARI }} hari terakhir, tanpa hari ini.
+            Hasil dibaca dari arah pemulihan atlet keesokan harinya: lebih ringan berarti membaik, sama berarti tetap, lebih berat berarti memburuk.
+        </p>
+        @if ($jumlahKeputusan === 0)
+            <p class="sp-redup mt-2">Belum ada keputusan yang tercatat. Catat lewat tombol di kartu "Perlu ditindaklanjuti".</p>
+        @else
+            <div class="sp-gulung mt-3">
+                <table class="sp-tabel">
+                    <thead>
+                        <tr>
+                            <th scope="col">Keputusan</th>
+                            <th scope="col">Jumlah</th>
+                            @foreach ($namaHasil as $n)
+                                <th scope="col">{{ $n }}</th>
+                            @endforeach
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (App\Enums\KeputusanPelatih::cases() as $k)
+                            @php $r = $rekapKeputusan[$k->value]; @endphp
+                            <tr>
+                                <th scope="row">{{ $k->label() }}</th>
+                                <td>{{ $r['jumlah'] }}</td>
+                                @foreach (array_keys($namaHasil) as $h)
+                                    <td>{{ $r[$h] }}@if ($r['jumlah'] > 0 && $h !== 'belum') <small class="sp-redup">({{ round($r[$h] / $r['jumlah'] * 100) }}%)</small>@endif</td>
+                                @endforeach
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
         @endif
     </section>

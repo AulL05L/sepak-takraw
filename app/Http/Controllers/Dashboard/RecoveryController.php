@@ -6,8 +6,10 @@ use App\Actions\Readiness\RecordReadinessEntry;
 use App\Http\Controllers\Controller;
 use App\Models\Athlete;
 use App\Models\ReadinessEntry;
+use App\Models\RecoveryDecision;
 use App\Support\Cabor\Cabor;
 use App\Support\Pemulihan\ArahPemulihan;
+use App\Support\Pemulihan\EvaluasiKeputusan;
 use App\Support\Pemulihan\SinyalPemulihan;
 use Illuminate\View\View;
 
@@ -48,12 +50,14 @@ class RecoveryController extends Controller
 
         $tren = [];
         $hariIniArah = [];
+        $arahPer = [];
         for ($t = $awal->copy(); $t->lte($hariIni); $t->addDay()) {
             $tanggal = $t->toDateString();
             $hitung = array_fill_keys(self::URUTAN_ARAH, 0);
             foreach ($atlet as $a) {
                 $arah = $sinyal->arah($a->id, $t, $bolehKeluhan[$a->id]);
                 $hitung[$arah['arah'] ?? 'belum_isi']++;
+                $arahPer[$a->id][$tanggal] = $arah['arah'] ?? null;
                 if ($tanggal === $hariIni->toDateString()) {
                     $hariIniArah[$a->id] = $arah;
                 }
@@ -80,7 +84,13 @@ class RecoveryController extends Controller
             ->map(fn (Athlete $a) => ['atlet' => $a, 'arah' => $hariIniArah[$a->id]])
             ->values();
 
+        // Keputusan pelatih 14 hari dan hasilnya keesokan harinya (langkah evaluasi).
+        $keputusan = RecoveryDecision::query()->with('user:id,name')->whereIn('athlete_id', $id)
+            ->whereDate('decided_for', '>=', $awal->toDateString())->get();
+
         return view('dasbor.pemulihan', [
+            'keputusanHariIni' => $keputusan->filter(fn ($d) => $d->decided_for->isSameDay($hariIni))->keyBy('athlete_id'),
+            'rekapKeputusan' => EvaluasiKeputusan::rekap($keputusan->reject(fn ($d) => $d->decided_for->isSameDay($hariIni)), $arahPer),
             'hariIni' => $hariIni,
             'jumlahAtlet' => count($atlet),
             'terisi' => $terisi,

@@ -23,6 +23,7 @@ use App\Http\Controllers\PeriodisasiController;
 use App\Http\Controllers\ReadinessController;
 use App\Http\Controllers\ReadinessOnBehalfController;
 use App\Http\Controllers\ReadinessQuestionnaireController;
+use App\Http\Controllers\RecoveryDecisionController;
 use App\Http\Controllers\TestResultController;
 use App\Http\Controllers\TestSessionController;
 use App\Http\Controllers\TestSessionReportController;
@@ -81,6 +82,7 @@ Route::middleware(['auth', 'peran.aktif'])->group(function () {
 
         // Rekap pemulihan tim: sebaran arah pemulihan, tema saran, dan tindak lanjut.
         Route::get('/dasbor/pemulihan', RecoveryController::class)->name('dasbor.pemulihan');
+        Route::post('/dasbor/pemulihan/keputusan/{athlete}', [RecoveryDecisionController::class, 'store'])->name('pemulihan.keputusan');
 
         // Dasbor Biomotor: rerata tim per item tes dan trennya, tanpa peringkat dan skor gabungan.
         Route::get('/dasbor/biomotor', BiomotorController::class)->name('dasbor.biomotor')->middleware('satu.cabor:dasbor_Biomotor');
