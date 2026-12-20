@@ -402,11 +402,15 @@ class DemoSeederTest extends TestCase
         // skuadnya 24 dan A25 yang nonaktif tidak ikut terhitung.
         // Hari ini dibaca untuk "Semua cabor"; Biomotor dan Ringkasan per cabor
         // (bawaan sepak takraw, cabor A25), sejak 16 Desember 2026.
-        $this->actingAs($fisik)->post('/cabor-aktif', ['cabor' => '']);
-        $hariIni = $this->actingAs($fisik)->get('/dasbor')->assertOk();
+        // Sejak 20 Desember 2026 pelatih terkunci pada cabornya (sepak takraw);
+        // "Semua cabor" dibaca oleh Pengelola.
+        $pengelola = User::factory()->role(Role::Pengelola)->create();
+        $this->actingAs($pengelola)->post('/cabor-aktif', ['cabor' => '']);
+        $hariIni = $this->actingAs($pengelola)->get('/dasbor')->assertOk();
         $hariIni->assertSee('24 atlet aktif')->assertDontSee('25 atlet aktif')->assertDontSee('A25');
+        // Sesi tes dipakai bersama antar actingAs: kembalikan ke satu cabor untuk Manajemen.
+        $this->actingAs($pengelola)->post('/cabor-aktif', ['cabor' => 'sepak_takraw']);
 
-        $this->actingAs($fisik)->post('/cabor-aktif', ['cabor' => 'sepak_takraw']);
         $biomotor = $this->actingAs($fisik)->get('/dasbor/biomotor')->assertOk();
         $biomotor->assertSee('13 atlet aktif')
             ->assertSee('(13 atlet)')

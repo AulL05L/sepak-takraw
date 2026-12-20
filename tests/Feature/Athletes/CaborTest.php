@@ -23,6 +23,12 @@ class CaborTest extends TestCase
         return User::factory()->role(Role::PelatihFisik)->create();
     }
 
+    /** Sejak 20 Desember 2026 hanya Pengelola yang memilih cabor; pelatih terkunci. */
+    private function pengelola(): User
+    {
+        return User::factory()->role(Role::Pengelola)->create();
+    }
+
     public function test_atlet_lama_tanpa_cabor_menjadi_sepak_takraw(): void
     {
         $atlet = Athlete::factory()->create(['code' => 'A01']);
@@ -56,7 +62,7 @@ class CaborTest extends TestCase
 
     public function test_cabor_aktif_menyaring_daftar_atlet_dan_dasbor_hari_ini(): void
     {
-        $fisik = $this->fisik();
+        $fisik = $this->pengelola();
         Athlete::factory()->create(['code' => 'A01', 'sport' => 'sepak_takraw']);
         Athlete::factory()->create(['code' => 'A02', 'sport' => 'pencak_silat', 'position' => 'seni']);
 
@@ -77,7 +83,7 @@ class CaborTest extends TestCase
 
     public function test_cabor_tak_dikenal_berarti_semua_cabor(): void
     {
-        $fisik = $this->fisik();
+        $fisik = $this->pengelola();
         Athlete::factory()->create(['code' => 'A01']);
 
         $this->actingAs($fisik)->post('/cabor-aktif', ['cabor' => 'catur']);
@@ -94,7 +100,7 @@ class CaborTest extends TestCase
 
     public function test_layar_pembanding_meminta_satu_cabor_saat_semua_cabor(): void
     {
-        $fisik = $this->fisik();
+        $fisik = $this->pengelola();
         $this->actingAs($fisik)->post('/cabor-aktif', ['cabor' => '']);
 
         foreach (['/dasbor/biomotor', '/dasbor/kekuatan', '/laporan', '/laporan/kesiapan'] as $url) {

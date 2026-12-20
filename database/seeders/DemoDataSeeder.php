@@ -501,8 +501,14 @@ class DemoDataSeeder extends Seeder
                 $user->password = $sandi;
                 $user->role = $peran;
                 $user->must_change_password = $paksaGanti;
-                $user->save();
             }
+
+            // Akses per cabor (20 Desember 2026): pelatih demo terikat Sepak
+            // Takraw, cabor data demo utama. Akun lama yang belum bercabor ikut diisi.
+            if ($peran->isPelatih() && $user->sport === null) {
+                $user->sport = Cabor::BAWAAN;
+            }
+            $user->save();
 
             return $user;
         };

@@ -93,7 +93,8 @@ class RecoveryTest extends TestCase
     {
         $this->entri(Athlete::factory()->create(['code' => 'A01']), ReadinessStatus::Merah);
         $this->entri(Athlete::factory()->create(['code' => 'A02', 'sport' => 'pencak_silat', 'position' => 'seni']), ReadinessStatus::Merah);
-        $fisik = User::factory()->role(Role::PelatihFisik)->create();
+        // Sejak 20 Desember 2026 hanya Pengelola yang memilih cabor; pelatih terkunci.
+        $fisik = User::factory()->role(Role::Pengelola)->create();
 
         $this->actingAs($fisik)->post('/cabor-aktif', ['cabor' => 'pencak_silat']);
 

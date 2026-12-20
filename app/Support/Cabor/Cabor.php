@@ -72,6 +72,12 @@ final class Cabor
      */
     public static function aktif(): ?string
     {
+        // Pelatih terkunci pada cabor akunnya (akses per cabor): sesi diabaikan,
+        // dan perubahan cabor oleh Pengelola langsung berlaku di permintaan berikutnya.
+        if (self::terkunci()) {
+            return auth()->user()->sport;
+        }
+
         $kunci = session(self::KUNCI_SESI);
 
         return match (true) {
@@ -79,6 +85,12 @@ final class Cabor
             is_string($kunci) && self::ada($kunci) => $kunci,
             default => self::ada(self::BAWAAN) ? self::BAWAAN : null,
         };
+    }
+
+    /** Pelatih tidak memilih cabor: cabornya tetap, dari akun. */
+    public static function terkunci(): bool
+    {
+        return auth()->user()?->role->isPelatih() ?? false;
     }
 
     public static function pilih(?string $kunci): void

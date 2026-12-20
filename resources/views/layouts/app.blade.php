@@ -142,7 +142,13 @@
                 }
             @endphp
 
-            @unless ($u->role->isAtlet())
+            @if (App\Support\Cabor\Cabor::terkunci())
+                {{-- Pelatih terkunci pada cabor akunnya: nama cabor saja, tanpa pilihan. --}}
+                <div class="sp-nav-cabor">
+                    <span class="sp-nav-kelompok">Cabor</span>
+                    <span>{{ App\Support\Cabor\Cabor::namaAktif() }}</span>
+                </div>
+            @elseif (! $u->role->isAtlet())
                 {{-- Cabor aktif: menyaring semua layar tim sekaligus (Cabor::terapkan). --}}
                 <form method="POST" action="/cabor-aktif" class="sp-nav-cabor" data-kirim-otomatis>
                     @csrf
@@ -155,7 +161,7 @@
                     </select>
                     <noscript><button type="submit" class="sp-tombol">Terapkan</button></noscript>
                 </form>
-            @endunless
+            @endif
 
             @foreach ($kelompokNav as $judulKelompok => $butir)
                 @if ($butir !== [])

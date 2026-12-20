@@ -71,9 +71,9 @@ Route::middleware(['auth', 'peran.aktif'])->group(function () {
         Route::get('/pengaturan/ambang', [AmbangController::class, 'show'])->name('ambang');
         Route::put('/pengaturan/ambang', [AmbangController::class, 'update'])->name('ambang.update');
         Route::get('/periodisasi/fase/{fase}', [PeriodisasiController::class, 'showFase'])->name('periodisasi.fase.show');
-        Route::post('/periodisasi/fase', [PeriodisasiController::class, 'storeFase'])->name('periodisasi.fase.store');
+        Route::post('/periodisasi/fase', [PeriodisasiController::class, 'storeFase'])->name('periodisasi.fase.store')->middleware('satu.cabor:fase_baru');
         Route::delete('/periodisasi/fase/{fase}', [PeriodisasiController::class, 'destroyFase'])->name('periodisasi.fase.destroy');
-        Route::post('/periodisasi/pertandingan', [PeriodisasiController::class, 'storePertandingan'])->name('periodisasi.pertandingan.store');
+        Route::post('/periodisasi/pertandingan', [PeriodisasiController::class, 'storePertandingan'])->name('periodisasi.pertandingan.store')->middleware('satu.cabor:pertandingan_baru');
         Route::delete('/periodisasi/pertandingan/{pertandingan}', [PeriodisasiController::class, 'destroyPertandingan'])->name('periodisasi.pertandingan.destroy');
 
         // Dasar ilmiah: indikator, ambang interpretasi, dasar saran pemulihan, dan pustaka.
@@ -104,8 +104,8 @@ Route::middleware(['auth', 'peran.aktif'])->group(function () {
         Route::get('/ringkasan', ManagementController::class)->name('ringkasan')->middleware('satu.cabor:ringkasan');
 
         Route::get('/atlet', [AthleteController::class, 'index'])->name('athletes.index');
-        Route::get('/atlet/create', [AthleteController::class, 'create'])->name('athletes.create');
-        Route::post('/atlet', [AthleteController::class, 'store'])->name('athletes.store');
+        Route::get('/atlet/create', [AthleteController::class, 'create'])->name('athletes.create')->middleware('satu.cabor:tambah_atlet');
+        Route::post('/atlet', [AthleteController::class, 'store'])->name('athletes.store')->middleware('satu.cabor:tambah_atlet');
         Route::get('/atlet/{athlete}', [AthleteController::class, 'show'])->name('athletes.show');
         // Detail: readiness 14 hari, beban, dan grafik tes. Dua segmen, jadi tidak bentrok dengan /atlet/{athlete}.
         Route::get('/atlet/{athlete}/detail', AthleteDetailController::class)->name('athletes.detail');
@@ -157,8 +157,8 @@ Route::middleware(['auth', 'peran.aktif'])->group(function () {
         // Sesi latihan, kehadiran, dan RPE (P5). Parameter {latihan} supaya tidak
         // bentrok dengan "session" milik Laravel.
         Route::get('/latihan', [TrainingSessionController::class, 'index'])->name('latihan.index');
-        Route::get('/latihan/create', [TrainingSessionController::class, 'create'])->name('latihan.create');
-        Route::post('/latihan', [TrainingSessionController::class, 'store'])->name('latihan.store')->middleware('catat.waktu:isi_sesi_latihan');
+        Route::get('/latihan/create', [TrainingSessionController::class, 'create'])->name('latihan.create')->middleware('satu.cabor:sesi_latihan_baru');
+        Route::post('/latihan', [TrainingSessionController::class, 'store'])->name('latihan.store')->middleware('satu.cabor:sesi_latihan_baru')->middleware('catat.waktu:isi_sesi_latihan');
         Route::get('/latihan/{latihan}', [TrainingSessionController::class, 'show'])->name('latihan.show');
         Route::get('/latihan/{latihan}/edit', [TrainingSessionController::class, 'edit'])->name('latihan.edit');
         Route::put('/latihan/{latihan}', [TrainingSessionController::class, 'update'])->name('latihan.update')->middleware('catat.waktu:isi_sesi_latihan');
@@ -168,8 +168,8 @@ Route::middleware(['auth', 'peran.aktif'])->group(function () {
 
         // Sesi tes dan antropometri (P2). Parameter {tes} dan {antropometri}.
         Route::get('/tes', [TestSessionController::class, 'index'])->name('tes.index');
-        Route::get('/tes/create', [TestSessionController::class, 'create'])->name('tes.create');
-        Route::post('/tes', [TestSessionController::class, 'store'])->name('tes.store');
+        Route::get('/tes/create', [TestSessionController::class, 'create'])->name('tes.create')->middleware('satu.cabor:sesi_tes_baru');
+        Route::post('/tes', [TestSessionController::class, 'store'])->name('tes.store')->middleware('satu.cabor:sesi_tes_baru');
         Route::get('/tes/{tes}', [TestSessionController::class, 'show'])->name('tes.show');
         Route::get('/tes/{tes}/edit', [TestSessionController::class, 'edit'])->name('tes.edit');
         Route::put('/tes/{tes}', [TestSessionController::class, 'update'])->name('tes.update');
