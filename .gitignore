@@ -32,6 +32,7 @@ Thumbs.db
 # Data asli atlet dan hasil ekspor: tidak pernah masuk repositori
 /database/data/
 /storage/app/private/exports/
+/docs/data-pplm/
 
 # Berkas data klien: tidak pernah masuk repo, di mana pun letaknya
 *.xlsx
