@@ -3,12 +3,15 @@
 /*
  * Daftar cabang olahraga (cabor) PPLM yang dipantau.
  *
- * Kunci disimpan di athletes.sport, jadi JANGAN diganti setelah ada atlet
- * yang memakainya; nama dan posisi boleh diubah kapan saja. Posisi boleh
- * kosong untuk cabor yang tidak mengenal posisi.
+ * Kunci disimpan di athletes.sport, users.sport (cabor pelatih), dan kolom
+ * sport lain, jadi JANGAN diganti setelah dipakai; nama dan posisi boleh
+ * diubah kapan saja. Posisi boleh kosong untuk cabor yang tidak mengenal
+ * posisi, atau yang posisinya belum diketahui.
  *
- * Cabor bertanda "(contoh)" hanya untuk uji coba sampai daftar cabor PPLM
- * yang sebenarnya diterima dari klien.
+ * Sumber (20 Desember 2026): data tes fisik dari Ka Naufal untuk voli pasir,
+ * badminton, karate, taekwondo, panahan, dan pencak silat. Cabor lain menyusul
+ * setelah pelatihnya mengirim data: cukup ditambahkan di sini. Sepak takraw
+ * tetap ada karena seluruh data demo memakainya.
  */
 return [
     'sepak_takraw' => [
@@ -16,11 +19,27 @@ return [
         'posisi' => ['smash', 'umpan', 'tekong'],
     ],
     'pencak_silat' => [
-        'nama' => 'Pencak Silat (contoh)',
+        'nama' => 'Pencak Silat',
         'posisi' => ['tanding', 'seni'],
     ],
     'bulu_tangkis' => [
-        'nama' => 'Bulu Tangkis (contoh)',
+        'nama' => 'Bulu Tangkis',
         'posisi' => ['tunggal', 'ganda'],
+    ],
+    'voli_pasir' => [
+        'nama' => 'Voli Pasir',
+        'posisi' => [],
+    ],
+    'karate' => [
+        'nama' => 'Karate',
+        'posisi' => [],
+    ],
+    'taekwondo' => [
+        'nama' => 'Taekwondo',
+        'posisi' => [],
+    ],
+    'panahan' => [
+        'nama' => 'Panahan',
+        'posisi' => [],
     ],
 ];

@@ -98,7 +98,7 @@ class CaborTest extends TestCase
         $this->actingAs($fisik)->post('/cabor-aktif', ['cabor' => '']);
 
         foreach (['/dasbor/biomotor', '/dasbor/kekuatan', '/laporan', '/laporan/kesiapan'] as $url) {
-            $this->actingAs($fisik)->get($url)->assertOk()->assertSee('dibaca per cabor')->assertSee('Pencak Silat (contoh)');
+            $this->actingAs($fisik)->get($url)->assertOk()->assertSee('dibaca per cabor')->assertSee('Pencak Silat');
         }
 
         $this->actingAs($fisik)->post('/cabor-aktif', ['cabor' => 'pencak_silat']);

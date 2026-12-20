@@ -11,6 +11,7 @@ enum Role: string
     case PelatihFisik = 'pelatih_fisik';
     case PelatihTeknik = 'pelatih_teknik';
     case Manajemen = 'manajemen';
+    case Pengelola = 'pengelola';
 
     public function label(): string
     {
@@ -19,6 +20,7 @@ enum Role: string
             self::PelatihFisik => 'Pelatih Fisik',
             self::PelatihTeknik => 'Pelatih Teknik',
             self::Manajemen => 'Manajemen',
+            self::Pengelola => 'Pengelola',
         };
     }
 
@@ -47,7 +49,25 @@ enum Role: string
      */
     public function managesAthletes(): bool
     {
-        return $this === self::PelatihFisik;
+        return $this === self::PelatihFisik || $this === self::Pengelola;
+    }
+
+    /**
+     * Pelatih fisik dan pelatih teknik: terikat tepat satu cabor (users.sport)
+     * dan hanya melihat cabor itu.
+     */
+    public function isPelatih(): bool
+    {
+        return $this === self::PelatihFisik || $this === self::PelatihTeknik;
+    }
+
+    /**
+     * Pengelola sistem (selama uji coba: Aulia dan Ka Naufal). Melihat semua
+     * cabor, membuat akun pelatih, dan memegang pengaturan global.
+     */
+    public function mengelolaSistem(): bool
+    {
+        return $this === self::Pengelola;
     }
 
     /**
@@ -56,7 +76,7 @@ enum Role: string
      */
     public function viewsAthleteRoster(): bool
     {
-        return in_array($this, [self::PelatihFisik, self::PelatihTeknik], true);
+        return in_array($this, [self::PelatihFisik, self::PelatihTeknik, self::Pengelola], true);
     }
 
     /**
@@ -65,6 +85,6 @@ enum Role: string
      */
     public function viewsSquadSummary(): bool
     {
-        return $this === self::Manajemen || $this === self::PelatihFisik;
+        return in_array($this, [self::Manajemen, self::PelatihFisik, self::Pengelola], true);
     }
 }

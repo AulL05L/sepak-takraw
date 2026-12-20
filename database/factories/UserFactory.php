@@ -38,6 +38,7 @@ class UserFactory extends Factory
             'password' => static::$password ??= Hash::make(self::PASSWORD),
             'remember_token' => Str::random(10),
             'role' => Role::PelatihFisik,
+            'sport' => 'sepak_takraw',
             'athlete_id' => null,
             'must_change_password' => false,
         ];
@@ -55,7 +56,18 @@ class UserFactory extends Factory
 
     public function role(Role $role): static
     {
-        return $this->state(fn () => ['role' => $role]);
+        return $this->state(fn (array $attributes) => [
+            'role' => $role,
+            'sport' => $role->isPelatih() ? ($attributes['sport'] ?? 'sepak_takraw') : null,
+        ]);
+    }
+
+    /**
+     * Cabor akun pelatih. null untuk menguji pelatih yang belum punya cabor.
+     */
+    public function cabor(?string $sport): static
+    {
+        return $this->state(fn () => ['sport' => $sport]);
     }
 
     /**
@@ -68,6 +80,7 @@ class UserFactory extends Factory
 
             return [
                 'role' => Role::Atlet,
+                'sport' => null,
                 'athlete_id' => $athlete->id,
                 'name' => $athlete->code,
             ];

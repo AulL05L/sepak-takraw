@@ -12,11 +12,13 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 /**
- * CB-6: kolom name berisi kode atlet (A01 dan seterusnya), bukan nama asli.
+ * CB-6: untuk akun atlet, kolom name berisi kode atlet (A01 dan seterusnya).
+ * Sejak 20 Desember 2026 nama asli atlet boleh dipakai di web (Ka Naufal),
+ * tetapi hanya di database, tidak pernah di kode, seeder, atau tes.
  *
- * role, athlete_id, dan must_change_password sengaja TIDAK fillable. Ketiganya
- * menentukan hak akses, jadi hanya boleh diisi dari sisi server di controller,
- * bukan dari request.
+ * role, sport, athlete_id, dan must_change_password sengaja TIDAK fillable.
+ * Keempatnya menentukan hak akses, jadi hanya boleh diisi dari sisi server di
+ * controller, bukan dari request.
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
@@ -43,6 +45,21 @@ class User extends Authenticatable
     public function athlete(): BelongsTo
     {
         return $this->belongsTo(Athlete::class);
+    }
+
+    /**
+     * Boleh membaca atau mengubah data milik cabor $sport? Pelatih hanya
+     * cabornya sendiri; pelatih tanpa cabor tidak boleh apa pun. Pengelola dan
+     * Manajemen semua cabor. Atlet tidak lewat sini: aturannya pemilik data.
+     * Hak ubah tetap ditentukan method peran (managesAthletes dan sejenisnya).
+     */
+    public function bolehAksesCabor(?string $sport): bool
+    {
+        if ($this->role->isPelatih()) {
+            return $sport !== null && $this->sport === $sport;
+        }
+
+        return $this->role === Role::Pengelola || $this->role === Role::Manajemen;
     }
 
     /**
