@@ -88,7 +88,8 @@ class StrengthPersenTest extends TestCase
 
     public function test_pelatih_fisik_menyimpan_target_hanya_untuk_item_1rm(): void
     {
-        $this->actingAs($this->pelatih())->put('/dasbor/kekuatan/target', ['target' => [
+        // Item umum (tanpa cabor) diubah Pengelola sejak akses per cabor (20 Desember 2026).
+        $this->actingAs($this->pelatih(Role::Pengelola))->put('/dasbor/kekuatan/target', ['target' => [
             $this->squat->id => ['l' => '120', 'p' => '90'],
             $this->lompat->id => ['l' => '1', 'p' => '1'],
         ]])->assertRedirect(route('dasbor.kekuatan').'#atur-target');
@@ -103,7 +104,7 @@ class StrengthPersenTest extends TestCase
     {
         $this->squat->forceFill(['target_l' => 100, 'target_p' => 80])->save();
 
-        $this->actingAs($this->pelatih())->put('/dasbor/kekuatan/target', ['target' => [
+        $this->actingAs($this->pelatih(Role::Pengelola))->put('/dasbor/kekuatan/target', ['target' => [
             $this->squat->id => ['l' => '', 'p' => ''],
         ]]);
 

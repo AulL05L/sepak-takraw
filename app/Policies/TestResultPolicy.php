@@ -19,7 +19,7 @@ class TestResultPolicy
     public function view(User $user, Athlete $athlete): bool
     {
         if ($user->role->viewsAthleteRoster()) {
-            return true;
+            return $user->bolehAksesCabor($athlete->sport);
         }
 
         return $user->role->isAtlet()

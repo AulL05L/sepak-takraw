@@ -50,6 +50,18 @@ class AthleteRequest extends FormRequest
         ];
     }
 
+    /**
+     * Pelatih hanya menambah dan mengubah atlet cabornya sendiri: isian cabor
+     * dari formulir diganti cabor akunnya, jadi atlet tidak bisa dipindah ke
+     * cabor lain dan atlet baru selalu masuk cabornya.
+     */
+    protected function prepareForValidation(): void
+    {
+        if (Cabor::terkunci()) {
+            $this->merge(['sport' => Cabor::aktif()]);
+        }
+    }
+
     private function caborTujuan(?Athlete $athlete): string
     {
         $diminta = $this->input('sport');

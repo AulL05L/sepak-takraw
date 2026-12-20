@@ -90,12 +90,14 @@ class PeriodisasiTest extends TestCase
     {
         TrainingPhase::create(['sport' => 'sepak_takraw', 'phase' => 'kompetisi', 'start_date' => '2026-12-01', 'end_date' => '2026-12-20']);
 
-        $this->actingAs($this->fisik())->post('/periodisasi/fase', [
+        // Pengelola: pelatih hanya menyusun kalender cabornya sendiri (akses per cabor).
+        $pengelola = User::factory()->role(Role::Pengelola)->create();
+        $this->actingAs($pengelola)->post('/periodisasi/fase', [
             'sport' => 'sepak_takraw', 'phase' => 'transisi', 'start_date' => '2026-12-20', 'end_date' => '2026-12-31',
         ])->assertSessionHasErrorsIn('fase', 'start_date');
 
         // Cabor lain pada tanggal yang sama boleh.
-        $this->actingAs($this->fisik())->post('/periodisasi/fase', [
+        $this->actingAs($pengelola)->post('/periodisasi/fase', [
             'sport' => 'pencak_silat', 'phase' => 'transisi', 'start_date' => '2026-12-20', 'end_date' => '2026-12-31',
         ])->assertSessionHasNoErrors();
     }
@@ -159,7 +161,8 @@ class PeriodisasiTest extends TestCase
         ReadinessEntry::factory()->create(['athlete_id' => $a->id, 'questionnaire_id' => $kuesioner->id, 'entry_date' => '2026-12-03',
             'status' => ReadinessStatus::Merah, 'status_tanpa_keluhan' => ReadinessStatus::Hijau]);
 
-        $fisik = $this->actingAs($this->fisik())->get('/periodisasi/fase/'.$fase->id)->assertOk();
+        // Fase milik pencak silat: dibaca pelatih pencak silat (akses per cabor).
+        $fisik = $this->actingAs(User::factory()->role(Role::PelatihFisik)->cabor('pencak_silat')->create())->get('/periodisasi/fase/'.$fase->id)->assertOk();
         $fisik->assertSee('Fase persiapan khusus')->assertSee('Hari ke-15 dari 28')->assertSee('PS01')->assertDontSee('ST01')
             ->assertSee('2 dari 2')->assertSee('Prakompetisi');
         $r = $fisik->viewData('perAtlet')->first();
@@ -168,7 +171,7 @@ class PeriodisasiTest extends TestCase
         $this->assertEquals(6.0, $fisik->viewData('rpe'));
 
         // D-1: pelatih teknik melihat status tanpa keluhan.
-        $teknik = $this->actingAs(User::factory()->role(Role::PelatihTeknik)->create())->get('/periodisasi/fase/'.$fase->id)->assertOk();
+        $teknik = $this->actingAs(User::factory()->role(Role::PelatihTeknik)->cabor('pencak_silat')->create())->get('/periodisasi/fase/'.$fase->id)->assertOk();
         $this->assertSame(['hijau' => 1, 'kuning' => 0, 'merah' => 0], $teknik->viewData('perAtlet')->first()['status']);
 
         $this->actingAs(User::factory()->role(Role::Atlet)->create())->get('/periodisasi/fase/'.$fase->id)->assertForbidden();

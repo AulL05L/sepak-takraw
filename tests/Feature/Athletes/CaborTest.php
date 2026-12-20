@@ -39,7 +39,8 @@ class CaborTest extends TestCase
 
     public function test_posisi_harus_milik_cabor_yang_dipilih(): void
     {
-        $fisik = $this->fisik();
+        // Pengelola: pelatih selalu menambah atlet ke cabornya sendiri (akses per cabor).
+        $fisik = $this->pengelola();
 
         $this->actingAs($fisik)->post('/atlet', ['code' => 'A40', 'sport' => 'pencak_silat', 'position' => 'tanding'])
             ->assertRedirect('/atlet');
@@ -55,7 +56,7 @@ class CaborTest extends TestCase
     {
         $atlet = Athlete::factory()->create(['code' => 'A43', 'sport' => 'bulu_tangkis', 'position' => 'ganda']);
 
-        $this->actingAs($this->fisik())->put("/atlet/{$atlet->id}", ['code' => 'A43', 'position' => 'tunggal'])
+        $this->actingAs($this->pengelola())->put("/atlet/{$atlet->id}", ['code' => 'A43', 'position' => 'tunggal'])
             ->assertRedirect("/atlet/{$atlet->id}");
         $this->assertSame(['bulu_tangkis', 'tunggal'], [$atlet->fresh()->sport, $atlet->fresh()->position]);
     }

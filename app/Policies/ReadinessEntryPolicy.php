@@ -42,7 +42,8 @@ class ReadinessEntryPolicy
     /** Pelatih fisik mengisikan atas nama atlet lewat POST /readiness/atlet/{athlete}. */
     public function createOnBehalf(User $user, ?Athlete $athlete = null): bool
     {
-        return $user->role->managesAthletes();
+        return $user->role->managesAthletes()
+            && ($athlete === null || $user->bolehAksesCabor($athlete->sport));
     }
 
     /**
@@ -52,7 +53,8 @@ class ReadinessEntryPolicy
      */
     public function viewSeries(User $user, ?Athlete $athlete = null): bool
     {
-        return $user->role->viewsAthleteRoster() || $this->pemilik($user, $athlete);
+        return ($user->role->viewsAthleteRoster() && ($athlete === null || $user->bolehAksesCabor($athlete->sport)))
+            || $this->pemilik($user, $athlete);
     }
 
     /**
@@ -82,7 +84,8 @@ class ReadinessEntryPolicy
      */
     public function viewComplaints(User $user, ?Athlete $athlete = null): bool
     {
-        return $user->role->managesAthletes() || $this->pemilik($user, $athlete);
+        return ($user->role->managesAthletes() && ($athlete === null || $user->bolehAksesCabor($athlete->sport)))
+            || $this->pemilik($user, $athlete);
     }
 
     private function pemilik(User $user, ?Athlete $athlete): bool

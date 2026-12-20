@@ -16,7 +16,7 @@ class AnthropometricPolicy
     public function view(User $user, Anthropometric $baris): bool
     {
         if ($user->role->viewsAthleteRoster()) {
-            return true;
+            return $user->bolehAksesCabor($baris->athlete?->sport);
         }
 
         return $user->role->isAtlet()
@@ -31,6 +31,6 @@ class AnthropometricPolicy
 
     public function update(User $user, Anthropometric $baris): bool
     {
-        return $user->role->managesAthletes();
+        return $user->role->managesAthletes() && $user->bolehAksesCabor($baris->athlete?->sport);
     }
 }

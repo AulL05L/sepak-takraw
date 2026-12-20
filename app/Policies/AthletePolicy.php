@@ -28,7 +28,7 @@ class AthletePolicy
     public function view(User $user, Athlete $athlete): bool
     {
         if ($user->role->viewsAthleteRoster()) {
-            return true;
+            return $user->bolehAksesCabor($athlete->sport);
         }
 
         return $user->role->isAtlet() && $user->athlete_id === $athlete->id;
@@ -43,7 +43,7 @@ class AthletePolicy
     /** CB-1 */
     public function update(User $user, Athlete $athlete): bool
     {
-        return $user->role->managesAthletes();
+        return $user->role->managesAthletes() && $user->bolehAksesCabor($athlete->sport);
     }
 
     /**
@@ -51,12 +51,12 @@ class AthletePolicy
      */
     public function delete(User $user, Athlete $athlete): bool
     {
-        return $user->role->managesAthletes();
+        return $user->role->managesAthletes() && $user->bolehAksesCabor($athlete->sport);
     }
 
     /** CB-1 */
     public function createAccount(User $user, Athlete $athlete): bool
     {
-        return $user->role->managesAthletes();
+        return $user->role->managesAthletes() && $user->bolehAksesCabor($athlete->sport);
     }
 }

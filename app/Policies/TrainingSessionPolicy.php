@@ -26,7 +26,7 @@ class TrainingSessionPolicy
     public function view(User $user, TrainingSession $session): bool
     {
         if ($user->role->viewsAthleteRoster()) {
-            return true;
+            return $user->bolehAksesCabor($session->sport);
         }
 
         return $user->role->isAtlet()
@@ -41,7 +41,7 @@ class TrainingSessionPolicy
 
     public function update(User $user, TrainingSession $session): bool
     {
-        return $user->role->managesAthletes();
+        return $user->role->managesAthletes() && $user->bolehAksesCabor($session->sport);
     }
 
     /**

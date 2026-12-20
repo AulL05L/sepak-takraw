@@ -40,7 +40,7 @@ class PeriodisasiController extends Controller
     /** Dasbor satu fase: beban latihan dan kesiapan selama fase berjalan. */
     public function showFase(Request $request, TrainingPhase $fase): View
     {
-        $this->authorize('viewAny', TrainingPhase::class);
+        $this->authorize('viewRecord', [TrainingPhase::class, $fase]);
 
         return view('periodisasi.fase', RingkasanFase::buat($fase, $request->user(), CarbonImmutable::now('Asia/Jakarta')->startOfDay()));
     }
@@ -48,6 +48,7 @@ class PeriodisasiController extends Controller
     public function storeFase(Request $request): RedirectResponse
     {
         $this->authorize('manage', TrainingPhase::class);
+        $this->kunciCabor($request);
 
         $data = validator($request->all(), [
             'sport' => ['required', Rule::in(array_keys(Cabor::daftar()))],
@@ -86,7 +87,7 @@ class PeriodisasiController extends Controller
 
     public function destroyFase(TrainingPhase $fase): RedirectResponse
     {
-        $this->authorize('manage', TrainingPhase::class);
+        $this->authorize('manageRecord', [TrainingPhase::class, $fase]);
         $fase->delete();
 
         return redirect()->route('periodisasi.index')->with('status', 'Fase dihapus.');
@@ -95,6 +96,7 @@ class PeriodisasiController extends Controller
     public function storePertandingan(Request $request): RedirectResponse
     {
         $this->authorize('manage', TrainingPhase::class);
+        $this->kunciCabor($request);
 
         $data = validator($request->all(), [
             'sport' => ['required', Rule::in(array_keys(Cabor::daftar()))],
@@ -110,9 +112,17 @@ class PeriodisasiController extends Controller
 
     public function destroyPertandingan(Competition $pertandingan): RedirectResponse
     {
-        $this->authorize('manage', TrainingPhase::class);
+        $this->authorize('manageRecord', [TrainingPhase::class, $pertandingan]);
         $pertandingan->delete();
 
         return redirect()->route('periodisasi.index')->with('status', 'Pertandingan dihapus.');
+    }
+
+    /** Pelatih hanya menyusun kalender cabornya: isian cabor dari formulir diabaikan. */
+    private function kunciCabor(Request $request): void
+    {
+        if (Cabor::terkunci()) {
+            $request->merge(['sport' => Cabor::aktif()]);
+        }
     }
 }

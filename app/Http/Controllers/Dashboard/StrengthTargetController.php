@@ -43,6 +43,11 @@ class StrengthTargetController extends Controller
 
         $berubah = [];
         foreach ($item as $i) {
+            // Item umum (tanpa cabor) hanya diubah Pengelola; item bercabor oleh
+            // yang boleh mengakses cabornya. Item lain dilewati diam-diam.
+            if ($i->sport === null ? ! $request->user()->role->mengelolaSistem() : ! $request->user()->bolehAksesCabor($i->sport)) {
+                continue;
+            }
             $baru = $data['target'][$i->id] ?? [];
             $l = isset($baru['l']) && $baru['l'] !== '' ? round((float) $baru['l'], 2) : null;
             $p = isset($baru['p']) && $baru['p'] !== '' ? round((float) $baru['p'], 2) : null;

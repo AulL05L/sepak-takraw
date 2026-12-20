@@ -31,6 +31,8 @@ class TrainingSessionFactory extends Factory
             'duration_minutes' => 90,
             'label' => fake()->randomElement(['teknik', 'fisik', 'taktik']),
             'notes' => null,
+            // Sesi selalu punya cabor (akses per cabor); bawaannya cabor data demo.
+            'sport' => 'sepak_takraw',
         ];
     }
 }

@@ -20,7 +20,7 @@ class RecoveryDecisionController extends Controller
 {
     public function store(Request $request, Athlete $athlete): RedirectResponse
     {
-        abort_unless($request->user()->role->managesAthletes(), 403);
+        abort_unless($request->user()->role->managesAthletes() && $request->user()->bolehAksesCabor($athlete->sport), 403);
 
         $data = $request->validate([
             'keputusan' => ['required', Rule::enum(KeputusanPelatih::class)],

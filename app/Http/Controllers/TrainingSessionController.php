@@ -45,6 +45,8 @@ class TrainingSessionController extends Controller
             ->when(
                 $pengguna->role->isAtlet(),
                 fn ($q) => $q->whereHas('participations', fn ($p) => $p->where('athlete_id', $pengguna->athlete_id)),
+                // Pelatih hanya cabornya (akses per cabor); Pengelola mengikuti cabor aktif.
+                fn ($q) => Cabor::terapkan($q),
             );
 
         // Jenis yang tersedia diambil dari data, karena label sesi teks bebas.
