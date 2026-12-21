@@ -21,6 +21,13 @@ class PemeriksaanCaborTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** Tes ini memeriksa pembatasan, jadi sakelar KUNCI_CABOR_PELATIH dinyalakan. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['app.kunci_cabor_pelatih' => true]);
+    }
+
     private function pelatih(Role $peran = Role::PelatihFisik): User
     {
         return User::factory()->role($peran)->cabor('taekwondo')->create();

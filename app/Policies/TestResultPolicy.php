@@ -40,6 +40,7 @@ class TestResultPolicy
     /** Mencatat dan mengubah hasil (satu rute simpan untuk keduanya). */
     public function create(User $user, ?TestSession $session = null): bool
     {
-        return $user->role->managesAthletes();
+        return $user->role->managesAthletes()
+            && ($session === null || $user->bolehAksesCabor($session->sport));
     }
 }

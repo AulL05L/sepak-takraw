@@ -54,6 +54,7 @@ class AnthropometricItem implements ItemButirTes
         $belumDiukur = $pengguna->can('create', [Anthropometric::class, $sesi])
             ? Athlete::query()
                 ->where('is_active', true)
+                ->where('sport', $sesi->sport)
                 ->whereNotIn('id', $sesi->anthropometrics()->select('athlete_id'))
                 ->orderBy('code')
                 ->get(['id', 'code'])

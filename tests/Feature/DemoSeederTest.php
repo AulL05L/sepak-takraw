@@ -158,9 +158,14 @@ class DemoSeederTest extends TestCase
     {
         $this->isiData();
 
-        $this->assertSame(5, TestSession::count());
+        // Sejak 20 Desember 2026 sesi tes milik satu cabor: lima sesi per cabor demo.
+        foreach (TestSession::query()->distinct()->pluck('sport') as $cabor) {
+            $this->assertSame(5, TestSession::where('sport', $cabor)->count(), $cabor);
+        }
+        $this->assertSame(['bulu_tangkis', 'pencak_silat', 'sepak_takraw'], TestSession::query()->distinct()->orderBy('sport')->pluck('sport')->all());
 
         $terakhir = TestSession::orderByDesc('test_date')->first();
+        $sesiTerakhir = TestSession::whereDate('test_date', $terakhir->test_date)->pluck('id');
 
         // Sesi terbaru dekat dengan hari ini, tidak di masa depan.
         $selisih = $terakhir->test_date->diffInDays(Carbon::now('Asia/Jakarta')->startOfDay());
@@ -169,7 +174,7 @@ class DemoSeederTest extends TestCase
 
         $this->assertSame(
             21,
-            TestResult::where('test_session_id', $terakhir->id)
+            TestResult::whereIn('test_session_id', $sesiTerakhir)
                 ->whereIn('athlete_id', $this->atletAktif())
                 ->distinct()->count('athlete_id')
         );
@@ -256,8 +261,8 @@ class DemoSeederTest extends TestCase
             }
         }
 
-        // Ada sesi latihan hari ini supaya dasbor Hari Ini punya beban.
-        $this->assertSame(1, TrainingSession::whereDate('session_date', $this->hariIni())->count());
+        // Ada sesi latihan hari ini supaya dasbor Hari Ini punya beban (satu per cabor).
+        $this->assertSame(1, TrainingSession::whereDate('session_date', $this->hariIni())->where('sport', 'sepak_takraw')->count());
     }
 
     public function test_beban_latihan_dihitung_lewat_event_model(): void
@@ -431,7 +436,7 @@ class DemoSeederTest extends TestCase
 
         $this->isiData();
 
-        $sesi = TrainingSession::whereDate('session_date', '2026-11-29')->get();
+        $sesi = TrainingSession::whereDate('session_date', '2026-11-29')->where('sport', 'sepak_takraw')->get();
         $this->assertCount(1, $sesi);
 
         $hadir = SessionParticipation::where('training_session_id', $sesi->first()->id)

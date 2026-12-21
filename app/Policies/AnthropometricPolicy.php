@@ -26,7 +26,8 @@ class AnthropometricPolicy
 
     public function create(User $user, ?TestSession $session = null): bool
     {
-        return $user->role->managesAthletes();
+        return $user->role->managesAthletes()
+            && ($session === null || $user->bolehAksesCabor($session->sport));
     }
 
     public function update(User $user, Anthropometric $baris): bool

@@ -87,10 +87,13 @@ final class Cabor
         };
     }
 
-    /** Pelatih tidak memilih cabor: cabornya tetap, dari akun. */
+    /**
+     * Pelatih tidak memilih cabor: cabornya tetap, dari akun. Hanya bila
+     * sakelar app.kunci_cabor_pelatih nyala; selama uji coba mati.
+     */
     public static function terkunci(): bool
     {
-        return auth()->user()?->role->isPelatih() ?? false;
+        return config('app.kunci_cabor_pelatih') && (auth()->user()?->role->isPelatih() ?? false);
     }
 
     public static function pilih(?string $kunci): void

@@ -53,6 +53,11 @@ class StoreAnthropometricRequest extends FormRequest
                     if (Athlete::query()->whereKey($value)->where('is_active', false)->exists()) {
                         $fail('Atlet ini nonaktif, jadi tidak bisa diukur pada sesi tes baru.');
                     }
+                    // Sesi tes milik satu cabor: hanya atlet cabor itu yang diukur.
+                    $sesi = $this->route('tes');
+                    if ($sesi !== null && Athlete::query()->whereKey($value)->where('sport', '!=', $sesi->sport)->exists()) {
+                        $fail('Atlet ini bukan atlet cabor sesi tes ini.');
+                    }
                 },
             ],
             'height_cm' => ['required', 'integer', 'between:120,230'],

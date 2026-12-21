@@ -48,7 +48,9 @@ class TestResultItem implements ItemButirTes
 
         $perAtlet = $baris->groupBy('athlete_id');
 
+        // Sesi tes milik satu cabor: hanya atlet cabor itu.
         $atlet = Athlete::query()
+            ->where('sport', $sesi->sport)
             ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $perAtlet->keys()))
             ->when($pengguna->role->isAtlet(), fn ($q) => $q->whereKey($pengguna->athlete_id ?? 0))
             ->orderBy('code')

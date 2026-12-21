@@ -12,6 +12,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Satu kejadian pengukuran bagi skuad, misalnya "Tes awal, Januari 2026".
  * Tiap butir tes (antropometri dan seterusnya) menempel di sini dengan satu
  * baris per atlet per sesi tes.
+ *
+ * Sesi milik satu cabor (kolom sport, tidak fillable: diisi dari cabor aktif
+ * di server). Hanya atlet cabor itu yang diukur di sesi ini.
  */
 #[Fillable(['test_date', 'label'])]
 class TestSession extends Model

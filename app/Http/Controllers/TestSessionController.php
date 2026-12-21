@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreTestSessionRequest;
 use App\Models\AuditLog;
 use App\Models\TestSession;
+use App\Support\Cabor\Cabor;
 use App\Support\Tests\Items\AnthropometricItem;
 use App\Support\Tests\Items\ItemButirTes;
 use App\Support\Tests\Items\TestResultItem;
@@ -32,7 +33,9 @@ class TestSessionController extends Controller
     {
         $this->authorize('viewAny', TestSession::class);
 
-        $sesi = TestSession::query()
+        $sesiCabor = fn () => self::sesiTerlihat(auth()->user());
+
+        $sesi = $sesiCabor()
             ->orderByDesc('test_date')
             ->orderByDesc('id')
             ->paginate(20);
@@ -46,7 +49,7 @@ class TestSessionController extends Controller
 
         // Kelengkapan per sesi: atlet AKTIF yang punya pengukuran tubuh DAN
         // minimal satu hasil tes di sesi itu. Dua query untuk satu halaman.
-        $aktif = \App\Models\Athlete::query()->where('is_active', true)->pluck('id')->all();
+        $aktif = Cabor::terapkan(\App\Models\Athlete::query())->where('is_active', true)->pluck('id')->all();
         $punya = fn (string $tabel) => \Illuminate\Support\Facades\DB::table($tabel)
             ->whereIn('test_session_id', $ids)
             ->whereIn('athlete_id', $aktif)
@@ -63,7 +66,7 @@ class TestSessionController extends Controller
 
         // Perkiraan tes berikutnya: tanggal terakhir + rerata jarak antar sesi.
         // Hanya perkiraan; aplikasi belum punya jadwal tes.
-        $tanggal = TestSession::query()->orderBy('test_date')->pluck('test_date');
+        $tanggal = $sesiCabor()->orderBy('test_date')->pluck('test_date');
         $jarakHari = null;
         if ($tanggal->count() >= 2) {
             $jarakHari = (int) round($tanggal->first()->diffInDays($tanggal->last()) / ($tanggal->count() - 1));
@@ -77,6 +80,21 @@ class TestSessionController extends Controller
             'jarakHari' => $jarakHari,
             'perkiraan' => $jarakHari === null ? null : $tanggal->last()->copy()->addDays($jarakHari),
         ]);
+    }
+
+    /**
+     * Sesi tes yang boleh dilihat: atlet hanya sesi cabornya, staf hanya cabor
+     * aktif (pelatih: cabor akunnya, Pengelola: pilihan di sidebar).
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<TestSession>
+     */
+    public static function sesiTerlihat(\App\Models\User $pengguna): \Illuminate\Database\Eloquent\Builder
+    {
+        if ($pengguna->role->isAtlet()) {
+            return TestSession::query()->where('sport', $pengguna->athlete?->sport);
+        }
+
+        return Cabor::terapkan(TestSession::query());
     }
 
     public function create(): View
@@ -93,7 +111,10 @@ class TestSessionController extends Controller
     {
         $this->authorize('create', TestSession::class);
 
-        $sesi = TestSession::create($request->validated());
+        $sesi = new TestSession($request->validated());
+        // Milik cabor aktif; rute ini memakai satu.cabor, jadi tidak pernah kosong.
+        $sesi->sport = Cabor::aktif();
+        $sesi->save();
 
         AuditLog::record($request->user(), 'tes.sesi_dibuat', $sesi, [
             'test_date' => $sesi->test_date->toDateString(),

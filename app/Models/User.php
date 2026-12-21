@@ -56,6 +56,11 @@ class User extends Authenticatable
     public function bolehAksesCabor(?string $sport): bool
     {
         if ($this->role->isPelatih()) {
+            // Sakelar mati (uji coba): pelatih membuka semua cabor, seperti sebelumnya.
+            if (! config('app.kunci_cabor_pelatih')) {
+                return true;
+            }
+
             return $sport !== null && $this->sport === $sport;
         }
 

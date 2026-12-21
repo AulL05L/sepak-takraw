@@ -100,7 +100,7 @@ final class ExcelBiomotor
     {
         $this->atlet = Cabor::terapkan(Athlete::query())->where('is_active', true)->orderBy('code')->get();
         $this->item = TestItem::query()->untukCabor(Cabor::aktif())->get()->keyBy('name')->all();
-        $this->sesi = TestSession::query()->orderByDesc('test_date')->orderByDesc('id')->limit(self::TES)->get()->reverse()->values()->all();
+        $this->sesi = Cabor::terapkan(TestSession::query())->orderByDesc('test_date')->orderByDesc('id')->limit(self::TES)->get()->reverse()->values()->all();
 
         $idSesi = array_map(fn ($s) => $s->id, $this->sesi);
         if ($idSesi === []) {

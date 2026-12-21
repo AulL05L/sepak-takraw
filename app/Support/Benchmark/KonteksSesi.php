@@ -86,7 +86,7 @@ final class KonteksSesi
     public static function dariPermintaan(Request $request, User $pengguna): self
     {
         // Dua query tetap, berapa pun banyaknya sesi dan atlet.
-        $sesi = TestSession::query()
+        $sesi = Cabor::terapkan(TestSession::query())
             ->orderBy('test_date')->orderBy('id')
             ->get(['id', 'label', 'test_date']);
 

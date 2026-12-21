@@ -893,12 +893,18 @@ class DemoDataSeeder extends Seeder
             $berat += $tambahRpe;
             $menit = (int) (round($menit * $kaliMenit / 5) * 5);
 
-            $sesi = TrainingSession::query()->create([
-                'session_date' => $tanggal->toDateString(),
-                'duration_minutes' => $menit,
-                'label' => $label,
-                'notes' => null,
-            ]);
+            // Sesi latihan milik satu cabor (akses per cabor): satu sesi per cabor
+            // per hari, dengan jenis dan durasi yang sama.
+            $sesiCabor = [];
+            $sesiUntuk = function (string $cabor) use (&$sesiCabor, $tanggal, $menit, $label): TrainingSession {
+                return $sesiCabor[$cabor] ??= TrainingSession::query()->create([
+                    'session_date' => $tanggal->toDateString(),
+                    'duration_minutes' => $menit,
+                    'label' => $label,
+                    'sport' => $cabor,
+                    'notes' => null,
+                ]);
+            };
 
             $belumDiisi = $selisih === 0 ? fake()->randomElements($atlet->keys()->all(), 3) : [];
 
@@ -934,7 +940,7 @@ class DemoDataSeeder extends Seeder
                 }
 
                 $baris = new SessionParticipation([
-                    'training_session_id' => $sesi->id,
+                    'training_session_id' => ($sesi = $sesiUntuk($a->sport))->id,
                     'athlete_id' => $a->id,
                     'attendance' => $kehadiran,
                     'rpe' => $rpe,
@@ -972,10 +978,22 @@ class DemoDataSeeder extends Seeder
         foreach (self::SESI_TES as $nomor => $selisih) {
             $tanggal = $hariIni->copy()->addDays($selisih);
 
-            $sesi = TestSession::query()->create([
-                'test_date' => $tanggal->toDateString(),
-                'label' => 'Tes '.($nomor + 1).', '.self::BULAN[$tanggal->month].' '.$tanggal->year,
-            ]);
+            // Sesi tes milik satu cabor (akses per cabor): satu sesi per cabor,
+            // dengan tanggal dan nama yang sama.
+            $sesiCabor = [];
+            $sesiUntuk = function (string $cabor) use (&$sesiCabor, $tanggal, $nomor): TestSession {
+                if (! isset($sesiCabor[$cabor])) {
+                    $sesi = new TestSession([
+                        'test_date' => $tanggal->toDateString(),
+                        'label' => 'Tes '.($nomor + 1).', '.self::BULAN[$tanggal->month].' '.$tanggal->year,
+                    ]);
+                    $sesi->sport = $cabor;
+                    $sesi->save();
+                    $sesiCabor[$cabor] = $sesi;
+                }
+
+                return $sesiCabor[$cabor];
+            };
 
             $terakhir = $nomor === count(self::SESI_TES) - 1;
 
@@ -987,6 +1005,7 @@ class DemoDataSeeder extends Seeder
                     continue;
                 }
 
+                $sesi = $sesiUntuk($a->sport);
                 $tertunda = $terakhir && $kode === self::RAST_TERTUNDA;
                 $berat = null;
 

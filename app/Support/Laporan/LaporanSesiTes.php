@@ -6,7 +6,6 @@ use App\Models\Athlete;
 use App\Models\TestItem;
 use App\Models\TestSession;
 use App\Support\Benchmark\Persentase;
-use App\Support\Cabor\Cabor;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -40,8 +39,10 @@ class LaporanSesiTes
      */
     public static function baris(TestSession $sesi): array
     {
-        $item = TestItem::query()->where('is_active', true)->untukCabor(Cabor::aktif())->orderBy('order')->orderBy('id')->get();
-        $atlet = Athlete::query()->where('is_active', true)->orderBy('code')->get();
+        // Sesi tes milik satu cabor: item dan atlet cabor sesi, bukan cabor aktif
+        // pembaca, supaya kiriman Sheets tidak pernah memuat atlet cabor lain.
+        $item = TestItem::query()->where('is_active', true)->untukCabor($sesi->sport)->orderBy('order')->orderBy('id')->get();
+        $atlet = Athlete::query()->where('is_active', true)->where('sport', $sesi->sport)->orderBy('code')->get();
 
         $nilai = [];
         foreach (DB::table('test_results')

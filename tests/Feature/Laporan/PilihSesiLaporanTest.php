@@ -22,8 +22,8 @@ class PilihSesiLaporanTest extends TestCase
     {
         $a = Athlete::factory()->create();
         $item = TestItem::factory()->create(['is_active' => true]);
-        $lama = TestSession::query()->create(['test_date' => '2026-10-01', 'label' => 'Tes lama']);
-        $baru = TestSession::query()->create(['test_date' => '2026-12-01', 'label' => 'Tes baru']);
+        $lama = TestSession::factory()->create(['test_date' => '2026-10-01', 'label' => 'Tes lama']);
+        $baru = TestSession::factory()->create(['test_date' => '2026-12-01', 'label' => 'Tes baru']);
         foreach ([$lama, $baru] as $s) {
             TestResult::query()->create(['test_session_id' => $s->id, 'athlete_id' => $a->id, 'test_item_id' => $item->id, 'side' => '', 'inputs' => ['value' => '10'], 'value' => 10]);
         }

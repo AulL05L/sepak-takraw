@@ -16,6 +16,13 @@ class CaborTerkunciTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** Tes ini memeriksa pembatasan, jadi sakelar KUNCI_CABOR_PELATIH dinyalakan. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['app.kunci_cabor_pelatih' => true]);
+    }
+
     private function atlet(string $kode, string $cabor): Athlete
     {
         return Athlete::factory()->create(['code' => $kode, 'sport' => $cabor]);

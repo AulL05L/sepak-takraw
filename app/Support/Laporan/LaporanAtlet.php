@@ -249,12 +249,13 @@ final class LaporanAtlet
         $sesiId = DB::table('test_results as r')
             ->join('test_sessions as s', 's.id', '=', 'r.test_session_id')
             ->where('r.athlete_id', $a->id)
+            ->where('s.sport', $a->sport)
             ->whereNotNull('r.value')
             ->orderByDesc('s.test_date')
             ->orderByDesc('s.id')
             ->value('s.id');
         $pilih = request()->integer('sesi');
-        if ($pilih > 0 && TestSession::query()->whereKey($pilih)->exists()) {
+        if ($pilih > 0 && TestSession::query()->whereKey($pilih)->where('sport', $a->sport)->exists()) {
             $sesiId = $pilih;
         }
 

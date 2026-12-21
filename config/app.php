@@ -43,6 +43,15 @@ return [
     'peran_manajemen' => (bool) env('PERAN_MANAJEMEN', false),
 
     /*
+    | Akses per cabor (20 Desember 2026). Nyala: tiap pelatih terkunci pada
+    | cabor akunnya dan ditolak membuka data cabor lain. Mati (selama uji
+    | coba, keputusan Aulia): pelatih memilih cabor di sidebar dan membuka
+    | semua cabor, seperti sebelumnya. Pengelola selalu melihat semua cabor.
+    */
+
+    'kunci_cabor_pelatih' => (bool) env('KUNCI_CABOR_PELATIH', false),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Debug Mode
     |--------------------------------------------------------------------------

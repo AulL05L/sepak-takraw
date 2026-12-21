@@ -14,6 +14,13 @@ class AksesCaborTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** Tes ini memeriksa pembatasan, jadi sakelar KUNCI_CABOR_PELATIH dinyalakan. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['app.kunci_cabor_pelatih' => true]);
+    }
+
     public function test_pengelola_memenuhi_hak_pelatih_fisik(): void
     {
         $this->assertTrue(Role::Pengelola->managesAthletes());

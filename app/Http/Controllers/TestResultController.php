@@ -26,7 +26,10 @@ class TestResultController extends Controller
 {
     public function show(TestSession $tes, Athlete $athlete): View
     {
+        $this->authorize('view', $tes);
         $this->authorize('view', [TestResult::class, $athlete]);
+        // Sesi tes milik satu cabor: atlet cabor lain tidak punya baris di sini.
+        abort_unless($athlete->sport === $tes->sport, 404);
 
         $baris = TestResult::query()
             ->where('test_session_id', $tes->id)
@@ -52,6 +55,8 @@ class TestResultController extends Controller
     public function store(StoreTestResultRequest $request, TestSession $tes, Athlete $athlete): RedirectResponse
     {
         $this->authorize('create', [TestResult::class, $tes]);
+        $this->authorize('view', [TestResult::class, $athlete]);
+        abort_unless($athlete->sport === $tes->sport, 404);
 
         $berat = $this->berat($tes, $athlete);
         $jumlah = 0;

@@ -22,7 +22,11 @@ class TestSessionPolicy
 
     public function view(User $user, TestSession $session): bool
     {
-        return $this->membaca($user);
+        if ($user->role->isAtlet()) {
+            return $this->membaca($user) && $user->athlete?->sport === $session->sport;
+        }
+
+        return $this->membaca($user) && $user->bolehAksesCabor($session->sport);
     }
 
     public function create(User $user): bool
@@ -32,7 +36,7 @@ class TestSessionPolicy
 
     public function update(User $user, TestSession $session): bool
     {
-        return $user->role->managesAthletes();
+        return $user->role->managesAthletes() && $user->bolehAksesCabor($session->sport);
     }
 
     private function membaca(User $user): bool

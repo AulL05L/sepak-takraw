@@ -30,6 +30,8 @@ class TestSessionFactory extends Factory
         return [
             'test_date' => Carbon::parse('2026-01-01')->addDays($hari)->toDateString(),
             'label' => 'Tes '.($hari + 1),
+            // Sesi selalu punya cabor (akses per cabor); bawaannya cabor data demo.
+            'sport' => 'sepak_takraw',
         ];
     }
 }
