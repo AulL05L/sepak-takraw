@@ -99,7 +99,8 @@ class TrainingSessionController extends Controller
         $akhirMingguLalu = $awalMingguLalu->copy()->addDays(6);
         $awalSebelumnya = $awalMingguLalu->copy()->subWeek();
 
-        $perMinggu = TrainingSession::query()
+        // Kartu ringkas mengikuti cabor aktif, sama dengan daftar sesinya.
+        $perMinggu = Cabor::terapkan(TrainingSession::query())
             ->whereDate('session_date', '>=', $awalSebelumnya->toDateString())
             ->whereDate('session_date', '<=', $akhirMingguLalu->toDateString())
             ->get(['session_date', 'duration_minutes']);
@@ -107,7 +108,7 @@ class TrainingSessionController extends Controller
         $lalu = $perMinggu->filter(fn ($s) => $s->session_date->gte($awalMingguLalu));
         $sebelum = $perMinggu->filter(fn ($s) => $s->session_date->lt($awalMingguLalu));
 
-        $tujuh = TrainingSession::query()
+        $tujuh = Cabor::terapkan(TrainingSession::query())
             ->whereDate('session_date', '>=', $hariIni->copy()->subDays(6)->toDateString())
             ->whereDate('session_date', '<=', $hariIni->toDateString())
             ->withCount([
@@ -117,7 +118,7 @@ class TrainingSessionController extends Controller
             ->orderBy('session_date')
             ->get();
 
-        $terakhir = TrainingSession::query()
+        $terakhir = Cabor::terapkan(TrainingSession::query())
             ->withCount([
                 'participations',
                 'participations as hadir_count' => fn ($q) => $q->where('attendance', Attendance::Hadir->value),
@@ -274,7 +275,9 @@ class TrainingSessionController extends Controller
      */
     private function trenBeban(TrainingSession $sesi): ?array
     {
+        // Tren hanya sesi cabor yang sama: sesi latihan milik satu cabor.
         $sesiTerakhir = TrainingSession::query()
+            ->where('sport', $sesi->sport)
             ->where('session_date', '<=', $sesi->session_date)
             ->withAvg(['participations as rerata_beban' => fn ($q) => $q->whereNotNull('load_au')], 'load_au')
             ->withCount(['participations as n_beban' => fn ($q) => $q->whereNotNull('load_au')])
@@ -362,8 +365,12 @@ class TrainingSessionController extends Controller
         $ada = $sesi?->participations()->get()->keyBy('athlete_id') ?? collect();
 
         return Athlete::query()
-            // Atlet baru ditawarkan dari cabor aktif saja; yang sudah tercatat di sesi tetap tampil.
-            ->where(fn ($q) => $q->where(fn ($q) => Cabor::terapkan($q->where('is_active', true)))->orWhereIn('id', $ada->keys()))
+            // Atlet baru ditawarkan dari cabor sesi itu (saat mengedit) atau cabor
+            // aktif (saat membuat); yang sudah tercatat di sesi tetap tampil.
+            ->where(fn ($q) => $q->where(fn ($q) => $sesi === null
+                ? Cabor::terapkan($q->where('is_active', true))
+                : $q->where('is_active', true)->where('sport', $sesi->sport))
+                ->orWhereIn('id', $ada->keys()))
             ->orderBy('code')
             ->get(['id', 'code'])
             ->map(fn (Athlete $atlet) => [

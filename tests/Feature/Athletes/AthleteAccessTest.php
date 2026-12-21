@@ -32,7 +32,7 @@ class AthleteAccessTest extends TestCase
     }
 
     #[DataProvider('peran')]
-    public function test_akses_daftar_atlet_sesuai_peran(Role $role, int $daftar): void
+    public function test_akses_daftar_atlet_sesuai_peran(Role $role, int $daftar, int $detail, int $tulis): void
     {
         $user = User::factory()->role($role)->create();
 
@@ -40,7 +40,7 @@ class AthleteAccessTest extends TestCase
     }
 
     #[DataProvider('peran')]
-    public function test_akses_detail_atlet_lain_sesuai_peran(Role $role, int $daftar, int $detail): void
+    public function test_akses_detail_atlet_lain_sesuai_peran(Role $role, int $daftar, int $detail, int $tulis): void
     {
         $user = User::factory()->role($role)->create();
         $lain = Athlete::factory()->create(['code' => 'A99']);

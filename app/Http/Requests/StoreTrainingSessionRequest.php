@@ -6,6 +6,7 @@ use App\Enums\Attendance;
 use App\Models\Athlete;
 use App\Models\SessionParticipation;
 use App\Models\TrainingSession;
+use App\Support\Cabor\Cabor;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -56,6 +57,7 @@ class StoreTrainingSessionRequest extends FormRequest
                 // detail atletnya.
                 function (string $attribute, mixed $value, \Closure $fail): void {
                     $this->tolakAtletNonaktifBaru($value, $fail);
+                    $this->tolakAtletCaborLainBaru($value, $fail);
                 },
             ],
             // Saat membuat, setiap atlet wajib diputuskan. Saat mengedit, atlet yang belum
@@ -78,6 +80,31 @@ class StoreTrainingSessionRequest extends FormRequest
      * baris kehadiran atlet itu pada sesi yang sedang disunting; saat membuat
      * sesi, belum ada sesi, jadi setiap atlet nonaktif ditolak.
      */
+    /**
+     * Sesi latihan milik satu cabor (akses per cabor): baris BARU hanya untuk
+     * atlet cabor sesi itu (saat membuat: cabor aktif). Baris lama tetap boleh
+     * disunting, supaya data lama yang tercampur bisa dikoreksi.
+     */
+    private function tolakAtletCaborLainBaru(mixed $value, \Closure $fail): void
+    {
+        $sesi = $this->route('latihan');
+        $cabor = $sesi instanceof TrainingSession ? $sesi->sport : Cabor::aktif();
+        $atlet = Athlete::query()->find($value, ['id', 'sport']);
+
+        if ($cabor === null || $atlet === null || $atlet->sport === $cabor) {
+            return;
+        }
+
+        $sudahAda = $sesi instanceof TrainingSession && SessionParticipation::query()
+            ->where('training_session_id', $sesi->id)
+            ->where('athlete_id', $value)
+            ->exists();
+
+        if (! $sudahAda) {
+            $fail('Atlet ini bukan atlet cabor sesi latihan ini.');
+        }
+    }
+
     private function tolakAtletNonaktifBaru(mixed $value, \Closure $fail): void
     {
         if (! Athlete::query()->whereKey($value)->where('is_active', false)->exists()) {

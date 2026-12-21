@@ -24,7 +24,11 @@ class PeriodisasiController extends Controller
     {
         $this->authorize('viewAny', TrainingPhase::class);
 
-        $cabor = Cabor::aktif() === null ? array_keys(Cabor::daftar()) : [Cabor::aktif()];
+        $cabor = match (true) {
+            Cabor::tanpaAkses() => [],
+            Cabor::aktif() === null => array_keys(Cabor::daftar()),
+            default => [Cabor::aktif()],
+        };
 
         $fase = TrainingPhase::query()->whereIn('sport', $cabor)->orderBy('start_date')->get()->groupBy('sport');
         $tanding = Competition::query()->whereIn('sport', $cabor)->orderBy('match_date')->get()->groupBy('sport');

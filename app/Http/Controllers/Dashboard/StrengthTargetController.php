@@ -43,9 +43,11 @@ class StrengthTargetController extends Controller
 
         $berubah = [];
         foreach ($item as $i) {
-            // Item umum (tanpa cabor) hanya diubah Pengelola; item bercabor oleh
-            // yang boleh mengakses cabornya. Item lain dilewati diam-diam.
-            if ($i->sport === null ? ! $request->user()->role->mengelolaSistem() : ! $request->user()->bolehAksesCabor($i->sport)) {
+            // Item umum (tanpa cabor): selama sakelar kunci cabor mati, diubah
+            // seperti sebelumnya oleh pelatih fisik; bila nyala, hanya Pengelola.
+            // Item bercabor oleh yang boleh mengakses cabornya. Item lain dilewati.
+            $bolehUmum = $request->user()->role->mengelolaSistem() || ! config('app.kunci_cabor_pelatih');
+            if ($i->sport === null ? ! $bolehUmum : ! $request->user()->bolehAksesCabor($i->sport)) {
                 continue;
             }
             $baru = $data['target'][$i->id] ?? [];

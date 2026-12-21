@@ -119,8 +119,20 @@ final class Cabor
      */
     public static function terapkan(Builder|EloquentBuilder $query, string $kolom = 'sport'): Builder|EloquentBuilder
     {
+        // Pelatih terkunci yang akunnya belum punya cabor tidak melihat apa pun,
+        // bukan "Semua cabor".
+        if (self::tanpaAkses()) {
+            return $query->whereRaw('1 = 0');
+        }
+
         $k = self::aktif();
 
         return $k === null ? $query : $query->where($kolom, $k);
+    }
+
+    /** Pelatih terkunci tanpa cabor di akunnya: tidak boleh melihat data bercabor. */
+    public static function tanpaAkses(): bool
+    {
+        return self::terkunci() && auth()->user()->sport === null;
     }
 }
