@@ -1,7 +1,20 @@
 # Desain: akses per cabor dan peran Pengelola
 
 Tanggal: 2026-12-20
-Status: disetujui user 2026-12-20
+Status: disetujui user 2026-12-20, diubah 2026-12-21
+
+## Perubahan setelah disetujui (2026-12-21)
+
+- **Sakelar kunci cabor.** Selama uji coba user memilih pelatih tetap bisa
+  memilih semua cabor seperti dulu. Pembatasan per cabor tetap dibangun, tetapi
+  hanya berlaku bila `KUNCI_CABOR_PELATIH=true` (config
+  `app.kunci_cabor_pelatih`). Bawaannya mati.
+- **Peran Pengelola dibiarkan tidur.** Peran ini rancangan user dan Claude,
+  bukan permintaan Ka Naufal. Kodenya tetap ada (enum, aturan akses), tetapi
+  belum ada akun yang memakainya dan tidak terlihat di web. Pekerjaan yang
+  bergantung padanya dicoret: pengaturan global khusus Pengelola, layar akun
+  pelatih, perintah buat Pengelola, dan akun Pengelola demo. Bila kelak
+  sakelar dinyalakan untuk pemakaian sungguhan, bagian itu perlu dibangun dulu.
 
 ## Maksud dan alasan
 

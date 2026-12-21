@@ -31,7 +31,7 @@ memakainya untuk mencatat dan membaca:
 | Pelatih fisik | mengelola atlet, tes, latihan, membaca semua dasbor |
 | Pelatih teknik | membaca data atlet dan latihan |
 | Manajemen | ringkasan tingkat skuad, disembunyikan selama uji coba |
-| Pengelola (sedang dibangun) | Aulia dan Ka Naufal: semua cabor, akun pelatih, pengaturan global |
+| Pengelola (tidur) | ada di kode, belum dipakai akun mana pun; lihat bagian 6 |
 
 ## 3. Riwayat arah perubahan dan sumbernya
 
@@ -45,7 +45,7 @@ memakainya untuk mencatat dan membaca:
 | 16 Des | Audit sistem, data contoh, layar ambang, uji efektivitas | `docs/audit-kesesuaian-sistem-2026-12-16.md` |
 | 20 Des | Data asli 6 cabor diterima, cabor lain menyusul | Ka Naufal |
 | 20 Des | Nama asli atlet boleh dipakai di web | Ka Naufal |
-| 20 Des | Akses per cabor dan peran Pengelola (sedang dibangun) | `docs/superpowers/specs/2026-12-20-akses-per-cabor-design.md` |
+| 20 Des | Akses per cabor (permintaan Aulia), dibangun dengan sakelar yang mati selama uji coba | `docs/superpowers/specs/2026-12-20-akses-per-cabor-design.md` |
 | 20 Des | Ambang, kuesioner, dan nilai efektivitas hanya diubah Aulia dan Ka Naufal | Ka Naufal |
 
 Catatan: keputusan 16 Desember menyebut ambang disetujui pelatih fisik. Per 20
@@ -74,9 +74,13 @@ Naufal mengonfirmasi sesuatu, pandangan Ka Naufal yang diikuti.
 
 ## 6. Pekerjaan yang sedang berjalan
 
-1. **Akses per cabor** (sedang). Tiap pelatih hanya melihat satu cabor. Peran
-   Pengelola. Daftar cabor menjadi 7. Desain:
-   `docs/superpowers/specs/2026-12-20-akses-per-cabor-design.md`.
+1. **Akses per cabor** (branch `akses-per-cabor`). Daftar cabor menjadi 7, dan
+   sesi tes serta sesi latihan milik satu cabor. Pembatasan pelatih ke satu
+   cabor sudah dibangun tetapi **mati** selama uji coba (`KUNCI_CABOR_PELATIH`);
+   pelatih tetap memilih cabor di sidebar. Peran Pengelola ada di kode tetapi
+   tidur: ini rancangan Aulia dan Claude, bukan permintaan Ka Naufal. Sebelum
+   sakelar dinyalakan, akun Pengelola dan layar akun pelatih perlu dibangun.
+   Desain: `docs/superpowers/specs/2026-12-20-akses-per-cabor-design.md`.
 2. **Impor data PPLM** (berikutnya). Belum dirancang.
 
 ## 7. Pertanyaan terbuka untuk Ka Naufal

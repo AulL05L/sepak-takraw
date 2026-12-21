@@ -120,7 +120,7 @@
 - [ ] **Step 4: Jalankan tes ini lalu seluruh tes.** Expected: PASS.
 - [ ] **Step 5: Berhenti untuk commit user.** Saran: `feat: sesi tes milik satu cabor`.
 
-### Task 5: Pengaturan global hanya untuk Pengelola
+### Task 5: Pengaturan global hanya untuk Pengelola (DICORET 2026-12-21: Pengelola dibiarkan tidur)
 
 **Files:**
 - Modify: `app/Http/Controllers/AmbangController.php`, `EfektivitasController.php`, `app/Policies/ReadinessQuestionnairePolicy.php`, view menu yang menampilkan tombol ubah ketiga layar
@@ -141,6 +141,8 @@
 
 ### Task 6: Tes sapu bersih rute
 
+Catatan 2026-12-21: sakelar `app.kunci_cabor_pelatih` dinyalakan di `setUp`, karena pembatasan hanya berlaku bila sakelar nyala.
+
 **Files:**
 - Test: `tests/Feature/Akses/SapuBersihRuteTest.php`
 
@@ -151,7 +153,7 @@
 - [ ] **Step 2: Jalankan.** Expected: PASS. Bila ada rute yang lolos, perbaiki pemeriksaannya di task pemiliknya, bukan dengan menambah pengecualian.
 - [ ] **Step 3: Berhenti untuk commit user.** Saran: `test: sapu bersih rute akses per cabor`.
 
-### Task 7: Layar akun pelatih untuk Pengelola
+### Task 7: Layar akun pelatih untuk Pengelola (DICORET 2026-12-21: Pengelola dibiarkan tidur)
 
 **Files:**
 - Create: `app/Http/Controllers/Pengelola/AkunStafController.php`, `app/Http/Requests/AkunStafRequest.php`, `resources/views/pengelola/akun/index.blade.php`, `resources/views/pengelola/akun/_form.blade.php`
@@ -174,7 +176,7 @@
 - [ ] **Step 4: Jalankan tes ini lalu seluruh tes.** Expected: PASS.
 - [ ] **Step 5: Berhenti untuk commit user.** Saran: `feat: layar akun pelatih untuk pengelola`.
 
-### Task 8: Akun Pengelola, data demo, dokumen
+### Task 8: Akun Pengelola, data demo, dokumen (DICORET 2026-12-21, kecuali pembaruan `docs/konteks-peaklab.md`)
 
 **Files:**
 - Create: `app/Console/Commands/BuatPengelola.php`
