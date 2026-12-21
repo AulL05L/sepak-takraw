@@ -1,0 +1,55 @@
+# CI: GitHub menjalankan test otomatis setiap kali ada push atau Pull Request.
+# Hasilnya muncul sebagai centang hijau (lulus) atau silang merah (gagal) di GitHub.
+
+name: tests
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [master]
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ambil kode dari repo
+        uses: actions/checkout@v4
+
+      - name: Pasang PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite, sqlite3, zip, gd
+          coverage: none
+
+      - name: Pasang dependensi PHP (composer)
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Siapkan file .env dan APP_KEY
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Jalankan semua test
+        run: php artisan test
+
+  build-aset:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ambil kode dari repo
+        uses: actions/checkout@v4
+
+      - name: Pasang Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Pasang dependensi JavaScript (npm)
+        run: npm ci
+
+      - name: Build CSS dan JS (memastikan tampilan tidak rusak)
+        run: npm run build

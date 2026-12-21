@@ -63,7 +63,7 @@ class AksesCaborTest extends TestCase
     public function test_daftar_cabor(): void
     {
         $this->assertSame(
-            ['sepak_takraw', 'pencak_silat', 'bulu_tangkis', 'voli_pasir', 'karate', 'taekwondo', 'panahan'],
+            ['sepak_takraw', 'pencak_silat', 'bulu_tangkis', 'voli_pasir', 'karate', 'taekwondo', 'panahan', 'gulat'],
             array_keys(config('cabor')),
         );
 

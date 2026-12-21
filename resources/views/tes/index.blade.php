@@ -14,7 +14,12 @@
 @section('content')
     <div class="flex flex-wrap items-start gap-4">
         <div class="min-w-0">
-            <span class="sp-kicker">Sesi tes</span>
+            <div class="sp-kicker">
+                Sesi tes
+                @unless (auth()->user()->role->isAtlet())
+                    &middot; @include('partials.pilih-cabor-judul', ['semua' => true])
+                @endunless
+            </div>
             <h1 class="sp-judul mt-1">{{ $sesi->total() }} sesi</h1>
             <p class="sp-bantuan mt-1">Riwayat tes fisik dan pengukuran tubuh tim.</p>
         </div>

@@ -2197,6 +2197,19 @@
         padding: 0 16px 4px;
     }
 
+    /* Pilihan cabor di judul layar tim: menyatu dengan kicker, tetap 44px dan 16px. */
+    .sp-judul-cabor {
+        display: inline-block;
+    }
+
+    .sp-judul-cabor select {
+        min-height: 44px;
+        font-size: 16px;
+        font-weight: 600;
+        text-transform: none;
+        letter-spacing: normal;
+    }
+
     .sp-nav-cabor .sp-nav-kelompok {
         padding: 10px 8px 6px;
     }

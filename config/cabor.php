@@ -9,7 +9,8 @@
  * posisi, atau yang posisinya belum diketahui.
  *
  * Sumber (20 Desember 2026): data tes fisik dari Ka Naufal untuk voli pasir,
- * badminton, karate, taekwondo, panahan, dan pencak silat. Cabor lain menyusul
+ * badminton, karate, taekwondo, panahan, dan pencak silat; gulat menyusul 21
+ * Desember 2026. Cabor lain menyusul
  * setelah pelatihnya mengirim data: cukup ditambahkan di sini. Sepak takraw
  * tetap ada karena seluruh data demo memakainya.
  */
@@ -40,6 +41,11 @@ return [
     ],
     'panahan' => [
         'nama' => 'Panahan',
+        'posisi' => [],
+    ],
+    // Data profil atlet gulat diterima 21 Desember 2026.
+    'gulat' => [
+        'nama' => 'Gulat',
         'posisi' => [],
     ],
 ];

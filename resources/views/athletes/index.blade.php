@@ -10,7 +10,12 @@
 @section('content')
     <div class="flex flex-wrap items-start gap-4">
         <div class="min-w-0">
-            <span class="sp-kicker">Master atlet</span>
+            <div class="sp-kicker">
+                Master atlet
+                @unless (auth()->user()->role->isAtlet())
+                    &middot; @include('partials.pilih-cabor-judul', ['semua' => true])
+                @endunless
+            </div>
             <h1 class="sp-judul mt-1">Daftar atlet</h1>
             <p class="sp-bantuan sp-bantuan-lebar mt-1">
                 {{ App\Support\Cabor\Cabor::namaAktif() }} &middot; {{ $athletes->count() }} terdaftar &middot; {{ $aktif }} aktif &middot; {{ $nonaktif }} nonaktif.
