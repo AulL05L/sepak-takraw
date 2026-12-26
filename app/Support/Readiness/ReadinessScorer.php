@@ -7,6 +7,7 @@ use App\Models\Athlete;
 use App\Models\ReadinessEntry;
 use App\Models\ReadinessQuestion;
 use App\Models\Setting;
+use App\Support\Pemulihan\ArahPemulihan;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
@@ -168,6 +169,7 @@ class ReadinessScorer
      *
      * Status lengkap = yang paling buruk dari tiga sinyal: z-score, jawaban tunggal
      * terendah, dan keluhan. Status tanpa_keluhan memakai dua sinyal pertama saja,
+     * dan jawaban kesehatan serta nyeri otot tidak ikut sinyal jawaban terendah,
      * sehingga tidak pernah lebih buruk dari lengkap. Pemisahan ini disengaja (D-1):
      * pelatih teknik dan manajemen hanya boleh melihat status tanpa_keluhan, supaya
      * data kesehatan tidak bisa disimpulkan dari warna.
@@ -203,16 +205,12 @@ class ReadinessScorer
             default => ReadinessStatus::Hijau,
         };
 
-        $jarakTerendah = $answers
-            ->map(fn (array $pasangan): int => $pasangan[0]->normalise($pasangan[1]) - $pasangan[0]->scale_min)
-            ->min();
-
-        $statusJawaban = match (true) {
-            $jarakTerendah === null => ReadinessStatus::Hijau,
-            $jarakTerendah <= 0 => ReadinessStatus::Merah,
-            $jarakTerendah === 1 => ReadinessStatus::Kuning,
-            default => ReadinessStatus::Hijau,
-        };
+        // Jawaban kesehatan dan nyeri otot adalah data kesehatan: hanya untuk status lengkap.
+        $jawabanUmum = $answers->reject(fn (array $pasangan): bool => in_array(
+            ArahPemulihan::tema((string) $pasangan[0]->text),
+            ArahPemulihan::TEMA_KESEHATAN,
+            true,
+        ));
 
         $statusKeluhan = match (true) {
             ! $complaint => ReadinessStatus::Hijau,
@@ -220,12 +218,28 @@ class ReadinessScorer
             default => ReadinessStatus::Kuning,
         };
 
-        $tanpaKeluhan = self::terburuk($statusZ, $statusJawaban);
-
         return [
-            'lengkap' => self::terburuk($tanpaKeluhan, $statusKeluhan),
-            'tanpa_keluhan' => $tanpaKeluhan,
+            'lengkap' => self::terburuk(
+                self::terburuk($statusZ, self::statusJawaban($answers)),
+                $statusKeluhan,
+            ),
+            'tanpa_keluhan' => self::terburuk($statusZ, self::statusJawaban($jawabanUmum)),
         ];
+    }
+
+    /** Status dari jawaban terendah: nilai terburuk merah, satu di atasnya kuning. */
+    private static function statusJawaban(Collection $answers): ReadinessStatus
+    {
+        $jarakTerendah = $answers
+            ->map(fn (array $pasangan): int => $pasangan[0]->normalise($pasangan[1]) - $pasangan[0]->scale_min)
+            ->min();
+
+        return match (true) {
+            $jarakTerendah === null => ReadinessStatus::Hijau,
+            $jarakTerendah <= 0 => ReadinessStatus::Merah,
+            $jarakTerendah === 1 => ReadinessStatus::Kuning,
+            default => ReadinessStatus::Hijau,
+        };
     }
 
     /**

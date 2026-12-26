@@ -173,6 +173,20 @@ class StatusTest extends TestCase
         $this->assertSame(ReadinessStatus::Merah, $status['tanpa_keluhan']);
     }
 
+    public function test_jawaban_kesehatan_hanya_mengubah_status_lengkap(): void
+    {
+        foreach (['Kesehatan', 'Nyeri otot'] as $teks) {
+            $pertanyaan = new ReadinessQuestion([
+                'text' => $teks, 'scale_min' => 1, 'scale_max' => 5, 'higher_is_better' => true,
+            ]);
+
+            $status = ReadinessScorer::statuses(0.0, collect([[$pertanyaan, 1]]), false, false);
+
+            $this->assertSame(ReadinessStatus::Merah, $status['lengkap'], $teks);
+            $this->assertSame(ReadinessStatus::Hijau, $status['tanpa_keluhan'], $teks);
+        }
+    }
+
     public function test_ambang_dibaca_dari_setting(): void
     {
         \App\Models\Setting::put('readiness.z_yellow', -0.5);

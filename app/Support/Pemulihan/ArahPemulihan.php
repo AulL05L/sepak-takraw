@@ -26,12 +26,17 @@ use App\Models\Setting;
  * Pembaca tanpa hak melihat keluhan (pelatih teknik) menerima arah yang
  * dihitung TANPA keluhan, dari status_tanpa_keluhan, bukan sekadar daftar yang
  * saran keluhannya dibuang; kalau tidak, arah yang lebih berat akan membocorkan
- * bahwa atlet itu melapor keluhan.
+ * bahwa atlet itu melapor keluhan. Hal yang sama berlaku untuk jawaban bertema
+ * kesehatan dan otot (TEMA_KESEHATAN): dibuang sebelum menghitung, jadi tidak
+ * muncul sebagai saran, alasan modalitas, maupun arah yang lebih berat.
  */
 final class ArahPemulihan
 {
     /** Jawaban dinormalisasi yang jaraknya dari nilai terburuk <= ini dianggap rendah (1 atau 2 dari 5). */
     public const JARAK_RENDAH = 1;
+
+    /** Tema jawaban yang termasuk data kesehatan: hanya untuk pembaca yang berhak melihat keluhan. */
+    public const TEMA_KESEHATAN = ['kesehatan', 'otot'];
 
     /** Lama tidur minimal (menit) sebelum tidur dianggap kurang. */
     public const TIDUR_MINIMAL = 420;
@@ -113,6 +118,13 @@ final class ArahPemulihan
      */
     public static function dari(array $s, bool $denganKeluhan): array
     {
+        if (! $denganKeluhan) {
+            $s['jawaban'] = array_values(array_filter(
+                $s['jawaban'] ?? [],
+                fn (array $j) => ! in_array($j['tema'], self::TEMA_KESEHATAN, true),
+            ));
+        }
+
         $saran = [];
         $rendah = fn (string $tema): array => array_values(array_filter(
             $s['jawaban'] ?? [],

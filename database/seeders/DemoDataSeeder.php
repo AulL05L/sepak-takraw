@@ -26,6 +26,7 @@ use App\Models\TrainingPhase;
 use App\Models\TrainingSession;
 use App\Models\User;
 use App\Support\Cabor\Cabor;
+use App\Support\Pemulihan\ArahPemulihan;
 use App\Support\Pemulihan\SinyalPemulihan;
 use App\Support\Readiness\ReadinessScorer;
 use App\Support\Tests\CalculatorFactory;
@@ -805,7 +806,12 @@ class DemoDataSeeder extends Seeder
         // Pertanyaan mana yang dibuat buruk tidak memengaruhi jaminannya, jadi
         // tetap diundi: supaya data demo tidak selalu jelek di pertanyaan yang
         // sama persis.
-        $buruk = fake()->numberBetween(0, $pertanyaan->count() - 1);
+        //
+        // Butir kesehatan dan nyeri otot dilewati: keduanya tidak memengaruhi
+        // status_tanpa_keluhan, jadi tidak bisa menjamin status yang diminta.
+        $buruk = fake()->randomElement($pertanyaan->values()->reject(
+            fn ($q): bool => in_array(ArahPemulihan::tema($q->text), ArahPemulihan::TEMA_KESEHATAN, true),
+        )->keys()->all());
 
         return $pertanyaan->values()->map(function ($q, int $i) use ($target, $buruk): array {
             $normal = match (true) {

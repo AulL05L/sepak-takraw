@@ -120,6 +120,31 @@ class ArahPemulihanTest extends TestCase
         $this->assertNotContains('medis', $this->tema($teknik));
     }
 
+    public function test_jawaban_kesehatan_dan_otot_hanya_untuk_pembaca_yang_berhak(): void
+    {
+        $s = $this->sinyal(['jawaban' => [
+            ['tema' => 'kesehatan', 'teks' => 'Kesehatan', 'nilai' => 2, 'maks' => 5, 'jarak' => 1],
+            ['tema' => 'otot', 'teks' => 'Nyeri otot', 'nilai' => 2, 'maks' => 5, 'jarak' => 1],
+            ['tema' => 'tidur', 'teks' => 'Kualitas tidur', 'nilai' => 2, 'maks' => 5, 'jarak' => 1],
+        ], 'rhr' => 62]);
+
+        $fisik = ArahPemulihan::dari($s, true);
+        $this->assertSame('pulihkan', $fisik['arah']);
+        $this->assertContains('medis', $this->tema($fisik));
+        $this->assertContains('otot', $this->tema($fisik));
+
+        // Nadi naik tetap terbaca, tetapi nyeri otot tidak boleh ikut memperberat arah
+        // maupun muncul sebagai alasan modalitas.
+        $teknik = ArahPemulihan::dari($s, false);
+        $this->assertSame('kurangi', $teknik['arah']);
+        $this->assertNotContains('medis', $this->tema($teknik));
+        $this->assertNotContains('otot', $this->tema($teknik));
+        $this->assertContains('tidur', $this->tema($teknik));
+        $alasan = implode(' ', array_column($teknik['saran'], 'alasan'));
+        $this->assertStringNotContainsStringIgnoringCase('nyeri otot', $alasan);
+        $this->assertStringNotContainsString('Kesehatan', $alasan);
+    }
+
     public function test_mental_digabung_jadi_satu_saran(): void
     {
         $h = ArahPemulihan::dari($this->sinyal(['jawaban' => [

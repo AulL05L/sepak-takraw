@@ -93,4 +93,30 @@ class ArahPemulihanTampilTest extends TestCase
             ->assertSee('Arah pemulihan, 7 hari terakhir')
             ->assertDontSee('Cek keluhan fisik');
     }
+
+    public function test_pelatih_teknik_tidak_melihat_jawaban_kesehatan_dan_otot(): void
+    {
+        $jawaban = ReadinessAnswer::query()->with('question')->orderBy('id')->get();
+        foreach ([1 => 'Nyeri otot', 2 => 'Kesehatan'] as $i => $teks) {
+            $jawaban[$i]->question->update(['text' => $teks, 'higher_is_better' => true]);
+            $jawaban[$i]->update(['value' => 2]);
+        }
+
+        $profil = '/atlet/'.$this->atlet->id.'/detail';
+        $laporan = '/atlet/'.$this->atlet->id.'/laporan/kesiapan';
+
+        $fisik = User::factory()->role(Role::PelatihFisik)->create();
+        $this->actingAs($fisik)->get($profil)->assertOk()
+            ->assertSee('esehatan dinilai 2')
+            ->assertSee('yeri otot dinilai 2');
+
+        $teknik = User::factory()->role(Role::PelatihTeknik)->create();
+        foreach ([$profil, $laporan, '/dasbor', '/dasbor/pemulihan', '/laporan/kesiapan'] as $url) {
+            $this->actingAs($teknik)->get($url)->assertOk()
+                ->assertDontSee('esehatan dinilai')
+                ->assertDontSee('yeri otot dinilai')
+                ->assertDontSee('Periksa kondisi kesehatan')
+                ->assertDontSee('tanda nyeri otot');
+        }
+    }
 }
