@@ -10,7 +10,7 @@
  *
  * Sumber (20 Desember 2026): data tes fisik dari Ka Naufal untuk voli pasir,
  * badminton, karate, taekwondo, panahan, dan pencak silat; gulat menyusul 21
- * Desember 2026. Cabor lain menyusul
+ * Desember 2026, tarung derajat dan wushu 23 Desember 2026. Cabor lain menyusul
  * setelah pelatihnya mengirim data: cukup ditambahkan di sini. Sepak takraw
  * tetap ada karena seluruh data demo memakainya.
  */
@@ -46,6 +46,15 @@ return [
     // Data profil atlet gulat diterima 21 Desember 2026.
     'gulat' => [
         'nama' => 'Gulat',
+        'posisi' => [],
+    ],
+    // Data tes fisik keduanya diterima 23 Desember 2026.
+    'tarung_derajat' => [
+        'nama' => 'Tarung Derajat',
+        'posisi' => [],
+    ],
+    'wushu' => [
+        'nama' => 'Wushu',
         'posisi' => [],
     ],
 ];
