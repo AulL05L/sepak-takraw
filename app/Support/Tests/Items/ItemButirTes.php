@@ -34,9 +34,12 @@ interface ItemButirTes
 
     /**
      * Jumlah atlet terukur pada butir ini per sesi tes, dalam satu kueri.
+     * Hanya atlet di $atletIds: daftar sesi membaginya dengan jumlah atlet
+     * aktif, jadi atlet nonaktif yang ikut terhitung menghasilkan "14 dari 13".
      *
      * @param  array<int, int>  $sesiIds
+     * @param  array<int, int>  $atletIds
      * @return array<int, int> id sesi => jumlah (sesi tanpa baris boleh absen)
      */
-    public static function countsFor(array $sesiIds): array;
+    public static function countsFor(array $sesiIds, array $atletIds): array;
 }

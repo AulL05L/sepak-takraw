@@ -28,10 +28,11 @@ class TestResultItem implements ItemButirTes
         return 'Hasil tes fisik (atlet bertes)';
     }
 
-    public static function countsFor(array $sesiIds): array
+    public static function countsFor(array $sesiIds, array $atletIds): array
     {
         return TestResult::query()
             ->whereIn('test_session_id', $sesiIds)
+            ->whereIn('athlete_id', $atletIds)
             ->selectRaw('test_session_id, count(distinct athlete_id) as jumlah')
             ->groupBy('test_session_id')
             ->pluck('jumlah', 'test_session_id')

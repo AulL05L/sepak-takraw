@@ -13,10 +13,10 @@
 @endphp
 
 <section data-asimetri-bagian aria-labelledby="judul-asimetri">
-    <h2 class="sp-kepala-bagian mt-8" id="judul-asimetri">Asimetri kanan-kiri</h2>
+    <h2 class="sp-kepala-bagian mt-8" id="judul-asimetri">Selisih kanan-kiri</h2>
     <p class="sp-bantuan">
         Selisih kedua sisi dibagi sisi yang lebih besar. Ditandai bila selisihnya
-        {{ $f(Asimetri::AMBANG, 0) }}% atau lebih. Ambang {{ $f(Asimetri::AMBANG, 0) }}% belum berujukan:
+        {{ $f(Asimetri::AMBANG, 0) }}% atau lebih. Batas {{ $f(Asimetri::AMBANG, 0) }}% belum berujukan:
         angka contoh untuk uji coba (demo).
         Batang dimulai dari nol dan sama skalanya untuk kedua sisi.
     </p>
@@ -58,11 +58,11 @@
                 @elseif ($a['ditandai'])
                     <p class="sp-asimetri-putusan">
                         <span class="sp-lencana sp-lencana-galat">Ditandai</span>
-                        Asimetri {{ $f($a['persen'], 1) }}%: {{ $a['lemah'] }} lebih lemah.
+                        Selisih {{ $f($a['persen'], 1) }}%: {{ $a['lemah'] }} lebih lemah.
                     </p>
                 @else
                     <p class="sp-asimetri-putusan">
-                        Asimetri {{ $f($a['persen'], 1) }}%, di bawah ambang.
+                        Selisih {{ $f($a['persen'], 1) }}%, di bawah batas.
                     </p>
                 @endif
             </li>

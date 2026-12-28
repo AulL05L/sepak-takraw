@@ -14,7 +14,7 @@
     $taper = App\Support\Periodisasi\Taper::untuk($kunciCabor, now('Asia/Jakarta')->startOfDay());
 @endphp
 @if ($barisFase !== [])
-    <div class="sp-strip-fase mt-3" aria-label="Periodisasi">
+    <div class="sp-strip-fase mt-3" aria-label="Jadwal latihan">
         @foreach ($barisFase as $b)
             <a href="{{ route('periodisasi.index') }}" class="sp-strip-fase-baris">
                 @if (count($kunciCabor) > 1)

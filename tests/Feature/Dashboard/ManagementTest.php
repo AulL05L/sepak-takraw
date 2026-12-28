@@ -82,8 +82,8 @@ class ManagementTest extends TestCase
             ['merah' => 1, 'kuning' => 2, 'hijau' => 1, 'belum_ada_baseline' => 1, 'belum_isi' => 1, 'semua' => 6],
             $respons->viewData('total'),
         );
-        $respons->assertSee('Belum ada baseline')->assertSee('Belum mengisi');
-        $respons->assertSee('Ambang warna masih sementara');
+        $respons->assertSee('Belum ada data awal')->assertSee('Belum mengisi');
+        $respons->assertSee('Batas warna masih uji coba');
     }
 
     public function test_hitungan_memakai_status_tanpa_keluhan_dan_catatan_tidak_bocor(): void
@@ -215,7 +215,7 @@ class ManagementTest extends TestCase
         foreach (['4,77', '3,50', '2,25'] as $angka) {
             $this->assertStringNotContainsString($angka, $isi);
         }
-        $respons->assertSee('Rerata seluruh posisi hari ini terlalu sedikit untuk ditampilkan', false);
+        $respons->assertSee('Rata-rata seluruh posisi hari ini terlalu sedikit untuk ditampilkan', false);
     }
 
     /** Batas persis: tiga pengisi di tiap posisi, tidak ada yang ditahan. */

@@ -10,7 +10,7 @@
 @endphp
 
 @section('content')
-    <span class="sp-kicker">Analisis</span>
+    <span class="sp-kicker">Riset &amp; pengaturan</span>
     <h1 class="sp-judul mt-1">Dasar ilmiah pemantauan dan pemulihan</h1>
     <p class="sp-bantuan sp-bantuan-lebar">
         Cara sistem membaca data atlet, ambang yang dipakai, dan dari mana setiap saran pemulihan berasal.

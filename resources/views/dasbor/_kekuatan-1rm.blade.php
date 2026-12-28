@@ -11,7 +11,8 @@
     - ▲ menandai yang tertinggi di kolom; warnanya tidak pernah sendirian.
 --}}
 @php
-    $perGender = collect($beban)->groupBy(fn ($b) => $b['atlet']->gender ?? '')
+    [$dites, $belum] = collect($beban)->partition(fn ($b) => collect($b['sel'])->contains(fn ($s) => $s['nilai'] !== null));
+    $perGender = $dites->groupBy(fn ($b) => $b['atlet']->gender ?? '')
         ->sortKeysUsing(fn ($a, $b) => array_search($a, ['L', 'P', '']) <=> array_search($b, ['L', 'P', '']));
 
     // Statistik per kelompok gender per kolom: min, maks, rerata, dan pemegang nilai tertinggi.
@@ -43,15 +44,19 @@
 
     // Strip sorotan memakai kelompok pertama yang tampil (putra lebih dulu).
     $gSorot = $perGender->keys()->first();
+    $namaAtlet = $dites->mapWithKeys(fn ($b) => [$b['atlet']->code => $b['atlet']->label]);
     $sorot = $statistik[$gSorot] ?? [];
 @endphp
 
+@if ($dites->isEmpty())
+    <p class="sp-pesan mt-6">Belum ada hasil 1RM di sesi ini.</p>
+@else
 <section class="mt-6" aria-labelledby="judul-sorotan">
     <h2 id="judul-sorotan" class="sp-hari-subjudul">
         Sorotan per gerakan{{ $perGender->count() > 1 ? ', '.mb_strtolower($namaGender[$gSorot]) : '' }}
     </h2>
     <p class="sp-hari-bantuan">
-        Tertinggi dan rerata tim tiap gerakan. Bar = rerata tim dibanding yang tertinggi.
+        Tertinggi dan rata-rata tim tiap gerakan. Bar = rata-rata tim dibanding yang tertinggi.
         @if ($perGender->count() > 1)
             Kelompok lain ada di tabel di bawah; pilih "Putra atau putri" di atas untuk melihat sorotannya.
         @endif
@@ -66,13 +71,13 @@
                     <span class="sp-redup">belum ada data</span>
                 @else
                     <span class="sp-sorot-atas">
-                        <span class="sp-sorot-kode">{{ $s['teratas'] }}</span>
+                        <span class="sp-sorot-kode" title="{{ $namaAtlet[$s['teratas']] }}">{{ $namaAtlet[$s['teratas']] }}</span>
                         <strong>{{ $f($s['maks'], 1) }}</strong> <span class="sp-redup">kg</span>
                     </span>
                     <span class="sp-sorot-bar" aria-hidden="true">
                         <span style="width: {{ round($s['rerata'] / $s['maks'] * 100, 1) }}%"></span>
                     </span>
-                    <span class="sp-sorot-rerata">rerata {{ $f($s['rerata'], 1) }} kg · {{ $s['n'] }} atlet</span>
+                    <span class="sp-sorot-rerata">rata-rata {{ $f($s['rerata'], 1) }} kg · {{ $s['n'] }} atlet</span>
                 @endif
             </li>
         @endforeach
@@ -129,7 +134,7 @@
                                 <td class="sp-beban-sel" @if ($v === null) data-kosong @endif
                                     @if ($v !== null && $s !== null)
                                         style="--pekat: {{ round($pekat($v, $s), 3) }}; --isi: {{ round($v / $s['maks'] * 100, 1) }}%"
-                                        title="{{ $judulKolom($k) }}: {{ $f($v, 1) }} kg · rerata kelompok {{ $f($s['rerata'], 1) }} kg · tertinggi {{ $f($s['maks'], 1) }} kg"
+                                        title="{{ $judulKolom($k) }}: {{ $f($v, 1) }} kg · rata-rata kelompok {{ $f($s['rerata'], 1) }} kg · tertinggi {{ $f($s['maks'], 1) }} kg"
                                     @endif
                                     @if ($teratas) data-teratas @endif>
                                     <span class="sp-beban-nama">{{ $judulKolom($k) }}</span>
@@ -154,3 +159,6 @@
         </table>
     </div>
 </section>
+@endif
+
+@include('dasbor._kekuatan-belum', ['sebutan' => '1RM'])

@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
- * Ambang interpretasi yang ditetapkan pelatih fisik (keputusan 16 Des 2026:
- * pelatih memvalidasi ambang sebagai pengambil keputusan). Nilai bawaan
+ * Ambang interpretasi (di layar: "Batas warna"). Sejak 20 Des 2026 hanya
+ * pemegang pengaturan yang mengubahnya (User::bolehAturSistem). Nilai bawaan
  * berujukan literatur; tiap perubahan tercatat di audit log, dan perubahan
  * ambang kesiapan menaikkan versi aturan (snapshot di rule_versions) supaya
  * status lama tetap bisa dijelaskan. Isian lama tidak dihitung ulang.
@@ -31,15 +31,15 @@ class AmbangController extends Controller
             'Kesiapan harian' => [
                 'readiness.z_yellow' => ['Batas kuning (z-skor)', 'z', -1.0, -3, 0, 0.1, 'Hooper & Mackinnon, 1995'],
                 'readiness.z_red' => ['Batas merah (z-skor)', 'z', -1.5, -4, 0, 0.1, 'Hooper & Mackinnon, 1995'],
-                'readiness.baseline_window_days' => ['Jendela baseline', 'hari', 28, 14, 60, 1, 'Saw dkk., 2016'],
-                'readiness.baseline_min_entries' => ['Isian minimal untuk baseline', 'isian', 14, 7, 28, 1, 'Saw dkk., 2016'],
+                'readiness.baseline_window_days' => ['Data kebiasaan (baseline) dari', 'hari', 28, 14, 60, 1, 'Saw dkk., 2016'],
+                'readiness.baseline_min_entries' => ['Isian minimal sebelum dinilai', 'isian', 14, 7, 28, 1, 'Saw dkk., 2016'],
             ],
             'Beban dan pemulihan' => [
-                'pemulihan.acwr_tinggi' => ['ACWR tinggi (pengingat)', 'rasio', ArahPemulihan::ACWR_TINGGI, 1.1, 2.5, 0.1, 'Gabbett, 2016'],
-                'pemulihan.monotony_tinggi' => ['Monotony tinggi', 'rasio', ArahPemulihan::MONOTONY_TINGGI, 1.2, 4, 0.1, 'Foster, 1998'],
+                'pemulihan.acwr_tinggi' => ['Beban naik cepat (ACWR)', 'rasio', ArahPemulihan::ACWR_TINGGI, 1.1, 2.5, 0.1, 'Gabbett, 2016'],
+                'pemulihan.monotony_tinggi' => ['Beban terlalu seragam (monotony)', 'rasio', ArahPemulihan::MONOTONY_TINGGI, 1.2, 4, 0.1, 'Foster, 1998'],
                 'pemulihan.beban_tim_tinggi' => ['Beban 7 hari di atas rata-rata cabor', '%', ArahPemulihan::BEBAN_TIM_TINGGI, 10, 100, 1, 'Foster dkk., 2001'],
                 'pemulihan.tidur_minimal_menit' => ['Tidur minimal', 'menit', ArahPemulihan::TIDUR_MINIMAL, 300, 600, 10, 'Fullagar dkk., 2015'],
-                'pemulihan.swc_faktor' => ['Faktor SWC nadi pagi', '× SD', ArahPemulihan::SWC_FAKTOR, 0.2, 1, 0.1, 'Buchheit, 2014'],
+                'pemulihan.swc_faktor' => ['Kenaikan nadi yang berarti (SWC)', '× SD', ArahPemulihan::SWC_FAKTOR, 0.2, 1, 0.1, 'Buchheit, 2014'],
                 'pemulihan.nadi_minimal' => ['Kenaikan nadi minimal', 'bpm', ArahPemulihan::NADI_MINIMAL, 1, 10, 1, 'Plews dkk., 2013'],
             ],
         ];
@@ -47,7 +47,7 @@ class AmbangController extends Controller
 
     public function show(Request $request): View
     {
-        abort_unless($request->user()->role->managesAthletes(), 403);
+        abort_unless($request->user()->bolehAturSistem(), 403);
 
         return view('pengaturan.ambang', [
             'kelompok' => self::daftar(),
@@ -60,7 +60,7 @@ class AmbangController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
-        abort_unless($request->user()->role->managesAthletes(), 403);
+        abort_unless($request->user()->bolehAturSistem(), 403);
 
         $aturan = ['disetujui' => ['nullable', 'boolean']];
         $nama = [];
@@ -101,7 +101,7 @@ class AmbangController extends Controller
                 RuleVersion::create([
                     'version' => $versi,
                     'settings' => Setting::query()->where('key', 'like', 'readiness.%')->orderBy('key')->pluck('value', 'key')->all(),
-                    'note' => 'Diubah pelatih lewat layar Ambang',
+                    'note' => 'Diubah lewat layar Batas warna',
                     'created_by' => $request->user()->id,
                 ]);
             }
@@ -111,7 +111,7 @@ class AmbangController extends Controller
             }
         });
 
-        return redirect()->route('ambang')->with('status', 'Ambang tersimpan. Berlaku untuk isian berikutnya.');
+        return redirect()->route('ambang')->with('status', 'Batas tersimpan. Berlaku untuk isian berikutnya.');
     }
 
     public static function nilai(string $kunci): float

@@ -40,7 +40,7 @@
         </section>
 
         <section class="sp-kartu-ringkas" aria-labelledby="kartu-rerata-relatif">
-            <span id="kartu-rerata-relatif" class="sp-kartu-ringkas-label">Rerata tim ({{ $namaUrut }})</span>
+            <span id="kartu-rerata-relatif" class="sp-kartu-ringkas-label">Rata-rata tim ({{ $namaUrut }})</span>
             @php $rataUrut = $r['rerata'][$kunciUrut]; @endphp
             <strong class="sp-kartu-ringkas-nilai">{{ $kali($rataUrut) }}</strong>
             <div class="sp-bar-ambang" aria-hidden="true">
@@ -54,7 +54,7 @@
                 <strong class="sp-kartu-ringkas-nilai">{{ $r['terlemah']['atlet']->label }} · {{ $kali($r['terlemah']['sel'][$kunciUrut]) }}</strong>
                 <p class="sp-kartu-ringkas-sub">
                     Terendah di {{ $namaUrut }}@foreach ($r['juga_terendah'] as $k){{ $loop->last ? ' dan ' : ', ' }}{{ mb_strtolower($judulKolom($k)) }}@endforeach,
-                    dibanding rerata tim
+                    dibanding rata-rata tim
                 </p>
             @else
                 <strong class="sp-kartu-ringkas-nilai">—</strong>

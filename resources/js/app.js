@@ -120,6 +120,22 @@ document.addEventListener('click', (event) => {
         + '; path=/; max-age=31536000; SameSite=Lax' + aman;
 });
 
+/*
+ * Menu samping digulir sendiri di layar pendek. Halaman baru selalu mulai dari
+ * atas, jadi tanpa ini menu yang barusan diklik di bagian bawah menghilang.
+ * Hanya menu yang digulir; scrollIntoView akan ikut menggeser halamannya.
+ */
+const menuSamping = document.getElementById('nav-utama');
+const menuKini = menuSamping?.querySelector('[aria-current="page"]');
+
+if (menuKini) {
+    const jarak = menuKini.getBoundingClientRect().bottom - menuSamping.getBoundingClientRect().bottom;
+
+    if (jarak > 0) {
+        menuSamping.scrollTop = jarak + menuSamping.clientHeight / 3;
+    }
+}
+
 /**
  * Penyaring tabel di dasbor: Biomotor, Ringkasan tim, dan Kekuatan.
  *
@@ -1021,4 +1037,246 @@ document.addEventListener('DOMContentLoaded', () => {
         isian.value = mulai;
         f.appendChild(isian);
     });
+});
+
+/*
+ * Isi hasil tes model tabel (tes/tabel.blade.php), supaya terasa seperti Excel:
+ * - Enter dan panah pindah sel; mengetik langsung mengganti isi sel;
+ * - menempel blok yang disalin dari Excel mengisi sel ke kanan dan ke bawah;
+ * - "Tes yang diisi" menyembunyikan kolom lain, pilihannya diingat selama tab terbuka;
+ * - hanya sel yang berubah yang dikirim, jadi dua pelatih yang mengisi tes
+ *   berbeda pada saat yang sama tidak saling menimpa.
+ *
+ * Sel yang kosong di blok tempelan DILEWATI, bukan mengosongkan sel tujuan:
+ * kolom Excel yang bolong tidak boleh menghapus hasil yang sudah ada.
+ */
+function sepakSiapkanTabelIsian(form) {
+    const tabel = form.querySelector('.sp-isian-tabel');
+    const kabar = form.querySelector('[data-tabel-kabar]');
+    const pilih = form.querySelector('[data-tabel-pilih]');
+    const semua = [...tabel.querySelectorAll('input[data-sel]')];
+    const baris = [...tabel.tBodies[0].rows];
+    const berubah = new Set();
+    const kunciPilih = `peaklab:tes-diisi:${window.location.pathname}`;
+    let terkirim = false;
+
+    const terlihat = (tr) => [...tr.querySelectorAll('td:not([hidden]) > input[data-sel]')];
+    const rapi = (teks) => teks.trim().replace('.', ',');
+
+    const kabari = (tambahan = '') => {
+        const jumlah = berubah.size === 0 ? '' : `${berubah.size} sel berubah, belum disimpan.`;
+        kabar.textContent = [tambahan, jumlah].filter(Boolean).join(' ');
+    };
+
+    const periksa = (sel) => {
+        const beda = rapi(sel.value) !== sel.dataset.asal;
+        berubah[beda ? 'add' : 'delete'](sel);
+        sel.toggleAttribute('data-berubah', beda);
+    };
+
+    const pindah = (sel, dBaris, dKolom) => {
+        let b = baris.indexOf(sel.closest('tr'));
+        let k = terlihat(baris[b]).indexOf(sel);
+        for (;;) {
+            b += dBaris;
+            k += dKolom;
+            const tujuan = baris[b] && terlihat(baris[b])[k];
+            if (!tujuan) {
+                return false;
+            }
+            if (!tujuan.disabled) {
+                tujuan.focus();
+                tujuan.select();
+                return true;
+            }
+        }
+    };
+
+    const saring = () => {
+        const [jenis, ...sisa] = pilih.value.split(':');
+        const cari = sisa.join(':');
+        const cocok = (el) => jenis === '' || (jenis === 'k' ? el.dataset.komponen === cari : el.dataset.item === cari);
+        tabel.querySelectorAll('[data-item]').forEach((el) => {
+            el.hidden = !cocok(el);
+        });
+        form.querySelectorAll('[data-hanya-item]').forEach((el) => {
+            const kolom = tabel.querySelector(`th[data-item="${CSS.escape(el.dataset.hanyaItem)}"]`);
+            el.hidden = !kolom || kolom.hidden;
+        });
+        tabel.closest('.sp-isian-wadah').scrollLeft = 0;
+    };
+
+    pilih.addEventListener('change', () => {
+        saring();
+        try {
+            sessionStorage.setItem(kunciPilih, pilih.value);
+        } catch {
+            // Mode privat: pilihannya hanya tidak diingat.
+        }
+    });
+
+    // Klik pertama memilih seluruh isi sel, jadi mengetik langsung mengganti angkanya.
+    // Klik kedua pada sel yang sama menaruh kursor di antara angkanya, untuk membetulkan satu digit.
+    tabel.addEventListener('mousedown', (event) => {
+        const sel = event.target;
+        if (event.button === 0 && sel.matches('input[data-sel]') && !sel.disabled && document.activeElement !== sel) {
+            event.preventDefault();
+            sel.focus();
+            sel.select();
+        }
+    });
+
+    tabel.addEventListener('input', (event) => {
+        if (event.target.matches('input[data-sel]')) {
+            event.target.removeAttribute('aria-invalid');
+            periksa(event.target);
+            kabari();
+        }
+    });
+
+    tabel.addEventListener('keydown', (event) => {
+        const sel = event.target;
+        if (!sel.matches('input[data-sel]') || event.ctrlKey || event.metaKey || event.altKey) {
+            return;
+        }
+
+        const penuh = sel.selectionStart === 0 && sel.selectionEnd === sel.value.length;
+        const diAwal = penuh || (sel.selectionStart === 0 && sel.selectionEnd === 0);
+        const diAkhir = penuh || sel.selectionStart === sel.value.length;
+        const arah = {
+            Enter: [event.shiftKey ? -1 : 1, 0],
+            ArrowDown: [1, 0],
+            ArrowUp: [-1, 0],
+            ArrowLeft: diAwal && !event.shiftKey ? [0, -1] : null,
+            ArrowRight: diAkhir && !event.shiftKey ? [0, 1] : null,
+        }[event.key];
+
+        if (arah) {
+            // Enter tidak pernah mengirim formulir: di Excel ia hanya pindah ke bawah.
+            event.preventDefault();
+            pindah(sel, ...arah);
+        }
+    });
+
+    tabel.addEventListener('paste', (event) => {
+        const awal = event.target;
+        const teks = (event.clipboardData?.getData('text/plain') ?? '').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+        if (!awal.matches('input[data-sel]') || !/[\t\n]/.test(teks)) {
+            return;
+        }
+
+        event.preventDefault();
+        const mulaiBaris = baris.indexOf(awal.closest('tr'));
+        const mulaiKolom = terlihat(baris[mulaiBaris]).indexOf(awal);
+        let terisi = 0;
+        let bukanAngka = 0;
+        let takMuat = 0;
+
+        teks.split('\n').forEach((isiBaris, i) => {
+            const tujuan = baris[mulaiBaris + i] ? terlihat(baris[mulaiBaris + i]) : [];
+            isiBaris.split('\t').forEach((mentah, j) => {
+                const isi = mentah.replace(/[\s\u00a0]/g, '');
+                if (isi === '' || isi === '-') {
+                    return;
+                }
+                const sel = tujuan[mulaiKolom + j];
+                if (!/^-?\d+([.,]\d+)?$/.test(isi)) {
+                    bukanAngka += 1;
+                } else if (!sel || sel.disabled) {
+                    takMuat += 1;
+                } else {
+                    sel.value = isi.replace('.', ',');
+                    sel.removeAttribute('aria-invalid');
+                    periksa(sel);
+                    terisi += 1;
+                }
+            });
+        });
+
+        kabari([
+            `${terisi} sel ditempel.`,
+            bukanAngka > 0 ? `${bukanAngka} dilewati karena bukan angka.` : '',
+            takMuat > 0 ? `${takMuat} tidak muat di tabel.` : '',
+        ].filter(Boolean).join(' '));
+    });
+
+    form.addEventListener('submit', (event) => {
+        if (berubah.size === 0) {
+            event.preventDefault();
+            kabari('Belum ada sel yang berubah.');
+            return;
+        }
+        // Kirim utuh kelompok yang berubah: RAST enam waktu, bleep dan 1RM dua kotak.
+        const kelompok = new Set([...berubah].map((sel) => sel.dataset.sel));
+        semua.filter((sel) => !sel.disabled && !kelompok.has(sel.dataset.sel)).forEach((sel) => {
+            sel.disabled = true;
+            sel.dataset.dilepas = '';
+        });
+        terkirim = true;
+    });
+
+    // Tombol kembali peramban bisa menampilkan halaman ini lagi dengan sel yang tadi dilepas.
+    window.addEventListener('pageshow', () => {
+        terkirim = false;
+        tabel.querySelectorAll('input[data-dilepas]').forEach((sel) => {
+            sel.disabled = false;
+            delete sel.dataset.dilepas;
+        });
+    });
+
+    window.addEventListener('beforeunload', (event) => {
+        if (berubah.size > 0 && !terkirim) {
+            event.preventDefault();
+        }
+    });
+
+    let diingat = null;
+    try {
+        diingat = sessionStorage.getItem(kunciPilih);
+    } catch {
+        // Tidak ada yang diingat.
+    }
+    if (diingat !== null && [...pilih.options].some((o) => o.value === diingat)) {
+        pilih.value = diingat;
+    } else if (window.matchMedia('(max-width: 639px)').matches) {
+        // Di ponsel 30 kolom tidak terbaca, jadi mulai dari satu tes.
+        pilih.value = [...pilih.options].find((o) => o.value.startsWith('i:'))?.value ?? '';
+    }
+
+    const salah = tabel.querySelector('input[aria-invalid="true"]');
+    if (salah && pilih.value !== '') {
+        pilih.value = `i:${salah.closest('td').dataset.item}`;
+    }
+    saring();
+    semua.forEach(periksa);
+    kabari();
+    salah?.focus();
+    salah?.select();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('form[data-tabel-isian]').forEach(sepakSiapkanTabelIsian);
+});
+
+/*
+ * Pop-up rincian: menekan satu tes (atau nama atlet) membuka <dialog>-nya.
+ * Id pop-up diambil dari data-buka-rinci, atau dari href="#..." bila kosong.
+ * Klik dengan Ctrl, Shift, atau Cmd dibiarkan membuka tautannya di tab baru.
+ * Esc dan pengembalian fokus sudah diurus peramban; yang ditambahkan di sini
+ * hanya tombol Tutup dan menekan area gelap di luar pop-up.
+ */
+document.addEventListener('click', (event) => {
+    const pemicu = event.target.closest('a[data-buka-rinci]');
+    const rinci = pemicu && document.getElementById(pemicu.dataset.bukaRinci || pemicu.hash.slice(1));
+
+    if (rinci && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        event.preventDefault();
+        rinci.showModal();
+        rinci.scrollTop = 0;
+        return;
+    }
+
+    if (event.target.matches('dialog[data-rinci]') || event.target.closest('[data-tutup-rinci]')) {
+        event.target.closest('dialog').close();
+    }
 });

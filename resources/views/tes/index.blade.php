@@ -41,9 +41,11 @@
                 <strong class="sp-kartu-ringkas-nilai">
                     {{ $terakhir->label }}
                 </strong>
-                <p class="sp-kartu-ringkas-sub">
-                    {{ $terakhir->test_date->translatedFormat('j M Y') }}{{ $lalu > 0 ? ', '.$lalu.' hari lalu' : ($lalu === 0 ? ', hari ini' : '') }}
-                </p>
+                @unless ($terakhir->tanggal_perkiraan)
+                    <p class="sp-kartu-ringkas-sub">
+                        {{ $terakhir->test_date->translatedFormat('j M Y') }}{{ $lalu > 0 ? ', '.$lalu.' hari lalu' : ($lalu === 0 ? ', hari ini' : '') }}
+                    </p>
+                @endunless
             </section>
 
             <section class="sp-kartu-ringkas" aria-labelledby="kartu-kelengkapan">
@@ -70,7 +72,7 @@
                     </p>
                 @else
                     <strong class="sp-kartu-ringkas-nilai">—</strong>
-                    <p class="sp-kartu-ringkas-sub">Butuh minimal dua sesi tes untuk memperkirakan jaraknya.</p>
+                    <p class="sp-kartu-ringkas-sub">Butuh minimal dua sesi yang tanggal tesnya sudah pasti.</p>
                 @endif
             </section>
         </div>
@@ -100,9 +102,11 @@
                 @forelse ($sesi as $item)
                     @php $kurang = $jumlahAktif - ($lengkap[$item->id] ?? 0); @endphp
                     <tr>
-                        <td class="whitespace-nowrap">
+                        <td>
                             <span class="sp-tabel-atlet-kode">{{ $item->label }}</span>
-                            <span class="sp-redup">{{ $item->test_date->translatedFormat('D, j M Y') }}</span>
+                            @unless ($item->tanggal_perkiraan)
+                                <span class="sp-redup block whitespace-nowrap">{{ $item->test_date->translatedFormat('D, j M Y') }}</span>
+                            @endunless
                         </td>
                         @foreach ($kolom as $k)
                             @php $n = $k['jumlah'][$item->id] ?? 0; @endphp
@@ -122,8 +126,11 @@
                                 <span class="sp-lencana sp-lencana-hijau">● Lengkap</span>
                             @endif
                         </td>
-                        <td class="text-right">
-                            <a href="/tes/{{ $item->id }}" class="sp-tautan-profil">Lihat hasil ›</a>
+                        <td class="text-right whitespace-nowrap">
+                            @can('create', [App\Models\TestResult::class, $item])
+                                <a href="/tes/{{ $item->id }}/isi-tabel" class="sp-tautan-profil block py-1">Isi tabel ›</a>
+                            @endcan
+                            <a href="/tes/{{ $item->id }}" class="sp-tautan-profil block py-1">Lihat hasil ›</a>
                         </td>
                     </tr>
                 @empty

@@ -31,7 +31,7 @@ class AnthropometricController extends Controller
             ]);
         } catch (UniqueConstraintViolationException) {
             return back()->withInput()->withErrors([
-                'athlete_id' => 'Atlet ini sudah punya data antropometri pada sesi tes ini. Ubah barisnya, jangan buat yang kedua.',
+                'athlete_id' => 'Atlet ini sudah punya data pengukuran tubuh pada sesi tes ini. Ubah barisnya, jangan buat yang kedua.',
             ], 'antropometri');
         }
 
@@ -41,7 +41,7 @@ class AnthropometricController extends Controller
             'athlete_id' => $baris->athlete_id,
         ]);
 
-        return redirect("/tes/{$tes->id}")->with('status', 'Antropometri tersimpan.');
+        return redirect("/tes/{$tes->id}")->with('status', 'Pengukuran tubuh tersimpan.');
     }
 
     public function show(TestSession $tes, Anthropometric $antropometri): View
@@ -78,7 +78,7 @@ class AnthropometricController extends Controller
             'athlete_id' => $antropometri->athlete_id,
         ]);
 
-        return redirect("/tes/{$tes->id}")->with('status', 'Antropometri diperbarui.');
+        return redirect("/tes/{$tes->id}")->with('status', 'Pengukuran tubuh diperbarui.');
     }
 
     /**

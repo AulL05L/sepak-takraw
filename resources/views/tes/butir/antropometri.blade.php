@@ -6,7 +6,7 @@
     $lama = fn (string $kunci) => $bag->any() ? old($kunci) : null;
 @endphp
 <section class="sp-kartu sp-gulung mt-6">
-    <h2 class="sp-kepala-bagian">Antropometri</h2>
+    <h2 class="sp-kepala-bagian">Pengukuran tubuh</h2>
     @if ($bag->any())
         <div class="sp-pesan sp-pesan-galat mt-3">
             @foreach ($bag->all() as $galat)
@@ -58,7 +58,7 @@
 
 @can('create', [App\Models\Anthropometric::class, $sesi])
     <section class="sp-kartu mt-6">
-        <h2 class="sp-kepala-bagian">Catat antropometri</h2>
+        <h2 class="sp-kepala-bagian">Catat pengukuran tubuh</h2>
 
         @if ($belumDiukur->isEmpty())
             <p class="sp-bantuan">Semua atlet aktif sudah diukur pada sesi tes ini.</p>
@@ -85,7 +85,7 @@
                            min="30" max="200" step="0.1" value="{{ $lama('weight_kg') }}">
                 </div>
                 <div class="sm:col-span-3">
-                    <button type="submit" class="sp-tombol sp-tombol-utama sp-tombol-blok">Simpan antropometri</button>
+                    <button type="submit" class="sp-tombol sp-tombol-utama sp-tombol-blok">Simpan pengukuran tubuh</button>
                 </div>
             </form>
         @endif

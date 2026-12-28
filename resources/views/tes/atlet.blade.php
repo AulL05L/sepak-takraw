@@ -18,7 +18,7 @@
 
     <div class="sp-tes-kepala mt-2">
         <div>
-            <span class="sp-kicker">Hasil tes fisik &middot; {{ $sesi->test_date->translatedFormat('j F Y') }}</span>
+            <span class="sp-kicker">Hasil tes fisik{{ $sesi->tanggal_perkiraan ? '' : ' · '.$sesi->test_date->translatedFormat('j F Y') }}</span>
             <h1 class="sp-judul mt-1">{{ $atlet->label }}</h1>
         </div>
         <div class="sp-tes-chip">

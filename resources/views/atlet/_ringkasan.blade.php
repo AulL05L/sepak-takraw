@@ -125,7 +125,7 @@
             <strong class="sp-kartu-ringkas-nilai">Belum ada data</strong>
         @elseif ($timpang->isEmpty())
             <strong class="sp-kartu-ringkas-nilai sp-teks-hijau">● Seimbang</strong>
-            <p class="sp-kartu-ringkas-teks">Semua item dua sisi di bawah ambang selisih.</p>
+            <p class="sp-kartu-ringkas-teks">Semua item dua sisi di bawah batas selisih.</p>
         @else
             <strong class="sp-kartu-ringkas-nilai">▲ {{ $timpang->count() }} item timpang</strong>
             <p class="sp-kartu-ringkas-teks">

@@ -9,8 +9,8 @@ use ZipArchive;
 /**
  * Penulis workbook Excel (.xlsx) bergaya, tanpa paket tambahan. Dipakai untuk
  * Excel audit tim yang meniru workbook pelatih: gaya sel, sel gabungan, rumus
- * yang dihitung Excel sendiri, lebar kolom, tinggi baris, bekukan panel, dan
- * skala warna (conditional formatting).
+ * yang dihitung Excel sendiri, lebar kolom, tinggi baris, bekukan panel, skala
+ * warna (conditional formatting), dan grafik (lihat XlsxGrafik).
  *
  * Gaya ditulis sebagai array, misalnya
  * ['tebal' => true, 'isi' => 'FFFFFF00', 'format' => '0.00%', 'rata' => 'center', 'bungkus' => true, 'garis' => true],
@@ -32,7 +32,7 @@ final class XlsxBuku
 
     public function lembar(string $nama): XlsxLembar
     {
-        $this->lembar[$nama] ??= ['sel' => [], 'gabung' => [], 'lebar' => [], 'tinggi' => [], 'skala' => [], 'beku' => null];
+        $this->lembar[$nama] ??= ['sel' => [], 'gabung' => [], 'lebar' => [], 'tinggi' => [], 'skala' => [], 'beku' => null, 'grafik' => [], 'cetak' => null];
 
         return new XlsxLembar($this, $nama);
     }
@@ -81,7 +81,7 @@ final class XlsxBuku
         $nama = array_keys($this->lembar);
         $n = count($nama);
 
-        $over = '';
+        $over = $this->tulisGrafik($zip);
         for ($i = 1; $i <= $n; $i++) {
             $over .= '<Override PartName="/xl/worksheets/sheet'.$i.'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
         }
@@ -125,6 +125,88 @@ final class XlsxBuku
         return $jalur;
     }
 
+    /**
+     * Tulis semua grafik: lembar menunjuk satu gambar (drawing), gambar menunjuk
+     * grafik-grafiknya. Mengembalikan daftar jenis isinya untuk [Content_Types].
+     */
+    private function tulisGrafik(ZipArchive $zip): string
+    {
+        $over = '';
+        $gambar = 0;
+        $nomor = 0;
+        $kepala = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+        $rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+
+        foreach (array_keys($this->lembar) as $i => $nama) {
+            if ($this->lembar[$nama]['grafik'] === []) {
+                continue;
+            }
+            $gambar++;
+            $jangkar = '';
+            $rels = '';
+            foreach ($this->lembar[$nama]['grafik'] as $j => $g) {
+                $nomor++;
+                $zip->addFromString("xl/charts/chart{$nomor}.xml", XlsxGrafik::xml($g, $nama, fn (string $ref) => $this->nilaiSel($nama, $ref)));
+                $jangkar .= XlsxGrafik::jangkar($g['rentang'], $j + 1, $g['judul']);
+                $rels .= '<Relationship Id="rId'.($j + 1).'" Type="'.$rel.'/chart" Target="../charts/chart'.$nomor.'.xml"/>';
+                $over .= '<Override PartName="/xl/charts/chart'.$nomor.'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>';
+            }
+            $zip->addFromString("xl/drawings/drawing{$gambar}.xml", $kepala
+                .'<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="'.$rel.'">'
+                .$jangkar.'</xdr:wsDr>');
+            $zip->addFromString("xl/drawings/_rels/drawing{$gambar}.xml.rels", $kepala
+                .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'.$rels.'</Relationships>');
+            $zip->addFromString('xl/worksheets/_rels/sheet'.($i + 1).'.xml.rels', $kepala
+                .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                .'<Relationship Id="rId1" Type="'.$rel.'/drawing" Target="../drawings/drawing'.$gambar.'.xml"/></Relationships>');
+            $over .= '<Override PartName="/xl/drawings/drawing'.$gambar.'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>';
+        }
+
+        return $over;
+    }
+
+    /** @internal Nilai satu sel; untuk rumus, nilai tersimpannya. */
+    public function nilaiSel(string $lembar, string $ref): mixed
+    {
+        $sel = $this->lembar[$lembar]['sel'][$ref] ?? null;
+
+        return match (true) {
+            $sel === null => null,
+            $sel[2] === 'rumus' => $sel[3],
+            default => $sel[0],
+        };
+    }
+
+    /** Alamat di lembar lain untuk rumus: 'Nama Lembar'!A1. */
+    public static function rujuk(string $lembar, string $alamat): string
+    {
+        return "'".str_replace("'", "''", $lembar)."'!".$alamat;
+    }
+
+    /** Nama lembar yang diterima Excel: tanpa []:*?/\\, paling panjang 31 huruf, dipotong di batas kata. */
+    public static function namaLembar(string $nama): string
+    {
+        $bersih = trim(preg_replace('/\s+/u', ' ', preg_replace('/[\[\]:*?\/\\\\]/u', ' ', $nama)), " '");
+        if (mb_strlen($bersih) <= 31) {
+            return $bersih;
+        }
+        $potong = mb_substr($bersih, 0, 32);
+        $spasi = mb_strrpos($potong, ' ');
+
+        return trim($spasi ? mb_substr($potong, 0, $spasi) : mb_substr($potong, 0, 31), " '");
+    }
+
+    private static function xmlRumus(string $atribut, string $rumus, mixed $simpanan): string
+    {
+        $f = '<f>'.self::esc(ltrim($rumus, '=')).'</f>';
+
+        return match (true) {
+            $simpanan === null => '<c'.$atribut.'>'.$f.'</c>',
+            is_int($simpanan) || is_float($simpanan) => '<c'.$atribut.'>'.$f.'<v>'.$simpanan.'</v></c>',
+            default => '<c'.$atribut.' t="str">'.$f.'<v>'.self::esc((string) $simpanan).'</v></c>',
+        };
+    }
+
     private function xmlLembar(array $d): string
     {
         $baris = [];
@@ -139,10 +221,11 @@ final class XlsxBuku
             ksort($sel);
             $atr = isset($d['tinggi'][$r]) ? ' ht="'.$d['tinggi'][$r].'" customHeight="1"' : '';
             $xml .= '<row r="'.$r.'"'.$atr.'>';
-            foreach ($sel as [$ref, [$nilai, $gaya, $jenis]]) {
+            foreach ($sel as [$ref, $isi]) {
+                [$nilai, $gaya, $jenis] = $isi;
                 $s = $gaya ? ' s="'.$gaya.'"' : '';
                 $xml .= match (true) {
-                    $jenis === 'rumus' => '<c r="'.$ref.'"'.$s.'><f>'.self::esc(ltrim($nilai, '=')).'</f></c>',
+                    $jenis === 'rumus' => self::xmlRumus(' r="'.$ref.'"'.$s, $nilai, $isi[3]),
                     $nilai === null || $nilai === '' => '<c r="'.$ref.'"'.$s.'/>',
                     is_int($nilai) || is_float($nilai) => '<c r="'.$ref.'"'.$s.'><v>'.(is_float($nilai) ? round($nilai, 6) : $nilai).'</v></c>',
                     default => '<c r="'.$ref.'"'.$s.' t="inlineStr"><is><t xml:space="preserve">'.self::esc((string) $nilai).'</t></is></c>',
@@ -157,12 +240,13 @@ final class XlsxBuku
             $cols .= '<col min="'.$k.'" max="'.$k.'" width="'.$w.'" customWidth="1"/>';
         }
 
-        $beku = '';
+        $kisi = $d['cetak'] === null ? '' : ' showGridLines="0"';
+        $beku = $kisi === '' ? '' : '<sheetViews><sheetView'.$kisi.' workbookViewId="0"/></sheetViews>';
         if ($d['beku']) {
             preg_match('/^([A-Z]+)(\d+)$/', $d['beku'], $m);
             $x = self::indeksKolom($m[1]) - 1;
             $y = (int) $m[2] - 1;
-            $beku = '<sheetViews><sheetView workbookViewId="0"><pane'.($x ? ' xSplit="'.$x.'"' : '').($y ? ' ySplit="'.$y.'"' : '')
+            $beku = '<sheetViews><sheetView'.$kisi.' workbookViewId="0"><pane'.($x ? ' xSplit="'.$x.'"' : '').($y ? ' ySplit="'.$y.'"' : '')
                 .' topLeftCell="'.$d['beku'].'" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>';
         }
 
@@ -170,17 +254,22 @@ final class XlsxBuku
             .implode('', array_map(fn ($g) => '<mergeCell ref="'.$g.'"/>', $d['gabung'])).'</mergeCells>';
 
         $skala = '';
-        foreach ($d['skala'] as $p => [$rentang, $warna]) {
+        foreach ($d['skala'] as $p => [$rentang, $warna, $titik]) {
             $skala .= '<conditionalFormatting sqref="'.$rentang.'"><cfRule type="colorScale" priority="'.($p + 1).'"><colorScale>'
-                .'<cfvo type="min"/><cfvo type="percentile" val="50"/><cfvo type="max"/>'
+                .($titik === null ? '<cfvo type="min"/><cfvo type="percentile" val="50"/><cfvo type="max"/>'
+                    : implode('', array_map(fn ($n) => '<cfvo type="num" val="'.$n.'"/>', $titik)))
                 .implode('', array_map(fn ($w) => '<color rgb="'.$w.'"/>', $warna))
                 .'</colorScale></cfRule></conditionalFormatting>';
         }
 
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            .($d['cetak'] === null ? '' : '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>')
             .$beku.'<sheetFormatPr defaultRowHeight="15"/>'.($cols ? '<cols>'.$cols.'</cols>' : '')
-            .'<sheetData>'.$xml.'</sheetData>'.$gabung.$skala.'</worksheet>';
+            .'<sheetData>'.$xml.'</sheetData>'.$gabung.$skala
+            .($d['cetak'] === null ? '' : '<printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>'
+                .'<pageSetup paperSize="9" orientation="'.$d['cetak'].'" fitToWidth="1" fitToHeight="1"/>')
+            .($d['grafik'] === [] ? '' : '<drawing r:id="rId1"/>').'</worksheet>';
     }
 
     private function xmlGaya(): string
@@ -209,7 +298,7 @@ final class XlsxBuku
             }
 
             $numId = 0;
-            if (! empty($g['format'])) {
+            if (isset($g['format'])) {
                 $bawaan = ['0' => 1, '0.00' => 2, '0%' => 9, '0.00%' => 10];
                 $numId = $bawaan[$g['format']] ?? ($this->format[$g['format']] ??= 164 + count($this->format));
             }
@@ -267,7 +356,8 @@ final class XlsxBuku
         return $n;
     }
 
-    private static function esc(string $s): string
+    /** @internal */
+    public static function esc(string $s): string
     {
         return htmlspecialchars($s, ENT_XML1 | ENT_QUOTES, 'UTF-8');
     }

@@ -57,7 +57,7 @@
             <li data-warna="merah"><span aria-hidden="true">✕</span> Merah</li>
             <li data-warna="kuning"><span aria-hidden="true">!</span> Kuning</li>
             <li data-warna="hijau"><span aria-hidden="true">✓</span> Hijau</li>
-            <li><span aria-hidden="true">◇</span> Belum ada baseline</li>
+            <li><span aria-hidden="true">◇</span> Belum ada data awal</li>
             <li><span aria-hidden="true">·</span> Sisa kolom yang kosong = belum mengisi</li>
         </ul>
     @endif

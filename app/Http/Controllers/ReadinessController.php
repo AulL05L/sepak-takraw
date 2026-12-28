@@ -79,7 +79,7 @@ class ReadinessController extends Controller
             return $this->tolakDuplikat();
         }
 
-        return redirect('/readiness')->with('status', 'Readiness hari ini tersimpan.');
+        return redirect('/readiness')->with('status', 'Kesiapan hari ini tersimpan.');
     }
 
     /**
@@ -133,7 +133,7 @@ class ReadinessController extends Controller
     private function tolakDuplikat(): RedirectResponse
     {
         return back()->withErrors([
-            'entry_date' => 'Kamu sudah mengisi readiness hari ini. Satu atlet hanya punya satu entri per hari.',
+            'entry_date' => 'Kamu sudah mengisi kesiapan hari ini. Satu atlet hanya punya satu entri per hari.',
         ]);
     }
 }

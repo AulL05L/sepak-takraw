@@ -11,14 +11,14 @@
 @endphp
 @if ($rp && ($rp['fase'] || $rp['tanding']))
     <section class="sp-pr-kotak sp-pr-periodisasi">
-        <span class="sp-pr-kotak-judul">PERIODISASI {{ mb_strtoupper(App\Support\Cabor\Cabor::nama($cabor)) }}</span>
+        <span class="sp-pr-kotak-judul">JADWAL LATIHAN {{ mb_strtoupper(App\Support\Cabor\Cabor::nama($cabor)) }}</span>
         <p>
             @if ($rp['fase'])Fase {{ mb_strtolower($rp['fase']->label()) }}.@endif
             @if ($rp['tanding'])
                 {{ $rp['tanding']->name }}, {{ match ($rp['hariLagi']) { 0 => 'hari ini', 1 => 'besok', default => $rp['hariLagi'].' hari lagi' } }}.
             @endif
             @if ($tp && $tp['turun'] !== null)
-                Taper: beban 7 hari {{ $tp['turun'] >= 0 ? 'turun' : 'naik' }} {{ abs(round($tp['turun'] * 100)) }}% dari biasanya
+                Menuju lomba (taper): beban 7 hari {{ $tp['turun'] >= 0 ? 'turun' : 'naik' }} {{ abs(round($tp['turun'] * 100)) }}% dari biasanya
                 (target turun {{ round(App\Support\Periodisasi\Taper::TURUN_MIN * 100) }} sampai {{ round(App\Support\Periodisasi\Taper::TURUN_MAKS * 100) }}%).
             @endif
         </p>

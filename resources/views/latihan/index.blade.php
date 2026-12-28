@@ -121,20 +121,22 @@
         <table class="sp-tabel sp-tabel-atlet">
             <thead>
                 <tr>
-                    <th scope="col">Tanggal</th>
-                    <th scope="col">Jenis</th>
-                    <th scope="col">Durasi</th>
                     {{--
                         Kolom kehadiran dan RPE dihilangkan untuk atlet, bukan
                         diisi tanda hubung: keduanya menghitung seluruh skuad,
                         jadi memang tidak boleh ia lihat.
                     --}}
                     @if ($bolehTim)
+                        <th scope="col">Tanggal</th>
+                        <th scope="col">Jenis</th>
+                        <th scope="col">Durasi</th>
                         <th scope="col">Hadir <span class="sp-heatmap-catatan">(dari atlet tercatat di sesi itu)</span></th>
                         <th scope="col">Intensitas (RPE) rata-rata</th>
                     @else
-                        <th scope="col">Kehadiranmu</th>
+                        {{-- Tiga kolom saja: atlet membukanya di ponsel, dan RPE harus terlihat tanpa digeser. --}}
+                        <th scope="col">Latihan</th>
                         <th scope="col">RPE kamu</th>
+                        <th scope="col">Hadir</th>
                     @endif
                 </tr>
             </thead>
@@ -144,10 +146,13 @@
                     <tr>
                         <td>
                             <a href="/latihan/{{ $item->id }}" class="sp-tabel-atlet-kode">{{ $item->session_date->translatedFormat('D, j M Y') }}</a>
+                            @unless ($bolehTim)
+                                <span class="sp-redup">{{ ucfirst($item->label) }}, {{ $item->duration_minutes }} menit</span>
+                            @endunless
                         </td>
-                        <td>{{ ucfirst($item->label) }}</td>
-                        <td>{{ $item->duration_minutes }} menit</td>
                         @if ($bolehTim)
+                            <td>{{ ucfirst($item->label) }}</td>
+                            <td>{{ $item->duration_minutes }} menit</td>
                             <td>
                                 <span class="sp-hadir-baris">
                                     <span class="sp-hadir-bar" aria-hidden="true">
@@ -167,7 +172,6 @@
                         @else
                             {{-- Hanya baris milik atlet ini yang dimuat; tidak ada angka tentang atlet lain. --}}
                             @php $milik = $item->participations->first(); @endphp
-                            <td>{{ $milik?->attendance?->label() ?? '—' }}</td>
                             <td>
                                 @if ($milik?->rpe !== null)
                                     <strong>{{ $milik->rpe }}</strong> <span class="sp-redup">dari 10</span>
@@ -177,11 +181,12 @@
                                     <span class="sp-redup">—</span>
                                 @endif
                             </td>
+                            <td>{{ $milik?->attendance?->label() ?? '—' }}</td>
                         @endif
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5" class="text-center text-redup">Belum ada sesi latihan.</td>
+                        <td colspan="{{ $bolehTim ? 5 : 3 }}" class="text-center text-redup">Belum ada sesi latihan.</td>
                     </tr>
                 @endforelse
             </tbody>
@@ -192,7 +197,7 @@
 
     @if ($bolehTim)
         <p class="sp-bantuan mt-3" data-info="Arti tanda ▲ dan penyebut">
-            ▲ = kehadiran di bawah {{ $ambangHadir }}% (ambang sementara). Penyebut berbeda tiap sesi karena jumlah
+            ▲ = kehadiran di bawah {{ $ambangHadir }}% (batas sementara). Penyebut berbeda tiap sesi karena jumlah
             atlet yang tercatat berubah. RPE dipakai untuk menghitung beban 7 hari (AU) di halaman Hari ini.
         </p>
     @endif

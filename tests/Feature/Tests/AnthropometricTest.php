@@ -355,7 +355,7 @@ class AnthropometricTest extends TestCase
             $this->assertTrue(view()->exists($butir::partial()), "Partial {$butir::partial()} tidak ada.");
             $this->assertIsString($butir::label());
             $this->assertIsArray($butir::data($this->sesi, $this->pelatih));
-            $this->assertIsArray($butir::countsFor([$this->sesi->id]));
+            $this->assertIsArray($butir::countsFor([$this->sesi->id], []));
         }
     }
 

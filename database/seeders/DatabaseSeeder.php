@@ -16,7 +16,7 @@ use RuntimeException;
  * 13 profil lengkap (8 putra, 5 putri; Smash 7, Umpan 3, Tekong 3) dan 11
  * baris yang profilnya belum lengkap.
  *
- * Data sungguhan masuk lewat importer P7 dari database/data/ yang di-gitignore.
+ * Data sungguhan masuk lewat perintah tes:impor-takraw ke database terpisah.
  */
 class DatabaseSeeder extends Seeder
 {

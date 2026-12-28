@@ -35,17 +35,18 @@ class TestItemBenchmarkSeederTest extends TestCase
     {
         $this->seedBenchmark();
 
+        // [putra, putri], sama dengan kolom Benchmark di Excel klien.
         $harapan = [
-            'Sit and reach' => 28.0, '1 Leg Balance' => 60.0, 'Vertical jump' => 70.0,
-            'Sprint 20 m' => 2.8, 'Push up 1 menit' => 60.0, 'Sit up 2 menit' => 105.0,
-            '1 Leg Squat 1 menit' => 30.0, 'RAST 6 × 35 m' => 700.0,
-            'Bleep test' => 55.0, 'Y-Shaped Test' => 2.0,
+            'Sit and reach' => [28.0, 30.0], '1 Leg Balance' => [60.0, 60.0], 'Vertical jump' => [70.0, 60.0],
+            'Sprint 20 m' => [2.8, 3.0], 'Push up 1 menit' => [60.0, 50.0], 'Sit up 2 menit' => [105.0, 105.0],
+            '1 Leg Squat 1 menit' => [30.0, 28.0], 'RAST 6 × 35 m' => [700.0, 500.0],
+            'Bleep test' => [55.0, 50.0], 'Y-Shaped Test' => [2.0, 2.0],
         ];
 
-        foreach ($harapan as $nama => $nilai) {
+        foreach ($harapan as $nama => [$putra, $putri]) {
             $item = $this->item($nama);
-            $this->assertSame($nilai, (float) $item->target_l, "target_l {$nama}");
-            $this->assertSame($nilai, (float) $item->target_p, "target_p {$nama}");
+            $this->assertSame($putra, (float) $item->target_l, "target_l {$nama}");
+            $this->assertSame($putri, (float) $item->target_p, "target_p {$nama}");
         }
     }
 
@@ -108,7 +109,7 @@ class TestItemBenchmarkSeederTest extends TestCase
 
         $s = $this->item('Sit and reach');
         $this->assertSame(26.0, (float) $s->target_l);
-        $this->assertSame(28.0, (float) $s->target_p);
+        $this->assertSame(30.0, (float) $s->target_p);
     }
 
     /** @return list<string> */

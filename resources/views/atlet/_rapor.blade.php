@@ -17,9 +17,9 @@
         $simbol = ['hijau' => '✓', 'kuning' => '!', 'merah' => '✕'];
     @endphp
 
-    <h2 class="sp-kepala-bagian mt-8">Rapor terhadap benchmark</h2>
+    <h2 class="sp-kepala-bagian mt-8">Rapor terhadap target</h2>
     <p class="sp-bantuan">
-        Nilai atlet ini pada tiap sesi tes, beserta persennya terhadap benchmark. Persen yang lebih besar
+        Nilai atlet ini pada tiap sesi tes, beserta persennya terhadap target. Persen yang lebih besar
         selalu berarti lebih baik, termasuk untuk item yang makin kecil makin baik.
         Kotak kosong berarti belum diuji pada sesi itu, bukan nol.
     </p>
@@ -27,16 +27,18 @@
     <div class="sp-kartu sp-gulung mt-3">
         <table class="sp-rapor">
             <caption class="sr-only">
-                Rapor benchmark per sesi tes, nilai dan persen terhadap benchmark
+                Rapor target per sesi tes, nilai dan persen terhadap target
             </caption>
             <thead>
                 <tr>
                     <th scope="col">Item</th>
-                    <th scope="col">Benchmark</th>
+                    <th scope="col">Target</th>
                     @foreach ($rapor['sesi'] as $s)
                         <th scope="col">
                             {{ $s['label'] }}
-                            <span class="sp-rapor-tanggal">{{ $tgl($s['tanggal'], 'j M Y') }}</span>
+                            @unless ($s['perkiraan'])
+                                <span class="sp-rapor-tanggal">{{ $tgl($s['tanggal'], 'j M Y') }}</span>
+                            @endunless
                         </th>
                     @endforeach
                 </tr>
@@ -75,14 +77,14 @@
     </div>
 
     <ul class="sp-legenda mt-3">
-        <li><span aria-hidden="true">✓</span> hijau: {{ $f(Persentase::AMBANG_HIJAU, 0) }}% benchmark atau lebih</li>
+        <li><span aria-hidden="true">✓</span> hijau: {{ $f(Persentase::AMBANG_HIJAU, 0) }}% target atau lebih</li>
         <li><span aria-hidden="true">!</span> kuning: {{ $f(Persentase::AMBANG_KUNING, 0) }}% sampai di bawah {{ $f(Persentase::AMBANG_HIJAU, 0) }}%</li>
         <li><span aria-hidden="true">✕</span> merah: di bawah {{ $f(Persentase::AMBANG_KUNING, 0) }}%</li>
         <li>&mdash; belum diuji pada sesi itu</li>
     </ul>
 
-    <p class="sp-bantuan mt-2" data-info="Ambang warna">
-        Ambang {{ $f(Persentase::AMBANG_HIJAU, 0) }}% dan
+    <p class="sp-bantuan mt-2" data-info="Batas warna">
+        Batas {{ $f(Persentase::AMBANG_HIJAU, 0) }}% dan
         {{ $f(Persentase::AMBANG_KUNING, 0) }}% belum berujukan: keduanya angka kerja.
     </p>
 
@@ -93,7 +95,7 @@
             padahal acuannya yang belum ada.
         --}}
         <p class="sp-bantuan mt-2" data-info="{{ count($rapor['tanpa_acuan']) }} item tanpa benchmark">
-            {{ count($rapor['tanpa_acuan']) }} item belum punya benchmark, jadi belum bisa dipersenkan dan
+            {{ count($rapor['tanpa_acuan']) }} item belum punya target, jadi belum bisa dipersenkan dan
             tidak jadi baris di tabel ini.
             <span class="sp-redup">{{ implode(', ', $rapor['tanpa_acuan']) }}.</span>
             Nilainya tetap ada di bagian Hasil tes di bawah.

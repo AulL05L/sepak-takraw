@@ -587,12 +587,14 @@ Sembilan hal dari bagian 14 spesifikasi benchmark. Nomor 4 sampai 6 menyangkut a
 enam butir di atas; nomornya mengikuti spesifikasi.
 
 1. **Benchmark tujuh item 1RM.** Tanpa ini kolom Kekuatan di heatmap kosong permanen.
-2. **Benchmark terpisah putra dan putri.** Satu angka untuk keduanya dipakai sementara (D-28).
+2. **Benchmark terpisah putra dan putri.** Terjawab 26 Desember 2026: Excel klien memang memisahkannya,
+   D-28 salah baca. Seeder sudah dibetulkan; database lama perlu diubah barisnya langsung.
 3. **Satuan 1 Leg Balance.** 0,02 menit tidak masuk akal sebagai pengukuran; kemungkinan masalah di
    file sumber.
 4. **Ambang 90% dan 75%** (K-26), **10%** asimetri, **5%** catatan otomatis. Ketiganya belum
    berujukan dan masuk naskah tesis.
-5. **Asal angka 1RM** di sheet `1 RM` (temuan paling penting 21 November).
+5. **Asal angka 1RM** di sheet `1 RM`. Dicabut 26 Desember 2026: temuan 21 November salah baca,
+   angkanya hasil tes tiap atlet.
 6. Apakah %Performance di naskah tesis sudah ditulis memakai rumus Excel. Untuk Sprint 20 m dan
    Y-Shaped Test, angka sistem akan **berbeda** (9.1).
 7. **Apakah pelatih teknik boleh membuka halaman kekuatan**, yang memuat resep beban latihan per atlet

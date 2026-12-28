@@ -11,7 +11,7 @@
         <span data-info="Cara membaca">
             <strong>Peta kesiapan:</strong> warna status tiap hari 14 hari terakhir; kotak kosong berarti atlet belum mengisi.<br>
             <strong>Beban dan RPE:</strong> beban 7 hari (lama latihan × RPE) dan RPE rata-rata sesi yang dihadiri.<br>
-            <strong>Arah pemulihan:</strong> dari isian kesiapan hari ini. Ambang masih sementara (uji coba).
+            <strong>Arah pemulihan:</strong> dari isian kesiapan hari ini. Batas masih sementara (uji coba).
         </span>
     </span>
 @endsection

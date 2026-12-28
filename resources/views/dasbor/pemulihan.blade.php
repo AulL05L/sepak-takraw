@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Rekap pemulihan · '.config('app.name'))
+@section('title', 'Pemulihan · '.config('app.name'))
 
 @php
     use App\Http\Controllers\Dashboard\RecoveryController;
@@ -12,8 +12,8 @@
 @endphp
 
 @section('content')
-    <span class="sp-kicker">Pantau &middot; {{ App\Support\Cabor\Cabor::namaAktif() }}</span>
-    <h1 class="sp-judul mt-1">Rekap pemulihan tim</h1>
+    <span class="sp-kicker">Hari ini &middot; {{ App\Support\Cabor\Cabor::namaAktif() }}</span>
+    <h1 class="sp-judul mt-1">Pemulihan tim</h1>
     <p class="sp-bantuan">
         Arah pemulihan tiap atlet dihitung dari isian pagi, nadi istirahat, dan beban latihan.
         <a href="{{ route('dasar-ilmiah') }}">Dasar ilmiahnya</a>.
@@ -21,6 +21,7 @@
     <p class="sp-konteks" data-bantuan-tetap>{{ $tgl($hariIni, 'l, j F Y') }}, {{ $terisi }} dari {{ $jumlahAtlet }} atlet sudah mengisi</p>
 
     @include('periodisasi._strip')
+    @include('readiness._catatan-teknik')
 
     <section class="sp-rekap-arah mt-6" aria-label="Sebaran arah hari ini">
         @foreach (RecoveryController::URUTAN_ARAH as $k)

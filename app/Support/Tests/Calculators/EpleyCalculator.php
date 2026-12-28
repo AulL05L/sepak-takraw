@@ -23,7 +23,7 @@ namespace App\Support\Tests\Calculators;
  */
 class EpleyCalculator implements Calculator
 {
-    private const KONSTANTA = 0.0333;
+    public const KONSTANTA = 0.0333;
 
     public function compute(array $inputs, ?float $bodyWeightKg): array
     {

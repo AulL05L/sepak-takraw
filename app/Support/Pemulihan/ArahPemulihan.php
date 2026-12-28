@@ -94,7 +94,7 @@ final class ArahPemulihan
         'beban' => 'Pengaturan beban',
         'tidur' => 'Tidur',
         'otot' => 'Pemulihan otot',
-        'modalitas' => 'Modalitas pemulihan',
+        'modalitas' => 'Cara pemulihan',
         'nutrisi' => 'Nutrisi dan cairan',
         'mental' => 'Kondisi mental',
     ];
@@ -171,7 +171,7 @@ final class ArahPemulihan
         if (($s['acwr'] ?? null) !== null && $s['acwr'] > self::ambangDari($s, 'ACWR_TINGGI')) {
             $saran[] = self::saran('beban', 2, 'Beban naik cepat',
                 'Beban minggu ini jauh di atas rata-rata empat minggu terakhir. Ini pengingat, bukan ramalan cedera: tanyakan kondisi atlet, tahan beban minggu depan, lalu naikkan bertahap dan sisipkan satu hari ringan (RPE 3 ke bawah).',
-                'Rasio beban akut dan kronis (ACWR) '.self::angka($s['acwr'], 2).', di atas '.self::angka(self::ambangDari($s, 'ACWR_TINGGI'), 1).'.',
+                'Beban 7 hari '.self::angka($s['acwr'], 2).' kali rata-rata 4 minggu (ACWR), di atas '.self::angka(self::ambangDari($s, 'ACWR_TINGGI'), 1).'.',
                 'Gabbett, 2016; Impellizzeri dkk., 2020');
         }
         if (($s['bebanVsTim'] ?? null) !== null && $s['bebanVsTim'] >= self::ambangDari($s, 'BEBAN_TIM_TINGGI')) {
@@ -182,8 +182,8 @@ final class ArahPemulihan
         }
         if (($s['monotony'] ?? null) !== null && $s['monotony'] > self::ambangDari($s, 'MONOTONY_TINGGI')) {
             $saran[] = self::saran('beban', 1, 'Variasikan beban latihan',
-                'Beban harian terlalu seragam. Buat pola berat dan ringan: paling sedikit dua hari ringan atau istirahat per minggu, sampai monotony turun di bawah '.self::angka(self::ambangDari($s, 'MONOTONY_TINGGI'), 1).'.',
-                'Monotony 7 hari '.self::angka($s['monotony'], 2).', di atas '.self::angka(self::ambangDari($s, 'MONOTONY_TINGGI'), 1).'.',
+                'Beban harian terlalu seragam. Buat pola berat dan ringan: paling sedikit dua hari ringan atau istirahat per minggu, sampai angka keseragaman turun di bawah '.self::angka(self::ambangDari($s, 'MONOTONY_TINGGI'), 1).'.',
+                'Keseragaman beban 7 hari (monotony) '.self::angka($s['monotony'], 2).', di atas '.self::angka(self::ambangDari($s, 'MONOTONY_TINGGI'), 1).'.',
                 'Foster, 1998');
         }
 
@@ -207,7 +207,7 @@ final class ArahPemulihan
         $otot = $rendah('otot');
         if ($otot !== []) {
             $saran[] = self::saran('otot', 1, 'Pemulihan otot',
-                'Foam roller 30 sampai 60 detik per kelompok otot dan peregangan ringan. Hindari beban berat pada otot yang nyeri. Pilihan modalitas ada di saran Modalitas pemulihan.',
+                'Foam roller 30 sampai 60 detik per kelompok otot dan peregangan ringan. Hindari beban berat pada otot yang nyeri. Pilihan lain ada di saran Cara pemulihan.',
                 $alasanJawaban($otot).'.',
                 'Dupuy dkk., 2018; Machado dkk., 2016');
         }

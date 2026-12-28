@@ -18,7 +18,7 @@
         <h2 id="{{ $id }}" class="sp-arah-judul">{{ $judul ?? 'Arah pemulihan hari ini' }}</h2>
         <p class="sp-bantuan">
             Dibuat otomatis dari isian pagi, nadi istirahat, dan beban latihan, mengikuti konsensus pemulihan olahraga (Kellmann dkk., 2018).
-            Ambangnya masih sementara untuk uji coba.
+            Batasnya masih sementara untuk uji coba.
             <a href="{{ route('dasar-ilmiah') }}">Lihat dasar ilmiahnya</a>.
         </p>
         <span class="sp-arah-label">{{ $simbolArah[$arah['arah']] }} {{ $arah['label'] }}</span>

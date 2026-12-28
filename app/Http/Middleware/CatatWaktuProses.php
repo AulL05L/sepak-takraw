@@ -12,6 +12,8 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * - Formulir (POST/PUT): dari saat halaman formulir dibuka (waktu_mulai, diisi
  *   skrip data-catat-waktu) sampai tersimpan tanpa galat.
+ *   Satu kiriman yang memuat banyak atlet (isi tes model tabel) menitipkan
+ *   catat_waktu_bagi di atribut request, supaya yang tercatat tetap per atlet.
  * - Laporan (GET): lama server menyusun laporan.
  *
  * Gagal mencatat tidak boleh menggagalkan pekerjaan pengguna.
@@ -33,7 +35,9 @@ class CatatWaktuProses
             } elseif ($response->isRedirection() && ! session()->has('errors')) {
                 $mulai = (int) $request->input('waktu_mulai');
                 $detik = $mulai > 0 ? (now()->getTimestampMs() - $mulai) / 1000 : null;
-                $durasi = $detik !== null && $detik > 0 && $detik < self::MAKS_DETIK ? $detik : null;
+                $durasi = $detik !== null && $detik > 0 && $detik < self::MAKS_DETIK
+                    ? $detik / max(1, (int) $request->attributes->get('catat_waktu_bagi', 1))
+                    : null;
             }
 
             if ($durasi !== null) {

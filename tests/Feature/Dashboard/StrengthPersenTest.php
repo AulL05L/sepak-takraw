@@ -53,18 +53,18 @@ class StrengthPersenTest extends TestCase
         return User::factory()->role($peran)->create();
     }
 
-    public function test_tanpa_target_formulir_terbuka_dan_menyebut_belum_ada_target(): void
+    public function test_tanpa_target_formulir_terlipat_tetapi_menyebut_belum_ada_target(): void
     {
         $this->hasil('A01', 'L', 80);
 
         $this->actingAs($this->pelatih())->get('/dasbor/kekuatan?tampilkan=persen')->assertOk()
             ->assertSee('Atur target 1RM (kg) · belum ada target');
 
-        // Tanpa target, formulirnya terbuka sejak awal di tab 1RM.
+        // Dilipat supaya tidak menghabiskan separuh halaman; judul lipatannya sudah memberi tahu.
         $isi = $this->actingAs($this->pelatih())->get('/dasbor/kekuatan')->getContent();
         preg_match('/<details[^>]*id="atur-target"[^>]*>/', $isi, $m);
         $this->assertNotEmpty($m, 'Formulir target tidak ditemukan.');
-        $this->assertStringContainsString(' open', $m[0]);
+        $this->assertStringNotContainsString(' open', $m[0]);
     }
 
     public function test_persen_dan_warna_1rm_dibaca_di_ringkasan_tim(): void

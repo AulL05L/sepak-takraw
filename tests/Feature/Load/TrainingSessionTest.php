@@ -441,13 +441,13 @@ class TrainingSessionTest extends TestCase
          */
         $atlet->assertDontSee('>Hadir <span', false);
         $atlet->assertDontSee('Intensitas (RPE) rata-rata');
-        // Dua kolom tambahan hanya tentang dirinya sendiri: kehadiran dan RPE miliknya.
+        // Tiga kolom supaya muat di ponsel; RPE dan kehadiran hanya miliknya.
         $this->assertSame(
-            5,
+            3,
             substr_count(preg_split('/<tbody/', $atlet->getContent())[0], '<th scope="col">'),
-            'Daftar sesi untuk atlet: tanggal, jenis, durasi, kehadiranmu, RPE kamu.',
+            'Daftar sesi untuk atlet: latihan, RPE kamu, hadir.',
         );
-        $atlet->assertSee('Kehadiranmu')->assertSee('RPE kamu');
+        $atlet->assertSee('<th scope="col">Hadir</th>', false)->assertSee('RPE kamu');
 
         // Pelatih tetap melihat keduanya.
         $pelatih = $this->actingAs(User::factory()->role(Role::PelatihFisik)->create())->get('/latihan')->assertOk();

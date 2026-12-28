@@ -7,9 +7,10 @@ use Illuminate\Database\Seeder;
 
 /**
  * Benchmark klien untuk sepuluh item tes, dibaca dari Excel klien (21 Nov 2026,
- * docs/temuan-excel-klien.md). Putra dan putri diisi angka yang sama (D-28)
- * karena Excel hanya punya satu angka per item; T Test sudah terpisah 10 dan 11
- * dari TestItemSeeder (K-3) dan tidak disentuh.
+ * docs/temuan-excel-klien.md). Putra dan putri punya angka sendiri-sendiri:
+ * kolom Benchmark di Excel berbeda pada baris atlet putri. (Sampai 26 Desember
+ * 2026 keduanya diisi angka putra karena salah baca, D-28.) T Test sudah
+ * terpisah 10 dan 11 dari TestItemSeeder (K-3) dan tidak disentuh.
  *
  * 1 Leg Balance: Excel menulis 1 (menit), sistem menyimpan detik, jadi 60.
  * Tujuh item 1RM sengaja tidak ada: Excel tidak memuat acuannya, dan angka
@@ -26,34 +27,34 @@ use Illuminate\Database\Seeder;
 class TestItemBenchmarkSeeder extends Seeder
 {
     /**
-     * Nama item => benchmark putra dan putri.
+     * Nama item => benchmark [putra, putri].
      *
-     * @var array<string, float>
+     * @var array<string, array{float, float}>
      */
     private const BENCHMARK = [
-        'Sit and reach' => 28.0,
-        '1 Leg Balance' => 60.0,
-        'Vertical jump' => 70.0,
-        'Sprint 20 m' => 2.8,
-        'Push up 1 menit' => 60.0,
-        'Sit up 2 menit' => 105.0,
-        '1 Leg Squat 1 menit' => 30.0,
-        'RAST 6 × 35 m' => 700.0,
-        'Bleep test' => 55.0,
-        'Y-Shaped Test' => 2.0,
+        'Sit and reach' => [28.0, 30.0],
+        '1 Leg Balance' => [60.0, 60.0],
+        'Vertical jump' => [70.0, 60.0],
+        'Sprint 20 m' => [2.8, 3.0],
+        'Push up 1 menit' => [60.0, 50.0],
+        'Sit up 2 menit' => [105.0, 105.0],
+        '1 Leg Squat 1 menit' => [30.0, 28.0],
+        'RAST 6 × 35 m' => [700.0, 500.0],
+        'Bleep test' => [55.0, 50.0],
+        'Y-Shaped Test' => [2.0, 2.0],
     ];
 
     public function run(): void
     {
-        foreach (self::BENCHMARK as $nama => $nilai) {
+        foreach (self::BENCHMARK as $nama => [$putra, $putri]) {
             $item = TestItem::query()->where('name', $nama)->first();
 
             if ($item === null) {
                 continue;
             }
 
-            $item->target_l ??= $nilai;
-            $item->target_p ??= $nilai;
+            $item->target_l ??= $putra;
+            $item->target_p ??= $putri;
             $item->save();
         }
     }

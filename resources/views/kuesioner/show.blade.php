@@ -15,7 +15,7 @@
 @section('content')
     <div class="flex flex-wrap items-start gap-4">
         <div class="min-w-0">
-            <span class="sp-kicker">Readiness</span>
+            <span class="sp-kicker">Kesiapan</span>
             <h1 class="sp-judul mt-1">
                 Kuesioner v{{ $questionnaire->version }}
                 <span class="{{ $lencana }} align-middle">{{ $status->label() }}</span>
@@ -32,9 +32,9 @@
 
     @if ($status->value === 'draft' && $questionnaire->version > 1)
         <div class="sp-pesan sp-pesan-ingat mt-6 max-w-2xl">
-            <p class="font-bold">Menerbitkan versi ini membuat baseline dihitung dari nol</p>
+            <p class="font-bold">Menerbitkan versi ini membuat kebiasaan atlet dihitung dari nol</p>
             <p class="mt-1 text-redup">
-                Baseline tiap atlet terikat pada versi kuesioner, karena skor dari daftar pertanyaan yang
+                Data kebiasaan (baseline) tiap atlet terikat pada versi kuesioner, karena skor dari daftar pertanyaan yang
                 berbeda bukan besaran yang sama. Setelah versi ini terbit, status warna tidak tersedia
                 sampai terkumpul 14 entri baru, sekitar dua minggu.
             </p>

@@ -12,7 +12,7 @@
  * badminton, karate, taekwondo, panahan, dan pencak silat; gulat menyusul 21
  * Desember 2026, tarung derajat dan wushu 23 Desember 2026. Cabor lain menyusul
  * setelah pelatihnya mengirim data: cukup ditambahkan di sini. Sepak takraw
- * tetap ada karena seluruh data demo memakainya.
+ * adalah cabor awal sistem ini, bukan cabor contoh.
  */
 return [
     'sepak_takraw' => [

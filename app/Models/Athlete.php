@@ -82,8 +82,8 @@ class Athlete extends Model
     /**
      * CB-7: persetujuan wali wajib hanya bila usia di bawah 18 tahun.
      *
-     * Tanggal lahir yang belum diketahui menghasilkan false. Dua belas baris
-     * Excel klien belum punya tanggal lahir; statusnya ditanyakan ke klien
+     * Tanggal lahir yang belum diketahui menghasilkan false. Delapan atlet
+     * di Excel klien belum punya tanggal lahir; statusnya ditanyakan ke klien
      * (butir 3 pada daftar konfirmasi di docs/temuan-excel-klien.md).
      */
     public function requiresGuardianConsent(): bool

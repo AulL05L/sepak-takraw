@@ -6,6 +6,7 @@ use App\Models\Athlete;
 use App\Models\TestSession;
 use App\Models\User;
 use App\Support\Cabor\Cabor;
+use App\Support\Tests\SesiTes;
 use Illuminate\Http\Request;
 
 /**
@@ -94,7 +95,7 @@ final class KonteksSesi
         foreach ($sesi as $n => $s) {
             $tersedia[] = [
                 'id' => (int) $s->id,
-                'label' => $s->label.' · '.$s->test_date->translatedFormat('j M Y'),
+                'label' => SesiTes::lengkap($s),
                 'nomor' => $n + 1,
             ];
         }

@@ -37,12 +37,12 @@ class EfektivitasController extends Controller
             ];
         }
 
-        return view('efektivitas', ['baris' => $baris, 'boleh' => $request->user()->role->managesAthletes()]);
+        return view('efektivitas', ['baris' => $baris, 'boleh' => $request->user()->bolehAturSistem()]);
     }
 
     public function update(Request $request): RedirectResponse
     {
-        abort_unless($request->user()->role->managesAthletes(), 403);
+        abort_unless($request->user()->bolehAturSistem(), 403);
 
         $data = $request->validate(['manual' => ['required', 'array'], 'manual.*' => ['required', 'numeric', 'between:1,36000']]);
         foreach (array_keys(ProcessTiming::JENIS) as $k) {

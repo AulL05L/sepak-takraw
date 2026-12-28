@@ -27,8 +27,8 @@
 @endphp
 
 @section('content')
-    <span class="sp-kicker">Dasbor tim &middot; {{ App\Support\Cabor\Cabor::namaAktif() }}</span>
-    <h1 class="sp-judul mt-1">Kekuatan</h1>
+    <span class="sp-kicker">Tes fisik &middot; {{ App\Support\Cabor\Cabor::namaAktif() }}</span>
+    <h1 class="sp-judul mt-1">Kekuatan (1RM)</h1>
     <p class="sp-bantuan sp-bantuan-lebar">
         @if ($tampilkan === 'relatif')
             Siapa yang kuat untuk berat badannya. Kekuatan relatif = 1RM ÷ berat badan, supaya atlet berbeda
@@ -39,19 +39,17 @@
     </p>
 
     {{-- D-27. Di atas tabel dan tetap ada: ringkasnya terlihat, rinciannya dibuka bila perlu. --}}
-    <details class="sp-catatan-kuning mt-4" role="note" data-keterangan="satu-rm-turunan">
+    <details class="sp-catatan-kuning mt-4" role="note" data-keterangan="satu-rm-perkiraan">
         <summary>
             <span aria-hidden="true">ⓘ</span>
-            <strong>Angka 1RM dari data historis belum tentu hasil pengukuran.</strong>
-            Sebagian besar adalah perhitungan; angka estimasi ditandai ≈.
+            <strong>Angka 1RM adalah perkiraan, bukan beban maksimal yang dicoba langsung.</strong>
+            Angka perkiraan ditandai ≈.
             <span class="sp-catatan-kuning-buka">Selengkapnya</span>
         </summary>
         <p>
-            Di berkas Excel klien, hanya satu atlet yang tercatat dengan beban dan repetisi sendiri. Baris atlet lain
-            yang sudah diperiksa berisi angka atlet itu dikali 0,95, lalu 0,90, 0,85, dan seterusnya sampai 0,60.
-            Sampai klien menjelaskan, angka 1RM selain milik atlet tersebut diperlakukan sebagai turunan persentase,
-            bukan pengukuran. Semua 1RM di sini dihitung dengan rumus Epley dari beban dan repetisi, jadi tiap angka
-            ditandai ≈. Peringkat di bawah hanya sekuat data yang dimuat.
+            Atlet mengangkat beban beberapa kali, lalu 1RM dihitung dengan rumus Epley dari beban dan repetisi itu.
+            Makin banyak repetisinya, makin longgar perkiraannya. Bandingkan atlet pada sesi tes yang sama, dan pakai
+            angkanya sebagai patokan latihan, bukan sebagai rekor angkatan.
         </p>
     </details>
 
@@ -122,8 +120,8 @@
             tim bersama item tes lain, begitu targetnya diisi.
         --}}
         @if ($kolom !== [] && $beban !== [])
-            <details class="sp-rincian sp-analisis-tambahan mt-8" @if ($tampilkan === 'relatif') open @endif>
-                <summary>Analisis tambahan (tidak ada di Excel)</summary>
+            <details class="sp-lipat sp-analisis-tambahan mt-4" @if ($tampilkan === 'relatif') open @endif>
+                <summary><h2>Analisis tambahan (tidak ada di Excel)</h2></summary>
                 @if ($tampilkan === 'relatif')
                     <p class="sp-bantuan">Sedang menampilkan kekuatan relatif. Kembali ke tab 1RM atau Kalkulator beban di atas.</p>
                 @else

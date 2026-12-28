@@ -1,4 +1,7 @@
-@php use App\Support\Biomotor\Sparkline; @endphp
+@php
+    use App\Support\Biomotor\Sparkline;
+    use App\Support\Tests\SesiTes;
+@endphp
 {{--
     Profil kondisi fisik: tinggi, berat, BMI, kategori, dan tren berat badan.
 
@@ -12,7 +15,7 @@
 
     <h2 class="sp-kepala-bagian mt-8">Profil kondisi fisik</h2>
     <p class="sp-bantuan">
-        Diukur pada {{ $t['label'] }}, {{ $tgl($t['tanggal'], 'j F Y') }}.
+        Diukur pada {{ $t['label'] }}{{ $t['perkiraan'] ? '' : ', '.$tgl($t['tanggal'], 'j F Y') }}.
         Angka ini milik sesi tes, bukan ukuran pagi hari ini.
     </p>
 
@@ -36,7 +39,7 @@
         <div class="sp-kartu-ukuran" data-kategori="{{ strtolower($t['kategori']) }}">
             <span class="sp-ikhtisar-angka sp-kategori-bmi">{{ ucfirst(strtolower($t['kategori'])) }}</span>
             <span class="sp-ikhtisar-label">Kategori BMI</span>
-            <span class="sp-ikhtisar-ket">ambang sama dengan layar antropometri</span>
+            <span class="sp-ikhtisar-ket">batas sama dengan layar pengukuran tubuh</span>
         </div>
     </div>
 
@@ -44,7 +47,7 @@
         @php
             $ringkasBerat = 'Berat badan per sesi tes. '
                 .implode('; ', array_map(
-                    fn (array $b) => $tgl($b['tanggal'], 'j M Y').': '.$f($b['berat'], 1).' kg',
+                    fn (array $b) => SesiTes::sebut($b).': '.$f($b['berat'], 1).' kg',
                     $antropometri['tren'],
                 )).'.';
         @endphp
@@ -80,7 +83,7 @@
             <dl>
                 @foreach ($antropometri['tren'] as $b)
                     <div>
-                        <dt>{{ $tgl($b['tanggal'], 'j M Y') }}</dt>
+                        <dt>{{ SesiTes::sebut($b) }}</dt>
                         <dd>
                             {{ $f($b['berat'], 1) }} kg &middot; {{ $b['tinggi'] }} cm &middot;
                             BMI {{ $f($b['bmi'], 2) }} ({{ strtolower($b['kategori']) }})

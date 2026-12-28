@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Kuesioner readiness · '.config('app.name'))
+@section('title', 'Kuesioner kesiapan · '.config('app.name'))
 
 @php
     $lencana = [
@@ -72,30 +72,30 @@
     </section>
 
     <details class="sp-penjelasan mt-6">
-    <summary>Cara menghitung skor dan ambang warna</summary>
+    <summary>Cara menghitung skor dan batas warna</summary>
     <div class="sp-grid-dua">
         <section class="sp-kartu-ringkas" aria-labelledby="judul-cara-skor">
             <span id="judul-cara-skor" class="sp-kartu-ringkas-label">Cara menghitung skor</span>
             <p class="sp-kartu-ringkas-teks">
                 Rata-rata semua jawaban, setelah pertanyaan yang "semakin tinggi lebih buruk" dibalik arahnya.
                 Lalu dibandingkan dengan kebiasaan atlet itu sendiri ({{ $aturan['jendela'] }} hari terakhir,
-                minimal {{ $aturan['minimal'] }} isian) sebagai z-score.
+                minimal {{ $aturan['minimal'] }} isian) sebagai z-skor.
             </p>
             <p class="sp-kartu-ringkas-sub">Skor ini yang muncul di halaman Hari ini.</p>
         </section>
 
         <section class="sp-kartu-ringkas" aria-labelledby="judul-ambang">
-            <span id="judul-ambang" class="sp-kartu-ringkas-label">Ambang warna{{ $aturan['berujukan'] ? '' : ' (sementara)' }}</span>
+            <span id="judul-ambang" class="sp-kartu-ringkas-label">Batas warna{{ $aturan['berujukan'] ? '' : ' (sementara)' }}</span>
             <p class="sp-kartu-ringkas-teks">
                 <span class="sp-teks-merah">◆ Merah</span>: z ≤ {{ $f1($aturan['z_merah']) }} &middot;
                 <span class="sp-teks-kuning">▲ Kuning</span>: z ≤ {{ $f1($aturan['z_kuning']) }} &middot;
                 <span class="sp-teks-hijau">● Hijau</span>: di atasnya.
-                Status akhir adalah yang terburuk dari z-score, jawaban paling buruk (nilai terburuk skala = merah,
+                Status akhir adalah yang terburuk dari z-skor, jawaban paling buruk (nilai terburuk skala = merah,
                 satu di atasnya = kuning), dan keluhan fisik.
             </p>
             <p class="sp-kartu-ringkas-sub">
-                {{ $aturan['berujukan'] ? 'Sudah berujukan.' : 'Ambang masih contoh untuk uji coba (demo).' }}
-                Atlet dengan isian kurang dari {{ $aturan['minimal'] }} berstatus "Belum ada baseline".
+                {{ $aturan['berujukan'] ? 'Sudah berujukan.' : 'Batas masih contoh untuk uji coba (demo).' }}
+                Atlet dengan isian kurang dari {{ $aturan['minimal'] }} berstatus "Belum ada data awal".
             </p>
         </section>
     </div>

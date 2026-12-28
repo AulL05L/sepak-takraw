@@ -114,6 +114,7 @@
     </section>
 
     @include('readiness._ambang-sementara')
+    @include('readiness._catatan-teknik')
 
     {{-- Lima hitungan: angka berwarna, label dan simbol selalu tertulis. Kartu yang tidak nol membawa ke kelompoknya. --}}
     <ul class="sp-hitung-hari mt-4" aria-label="Jumlah atlet per status">
@@ -122,7 +123,7 @@
             'kuning' => ['Kuning', 'Pantau'],
             'hijau' => ['Hijau', 'Normal'],
             'belum_isi' => ['Belum mengisi', 'Perlu diingatkan'],
-            'belum_ada_baseline' => ['Belum ada baseline', 'Atlet baru, data awal belum cukup'],
+            'belum_ada_baseline' => ['Belum ada data awal', 'Atlet baru, data awal belum cukup'],
         ] as $status => [$judul, $keterangan])
             <li class="sp-hitung-hari-kartu" data-tingkat="{{ $status }}">
                 @if ($total[$status] > 0)
@@ -207,7 +208,7 @@
         --}}
         @foreach ([
             'belum_isi' => ['Belum mengisi', 'belum-mengisi', true],
-            'belum_ada_baseline' => ['Belum ada baseline', 'belum-ada-baseline', true],
+            'belum_ada_baseline' => ['Belum ada data awal', 'belum-ada-baseline', true],
             'hijau' => ['Hijau', 'hijau', false],
         ] as $status => [$judul, $jangkar, $terbuka])
             @php $anggota = $kelompok($status); @endphp
@@ -245,7 +246,7 @@
                     <strong>di bawah</strong> (beban rendah) rata-rata tim yang ditampilkan.
                     {{ $total['semua'] - $bebanMenonjol->count() }} atlet lain masih dalam rentang wajar.
                     Rata-rata tim {{ $angka($rataBeban) }} AU (garis putih pada bar); AU = satuan beban latihan
-                    (durasi × RPE). Ambang {{ $ambangBeban }}% sementara untuk uji coba (demo).
+                    (durasi × RPE). Batas {{ $ambangBeban }}% sementara untuk uji coba (demo).
                 </p>
 
                 <ul class="sp-kartu-perhatian-grid">

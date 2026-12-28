@@ -3,14 +3,20 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreTestSessionRequest;
+use App\Models\Athlete;
 use App\Models\AuditLog;
 use App\Models\TestSession;
+use App\Models\User;
 use App\Support\Cabor\Cabor;
 use App\Support\Tests\Items\AnthropometricItem;
 use App\Support\Tests\Items\ItemButirTes;
 use App\Support\Tests\Items\TestResultItem;
+use App\Support\Tests\SesiTes;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Sesi tes: satu kejadian pengukuran bagi skuad. Pelatih fisik membuat dan
@@ -40,17 +46,18 @@ class TestSessionController extends Controller
             ->orderByDesc('id')
             ->paginate(20);
 
+        $aktif = Cabor::terapkan(Athlete::query())->where('is_active', true)->pluck('id')->all();
+
         // Satu kolom hitungan per butir, masing-masing satu kueri untuk halaman ini.
         $ids = $sesi->pluck('id')->all();
         $kolom = array_map(fn (string $item) => [
             'judul' => $item::label(),
-            'jumlah' => $item::countsFor($ids),
+            'jumlah' => $item::countsFor($ids, $aktif),
         ], self::BUTIR);
 
         // Kelengkapan per sesi: atlet AKTIF yang punya pengukuran tubuh DAN
         // minimal satu hasil tes di sesi itu. Dua query untuk satu halaman.
-        $aktif = Cabor::terapkan(\App\Models\Athlete::query())->where('is_active', true)->pluck('id')->all();
-        $punya = fn (string $tabel) => \Illuminate\Support\Facades\DB::table($tabel)
+        $punya = fn (string $tabel) => DB::table($tabel)
             ->whereIn('test_session_id', $ids)
             ->whereIn('athlete_id', $aktif)
             ->distinct()
@@ -65,8 +72,10 @@ class TestSessionController extends Controller
         }
 
         // Perkiraan tes berikutnya: tanggal terakhir + rerata jarak antar sesi.
-        // Hanya perkiraan; aplikasi belum punya jadwal tes.
-        $tanggal = $sesiCabor()->orderBy('test_date')->pluck('test_date');
+        // Hanya perkiraan; aplikasi belum punya jadwal tes. Sesi yang tanggalnya
+        // sendiri masih perkiraan tidak ikut: hasilnya tebakan di atas tebakan.
+        $tanggal = $sesiCabor()->orderBy('test_date')->get(['label', 'test_date'])
+            ->reject(fn (TestSession $s) => $s->tanggal_perkiraan)->pluck('test_date')->values();
         $jarakHari = null;
         if ($tanggal->count() >= 2) {
             $jarakHari = (int) round($tanggal->first()->diffInDays($tanggal->last()) / ($tanggal->count() - 1));
@@ -86,9 +95,9 @@ class TestSessionController extends Controller
      * Sesi tes yang boleh dilihat: atlet hanya sesi cabornya, staf hanya cabor
      * aktif (pelatih: cabor akunnya, Pengelola: pilihan di sidebar).
      *
-     * @return \Illuminate\Database\Eloquent\Builder<TestSession>
+     * @return Builder<TestSession>
      */
-    public static function sesiTerlihat(\App\Models\User $pengguna): \Illuminate\Database\Eloquent\Builder
+    public static function sesiTerlihat(User $pengguna): Builder
     {
         if ($pengguna->role->isAtlet()) {
             return TestSession::query()->where('sport', $pengguna->athlete?->sport);
@@ -132,7 +141,7 @@ class TestSessionController extends Controller
         // Satu entri per butir tes; layar sesi tidak menyebut butir mana pun.
         // Tiap butir jadi satu tab, supaya layar tidak memanjang ke bawah.
         $butir = array_map(fn (string $item) => [
-            'kunci' => \Illuminate\Support\Str::slug(trim(preg_replace('/\(.*\)/', '', $item::label()))),
+            'kunci' => Str::slug(trim(preg_replace('/\(.*\)/', '', $item::label()))),
             'nama' => trim(preg_replace('/\(.*\)/', '', $item::label())),
             'partial' => $item::partial(),
             'data' => $item::data($tes, $pengguna),
@@ -155,7 +164,13 @@ class TestSessionController extends Controller
     {
         $this->authorize('update', $tes);
 
-        $tes->update($request->validated());
+        $data = $request->validated();
+        // Nama boleh diganti tanpa mengubah status tanggalnya; begitu tanggalnya
+        // diganti, ia dianggap tanggal asli dan mulai ditampilkan.
+        if ($tes->tanggal_perkiraan && $data['test_date'] === $tes->test_date->toDateString()) {
+            $data['label'] .= SesiTes::TANDA;
+        }
+        $tes->update($data);
 
         AuditLog::record($request->user(), 'tes.sesi_diubah', $tes, [
             'test_date' => $tes->test_date->toDateString(),

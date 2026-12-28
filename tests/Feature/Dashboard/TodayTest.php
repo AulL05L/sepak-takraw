@@ -106,7 +106,7 @@ class TodayTest extends TestCase
 
         // Teks harus ada di dalam baris atletnya, bukan di kartu ringkasan yang selalu memuatnya.
         $this->assertMatchesRegularExpression(
-            '/<li[^>]*data-status="belum_ada_baseline".*?A07.*?Belum ada baseline.*?<\/li>/s',
+            '/<li[^>]*data-status="belum_ada_baseline".*?A07.*?Belum ada data awal.*?<\/li>/s',
             $respons->getContent()
         );
         $respons->assertDontSee('data-status="hijau"', false);
@@ -123,9 +123,9 @@ class TodayTest extends TestCase
 
         $html = $respons->getContent();
         $this->assertMatchesRegularExpression('/<li[^>]*data-status="belum_isi".*?A01.*?Belum mengisi.*?<\/li>/s', $html);
-        $this->assertMatchesRegularExpression('/<li[^>]*data-status="belum_ada_baseline".*?A02.*?Belum ada baseline.*?<\/li>/s', $html);
+        $this->assertMatchesRegularExpression('/<li[^>]*data-status="belum_ada_baseline".*?A02.*?Belum ada data awal.*?<\/li>/s', $html);
         $this->assertSame(
-            ['A01' => 'Belum mengisi', 'A02' => 'Belum ada baseline'],
+            ['A01' => 'Belum mengisi', 'A02' => 'Belum ada data awal'],
             collect($respons->viewData('baris'))->pluck('label', 'kode')->sortKeys()->all()
         );
     }
@@ -302,11 +302,11 @@ class TodayTest extends TestCase
         $this->seed(ReadinessSettingsSeeder::class);
         Setting::flushMemo();
 
-        $this->buka(Role::PelatihFisik)->assertOk()->assertSee('Ambang warna masih sementara');
+        $this->buka(Role::PelatihFisik)->assertOk()->assertSee('Batas warna masih uji coba');
 
         Setting::put('readiness.ambang_berujukan', true);
 
-        $this->buka(Role::PelatihFisik)->assertOk()->assertDontSee('Ambang warna masih sementara');
+        $this->buka(Role::PelatihFisik)->assertOk()->assertDontSee('Batas warna masih uji coba');
     }
 
     public function test_hero_menghitung_yang_sudah_mengisi_dan_tombol_ingatkan(): void

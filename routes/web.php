@@ -29,6 +29,7 @@ use App\Http\Controllers\RecoveryDecisionController;
 use App\Http\Controllers\TestResultController;
 use App\Http\Controllers\TestSessionController;
 use App\Http\Controllers\TestSessionReportController;
+use App\Http\Controllers\TestTableController;
 use App\Http\Controllers\TrainingSessionController;
 use Illuminate\Support\Facades\Route;
 
@@ -91,13 +92,13 @@ Route::middleware(['auth', 'peran.aktif'])->group(function () {
         Route::post('/dasbor/pemulihan/keputusan/{athlete}', [RecoveryDecisionController::class, 'store'])->name('pemulihan.keputusan');
 
         // Dasbor Biomotor: rerata tim per item tes dan trennya, tanpa peringkat dan skor gabungan.
-        Route::get('/dasbor/biomotor', BiomotorController::class)->name('dasbor.biomotor')->middleware('satu.cabor:dasbor_Biomotor');
+        Route::get('/dasbor/biomotor', BiomotorController::class)->name('dasbor.biomotor')->middleware('satu.cabor:perkembangan_tim');
 
         // Ringkasan tim: heatmap %Performance terhadap benchmark, satu baris per atlet.
-        Route::get('/dasbor/ringkasan-tim', TeamSummaryController::class)->name('dasbor.ringkasan-tim')->middleware('satu.cabor:ringkasan_tim');
+        Route::get('/dasbor/ringkasan-tim', TeamSummaryController::class)->name('dasbor.ringkasan-tim')->middleware('satu.cabor:nilai_per_atlet');
 
         // Kekuatan: peringkat kekuatan relatif dan beban latihan menurut %1RM.
-        Route::get('/dasbor/kekuatan', StrengthController::class)->name('dasbor.kekuatan')->middleware('satu.cabor:dasbor_Kekuatan');
+        Route::get('/dasbor/kekuatan', StrengthController::class)->name('dasbor.kekuatan')->middleware('satu.cabor:kekuatan_(1RM)');
         Route::put('/dasbor/kekuatan/target', StrengthTargetController::class)->name('dasbor.kekuatan.target');
 
         // Ringkasan manajemen: agregat skuad, tanpa data per atlet (CB-4).
@@ -179,6 +180,10 @@ Route::middleware(['auth', 'peran.aktif'])->group(function () {
         Route::get('/tes/{tes}/antropometri/{antropometri}', [AnthropometricController::class, 'show'])->name('tes.antropometri.show');
         Route::get('/tes/{tes}/antropometri/{antropometri}/edit', [AnthropometricController::class, 'edit'])->name('tes.antropometri.edit');
         Route::put('/tes/{tes}/antropometri/{antropometri}', [AnthropometricController::class, 'update'])->name('tes.antropometri.update');
+
+        // Isi hasil tes semua atlet sekaligus, model tabel Excel.
+        Route::get('/tes/{tes}/isi-tabel', [TestTableController::class, 'show'])->name('tes.tabel.show');
+        Route::post('/tes/{tes}/isi-tabel', [TestTableController::class, 'store'])->name('tes.tabel.store')->middleware('catat.waktu:isi_hasil_tes');
 
         // Hasil tes fisik per atlet pada satu sesi tes (P3).
         Route::get('/tes/{tes}/atlet/{athlete}', [TestResultController::class, 'show'])->name('tes.hasil.show');

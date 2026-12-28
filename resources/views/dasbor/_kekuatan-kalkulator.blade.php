@@ -19,7 +19,8 @@
 
         return $jadi > $asli ? 'naik' : ($jadi < $asli ? 'turun' : 'tepat');
     };
-    $perGender = collect($beban)->groupBy(fn ($b) => $b['atlet']->gender ?? '')
+    [$dites, $belum] = collect($beban)->partition(fn ($b) => $b['sel'][$k['kunci']]['nilai'] !== null);
+    $perGender = $dites->groupBy(fn ($b) => $b['atlet']->gender ?? '')
         ->sortKeysUsing(fn ($a, $b) => array_search($a, ['L', 'P', '']) <=> array_search($b, ['L', 'P', '']));
 
     // Zona intensitas, dipakai untuk kepala kolom dan warna sel (satu hue, makin berat makin pekat).
@@ -39,6 +40,7 @@
     });
     $pekat = fn (float $v, array $st) => $st['maks'] > $st['min'] ? ($v - $st['min']) / ($st['maks'] - $st['min']) : 1;
     $gSorot = $perGender->keys()->first();
+    $namaAtlet = $dites->mapWithKeys(fn ($b) => [$b['atlet']->code => $b['atlet']->label]);
     $sorot = $statistik[$gSorot] ?? null;
 @endphp
 
@@ -81,11 +83,11 @@
         <ul class="sp-sorot-gerakan sp-sorot-kalkulator mt-3">
             <li class="sp-sorot-kartu">
                 <span class="sp-sorot-nama">Tertinggi{{ $perGender->count() > 1 ? ' · '.mb_strtolower($namaGender[$gSorot]) : '' }}</span>
-                <span class="sp-sorot-atas"><span class="sp-sorot-kode">{{ $sorot['teratas'] }}</span>
+                <span class="sp-sorot-atas"><span class="sp-sorot-kode" title="{{ $namaAtlet[$sorot['teratas']] }}">{{ $namaAtlet[$sorot['teratas']] }}</span>
                     <strong>{{ $f($sorot['maks'], 1) }}</strong> <span class="sp-redup">kg</span></span>
             </li>
             <li class="sp-sorot-kartu">
-                <span class="sp-sorot-nama">Rerata 1RM</span>
+                <span class="sp-sorot-nama">Rata-rata 1RM</span>
                 <span class="sp-sorot-atas"><strong>{{ $f($sorot['rerata'], 1) }}</strong> <span class="sp-redup">kg · {{ $sorot['n'] }} atlet</span></span>
                 <span class="sp-sorot-bar" aria-hidden="true"><span style="width: {{ round($sorot['rerata'] / $sorot['maks'] * 100, 1) }}%"></span></span>
             </li>
@@ -93,12 +95,15 @@
                 <li class="sp-sorot-kartu" data-zona="{{ $z }}">
                     <span class="sp-sorot-nama">Zona {{ mb_strtolower($namaZona[$z]) }} · {{ $persenZona->first() }}-{{ $persenZona->last() }}%</span>
                     <span class="sp-sorot-atas"><strong>{{ $f($hitung($sorot['rerata'], $persenZona->last()), 1) }}-{{ $f($hitung($sorot['rerata'], $persenZona->first()), 1) }}</strong>
-                        <span class="sp-redup">kg rerata</span></span>
+                        <span class="sp-redup">kg rata-rata</span></span>
                 </li>
             @endforeach
         </ul>
     @endif
 
+    @if ($dites->isEmpty())
+        <p class="sp-pesan mt-6">Belum ada hasil {{ $k['nama'] }} di sesi ini.</p>
+    @else
     <div class="sp-legenda-skala mt-3" aria-hidden="true">
         <span>ringan</span>
         <span class="sp-legenda-skala-gradien"></span>
@@ -142,11 +147,6 @@
                                     {{ $atlet->position ? ucfirst($atlet->position) : 'posisi kosong' }} · {{ $namaGender[$atlet->gender ?? ''] }}
                                 </span>
                             </th>
-                            @if ($rm === null)
-                                <td class="sp-beban-sel" data-kosong colspan="{{ count($daftarPersen) + 1 }}">
-                                    <span class="sp-beban-nilai">— belum dites pada gerakan ini</span>
-                                </td>
-                            @else
                                 @php
                                     $st = $statistik[$g] ?? null;
                                     $teratas = $st !== null && $st['teratas'] === $atlet->code;
@@ -175,11 +175,13 @@
                                         @endif
                                     </td>
                                 @endforeach
-                            @endif
                         </tr>
                     @endforeach
                 </tbody>
             @endforeach
         </table>
     </div>
+    @endif
+
+    @include('dasbor._kekuatan-belum', ['sebutan' => $k['nama']])
 </section>

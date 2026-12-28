@@ -1,9 +1,9 @@
 @extends('layouts.app')
 
-@section('title', 'Ubah antropometri · '.config('app.name'))
+@section('title', 'Ubah pengukuran tubuh · '.config('app.name'))
 
 @section('content')
-    <span class="sp-kicker">Antropometri &middot; {{ $sesi->label }}</span>
+    <span class="sp-kicker">Pengukuran tubuh &middot; {{ $sesi->label }}</span>
     <h1 class="sp-judul mt-1">Ubah {{ $baris->athlete->label }}</h1>
 
     @if ($errors->antropometri->any())

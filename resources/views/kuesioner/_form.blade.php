@@ -11,7 +11,7 @@
 <div class="sp-kartu">
     <label for="title" class="sp-label-isian">Judul versi</label>
     <input id="title" name="title" type="text" required maxlength="255" class="max-w-md"
-           value="{{ old('title', $questionnaire?->title ?? 'Kuesioner Readiness') }}">
+           value="{{ old('title', $questionnaire?->title ?? 'Kuesioner Kesiapan') }}">
 </div>
 
 @php

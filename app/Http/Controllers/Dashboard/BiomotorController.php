@@ -8,9 +8,11 @@ use App\Models\Athlete;
 use App\Models\TestItem;
 use App\Models\TestResult;
 use App\Support\Benchmark\Persentase;
+use App\Support\Benchmark\PetaTarget;
 use App\Support\Biomotor\Sparkline;
 use App\Support\Cabor\Cabor;
 use App\Support\Tests\PresisiNilai;
+use App\Support\Tests\SesiTes;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -69,8 +71,9 @@ class BiomotorController extends Controller
             ->orderBy('s.id')
             ->get([
                 'r.test_item_id', 'r.side', 'r.value', 'r.athlete_id', 'r.test_session_id',
-                's.test_date', 's.label', 'a.position',
-            ]);
+                's.test_date', 's.label', 'a.position', 'a.gender',
+            ])
+            ->each(SesiTes::rapikan(...));
 
         // Sesi yang punya data atlet aktif, berurutan menurut tanggal.
         $sesi = [];
@@ -79,6 +82,7 @@ class BiomotorController extends Controller
                 'id' => (int) $b->test_session_id,
                 'tanggal' => Carbon::parse($b->test_date),
                 'label' => $b->label,
+                'perkiraan' => $b->perkiraan,
             ];
         }
         $sesi = array_values($sesi);
@@ -94,7 +98,7 @@ class BiomotorController extends Controller
                 continue;
             }
 
-            $kartu[] = $this->kartu($i, $data?->all() ?? [], $sesi, $banding, $gender);
+            $kartu[] = $this->kartu($i, $data?->all() ?? [], $sesi, $banding);
         }
 
         // Kelompok biomotor yang benar-benar ada di tabel, urut seperti tabelnya.
@@ -111,6 +115,7 @@ class BiomotorController extends Controller
 
         return view('dasbor.biomotor', [
             'kartu' => $kartu,
+            'peta' => $this->peta($kartu),
             'ringkas' => $this->ringkas($kartu),
             'status' => $this->ringkasStatus($kartu),
             'posisi' => $posisi,
@@ -137,7 +142,7 @@ class BiomotorController extends Controller
      * @param  list<array{id: int, tanggal: Carbon, label: string}>  $sesi
      * @return array<string, mixed>
      */
-    private function kartu(TestItem $item, array $data, array $sesi, string $banding = 'sebelumnya', ?string $gender = null): array
+    private function kartu(TestItem $item, array $data, array $sesi, string $banding = 'sebelumnya'): array
     {
         $sisi = $item->isBilateral() ? self::SISI_KAKI : [''];
         $desimal = PresisiNilai::desimal($item->unit);
@@ -189,6 +194,7 @@ class BiomotorController extends Controller
             'arah_item' => null,
             'status_item' => null,
             'target' => null,
+            'target_lalu' => null,
             'asimetri' => null,
             'pasang' => array_fill_keys($sisi, 0),
             'posisi' => [],
@@ -212,18 +218,7 @@ class BiomotorController extends Controller
         $kartu['jumlah'] = count(array_unique(array_map(fn ($d) => $d->athlete_id, $nilaiTerakhir)));
         $kartu['posisi'] = $this->perPosisi($nilaiTerakhir, $sisi);
 
-        // Persen dari target (benchmark) untuk rerata tim. Hanya bila targetnya
-        // satu angka untuk seluruh atlet yang tampil: target putra dan putri
-        // yang berbeda tidak bisa dibandingkan dengan satu rerata campuran.
-        $target = $gender !== null
-            ? Persentase::benchmark($item, $gender)
-            : ($item->target_l !== null && (float) $item->target_l === (float) ($item->target_p ?? $item->target_l) ? (float) $item->target_l : null);
-        if ($target !== null) {
-            foreach ($sisi as $k) {
-                $r = $kartu['rerata'][$k];
-                $kartu['target'][$k] = $r === null ? null : Persentase::banding($r, $target, $item->higher_is_better);
-            }
-        }
+        $kartu['target'] = $this->persenTarget($item, $nilaiTerakhir, $sisi);
 
         if ($item->isBilateral() && $kartu['rerata']['kanan'] !== null && $kartu['rerata']['kiri'] !== null) {
             $lebihBesar = max($kartu['rerata']['kanan'], $kartu['rerata']['kiri']);
@@ -242,9 +237,93 @@ class BiomotorController extends Controller
             );
             $kartu['arah_item'] = $this->arahItem($kartu['perubahan']);
             $kartu['status_item'] = $this->statusItem($kartu['perubahan']);
+
+            foreach ($kartu['target'] ?? [] as $k => $kini) {
+                $kartu['target_lalu'][$k] = $this->persenSebelumnya($item, $kini, $kartu['perubahan'][$k]['persen'] ?? null);
+            }
         }
 
         return $kartu;
+    }
+
+    /**
+     * Rata-rata persen tiap atlet terhadap target GENDERNYA sendiri, per sisi.
+     * Dihitung per atlet dulu, sama seperti "Nilai per atlet": satu rata-rata
+     * campuran putra dan putri tidak punya target yang bisa dibandingkan.
+     *
+     * @param  list<object>  $data  baris sesi terakhir
+     * @param  list<string>  $sisi
+     * @return array<string, float|null>|null null bila tidak seorang pun punya target
+     */
+    private function persenTarget(TestItem $item, array $data, array $sisi): ?array
+    {
+        $persen = array_fill_keys($sisi, []);
+        foreach ($data as $d) {
+            $p = Persentase::banding((float) $d->value, Persentase::benchmark($item, $d->gender), $item->higher_is_better);
+            if ($p !== null) {
+                $persen[$d->side][] = $p;
+            }
+        }
+
+        $rerata = array_map(fn (array $v) => $v === [] ? null : array_sum($v) / count($v), $persen);
+
+        return array_filter($rerata, fn ($v) => $v !== null) === [] ? null : $rerata;
+    }
+
+    /**
+     * Posisi tim terhadap target pada sesi pembanding, ditarik mundur dari
+     * perubahan berpasangan yang tertulis di layar. Menghitungnya dari semua
+     * atlet sesi lama bisa menunjukkan arah yang berlawanan dengan statusnya,
+     * hanya karena siapa yang hadir berbeda.
+     */
+    private function persenSebelumnya(TestItem $item, ?float $kini, ?float $perubahan): ?float
+    {
+        if ($kini === null || $perubahan === null || $perubahan <= -100.0) {
+            return null;
+        }
+
+        $faktor = 1 + $perubahan / 100;
+
+        // Item makin kecil makin baik: persennya target / nilai, jadi arahnya terbalik.
+        return $item->higher_is_better ? $kini / $faktor : $kini * $faktor;
+    }
+
+    /**
+     * Isi grafik "Sejauh apa tim dari target": item aktif yang bertarget. Urutan
+     * dan sumbunya dari PetaTarget, sama dengan profil atlet.
+     *
+     * @param  list<array<string, mixed>>  $kartu
+     * @return array{baris: list<array<string, mixed>>, tanpa_target: list<int>, skala: int}
+     */
+    private function peta(array $kartu): array
+    {
+        $baris = [];
+        $tanpa = [];
+
+        foreach ($kartu as $k) {
+            if (! $k['aktif'] || ! $k['ada_data']) {
+                continue;
+            }
+            if ($k['target'] === null) {
+                $tanpa[] = $k['id'];
+
+                continue;
+            }
+
+            $sisi = [];
+            foreach (array_filter($k['target'], fn ($v) => $v !== null) as $s => $kini) {
+                $sisi[$s] = PetaTarget::sisi(
+                    $kini,
+                    $k['target_lalu'][$s] ?? null,
+                    $k['perubahan'][$s]['status'] ?? null,
+                    $k['perubahan'][$s]['persen'] ?? null,
+                );
+            }
+
+            $baris[] = ['id' => $k['id'], 'nama' => $k['nama'], 'sisi' => $sisi];
+        }
+
+        return PetaTarget::susun($baris) + ['tanpa_target' => $tanpa];
     }
 
     /**

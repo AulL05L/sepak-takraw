@@ -4,8 +4,6 @@
 
 @php
     use App\Http\Controllers\AthleteDetailController as Detail;
-    use App\Support\Biomotor\Sparkline;
-    use App\Support\Tests\AlasanHasil;
 
     // Pembulatan hanya terjadi di sini, saat tampil.
     $f = fn (float $v, int $d): string => number_format($v, $d, ',', '.');
@@ -13,6 +11,7 @@
     $tgl = fn ($t, string $format): string => $t->translatedFormat($format);
     $tidakTerdefinisi = 'tidak terdefinisi';
     $namaSisi = ['' => '', 'kanan' => 'Kanan', 'kiri' => 'Kiri'];
+    $simbolTarget = ['hijau' => '✓', 'kuning' => '!', 'merah' => '✕'];
 
     // Pasangan warna dan teks: warna tidak pernah menjadi satu-satunya isyarat.
     $lencana = [
@@ -29,7 +28,7 @@
     $lebar = count($hari) * Detail::BATANG_SLOT;
     $dasar = Detail::PETAK_ATAS + Detail::PETAK_TINGGI;
 
-    $ringkasanReadiness = 'Readiness 14 hari terakhir, '.$tgl($awal, 'j M').' sampai '.$tgl($akhir, 'j M Y').'. '
+    $ringkasanReadiness = 'Kesiapan 14 hari terakhir, '.$tgl($awal, 'j M').' sampai '.$tgl($akhir, 'j M Y').'. '
         .implode('; ', array_map(function (array $h) use ($f, $tgl): string {
             $isi = $h['skor'] === null ? 'belum mengisi' : $h['label'].', skor '.$f($h['skor'], 2);
             if (isset($h['keluhan'])) {
@@ -57,7 +56,7 @@
         {{-- Satu profil: aksi pengelolaan di kepala halaman, data diri di bawah. --}}
         <div class="ml-auto flex flex-wrap gap-2">
             @can('createOnBehalf', [\App\Models\ReadinessEntry::class, $athlete])
-                <a href="/readiness/atlet/{{ $athlete->id }}" class="sp-tombol sp-tombol-kedua">Isi readiness</a>
+                <a href="/readiness/atlet/{{ $athlete->id }}" class="sp-tombol sp-tombol-kedua">Isi kesiapan</a>
             @endcan
             @can('update', $athlete)
                 <a href="/atlet/{{ $athlete->id }}/edit" class="sp-tombol sp-tombol-kedua">Ubah</a>
@@ -97,7 +96,7 @@
     <div class="sp-tab-panel" id="tab-kesiapan" data-tab-panel="kesiapan" role="tabpanel" aria-labelledby="tombol-kesiapan">
     {{-- Readiness 14 hari --}}
     <section class="sp-kartu mt-6" data-bagian="readiness">
-        <h2 class="sp-kepala-bagian">Readiness 14 hari terakhir, jendela [D&minus;13, D]</h2>
+        <h2 class="sp-kepala-bagian">Kesiapan 14 hari terakhir</h2>
         <p class="sp-bantuan">
             Tiga belas hari terakhir ditambah hari ini, {{ $tgl($awal, 'j M') }} sampai {{ $tgl($akhir, 'j M Y') }}.
             Ringkasan manajemen memakai jendela lain, [D&minus;14, D&minus;1], karena hari ini masih diisi di sana.
@@ -132,7 +131,7 @@
             <span>H Hijau</span>
             <span>K Kuning</span>
             <span>M Merah</span>
-            <span>B Belum ada baseline</span>
+            <span>B Belum ada data awal</span>
             <span>– Belum mengisi</span>
         </p>
 
@@ -186,7 +185,7 @@
         </div>
         <p class="sp-bantuan mt-2">
             Keduanya dicatat sebagai ukuran tersendiri dan tidak ikut menentukan warna status.
-            Ambang yang berujukan untuk nadi dan tidur belum ditetapkan.
+            Batas yang berujukan untuk nadi dan tidur belum ditetapkan.
         </p>
     @endif
 
@@ -213,17 +212,17 @@
             <span class="sp-sub">AU (RPE x menit)</span>
         </div>
         <div class="sp-kartu-angka">
-            <span class="sp-label">Variasi (monotony)</span>
+            <span class="sp-label">Keseragaman beban</span>
             <span class="sp-nilai">{{ $beban['monotony'] === null ? $tidakTerdefinisi : $f($beban['monotony'], 2) }}</span>
-            <span class="sp-sub">{{ $beban['monotony'] === null ? 'beban sama tiap hari' : ($beban['monotony'] > 2 ? '▲ terlalu seragam (di atas 2)' : '● cukup bervariasi (di bawah 2)') }}</span>
+            <span class="sp-sub">{{ $beban['monotony'] === null ? 'beban sama tiap hari' : ($beban['monotony'] > 2 ? '▲ terlalu seragam, di atas 2 (monotony)' : '● cukup bervariasi, di bawah 2 (monotony)') }}</span>
         </div>
         <div class="sp-kartu-angka">
-            <span class="sp-label">Tekanan (strain)</span>
+            <span class="sp-label">Tekanan latihan</span>
             <span class="sp-nilai">{{ $beban['strain'] === null ? $tidakTerdefinisi : $f($beban['strain'], 0) }}</span>
-            <span class="sp-sub">{{ $beban['strain'] === null ? 'butuh monotony' : 'total × variasi; makin tinggi makin berat' }}</span>
+            <span class="sp-sub">{{ $beban['strain'] === null ? 'beban sama tiap hari' : 'total × keseragaman, makin tinggi makin berat (strain)' }}</span>
         </div>
         <div class="sp-kartu-angka">
-            <span class="sp-label">Dibanding biasanya (ACWR)</span>
+            <span class="sp-label">Dibanding 4 minggu terakhir</span>
             <span class="sp-nilai">{{ $beban['acwr'] === null ? $tidakTerdefinisi : $f($beban['acwr'], 2) }}</span>
             <span class="sp-sub">
                 @if ($beban['acwr'] === null)
@@ -248,128 +247,26 @@
     </div>
     </div>
     <div class="sp-tab-panel" id="tab-tes" data-tab-panel="tes" role="tabpanel" aria-labelledby="tombol-tes">
-    {{-- Yang berubah dulu, karena itu yang pelatih tanyakan pertama; baru bentuk dan asimetri. --}}
+    {{-- Jarak ke target dulu, karena itu yang langsung terbaca; lalu yang berubah, baru rinciannya. --}}
+    @include('atlet._peta')
+
     @if ($catatan['dibandingkan'] > 0)
         @include('atlet._catatan')
-    @endif
-
-    @if ($radar['sumbu'] !== [])
-        @include('atlet._radar')
     @endif
 
     @if ($asimetri !== [])
         @include('atlet._asimetri')
     @endif
 
-
     @include('atlet._rapor')
 
-    {{-- Hasil tes: satu item, satu grafik. Dilipat: rapor di atas sudah memuat angkanya. --}}
-    <details class="sp-rincian mt-8" data-bagian="grafik-tes">
-    <summary>Grafik tiap item tes ({{ count($kartu) }})</summary>
-    <h2 class="sp-kepala-bagian mt-2">Hasil tes</h2>
-    @if ($kartu === [])
-        <p class="sp-pesan mt-3">Belum ada hasil tes untuk atlet ini.</p>
-    @else
-        <p class="sp-bantuan">Tiap item punya grafiknya sendiri. Makin tinggi titik, makin baik, untuk setiap item.</p>
-        <div class="sp-grid-biomotor mt-3">
-            @foreach ($kartu as $k)
-                @php
-                    $d = $k['desimal'];
-                    $arah = $k['tinggi_baik'] ? 'makin besar makin baik' : 'makin kecil makin baik';
-
-                    // Teks pengganti grafik: seluruh nilai, per sisi, berurutan, termasuk yang tidak terhitung.
-                    $bagianSisi = [];
-                    foreach ($k['sisi'] as $sisi) {
-                        $titik = array_map(function (array $t) use ($f, $d, $k, $tgl): string {
-                            $teksTanggal = $tgl($t['sesi']['tanggal'], 'j M Y');
-                            if ($t['nilai'] !== null) {
-                                return $teksTanggal.' '.$f($t['nilai'], $d).' '.$k['satuan'];
-                            }
-
-                            return $teksTanggal.($t['ada_baris'] ? ' tidak terhitung' : ' tidak diuji');
-                        }, $k['seri'][$sisi]);
-                        $bagianSisi[] = ($namaSisi[$sisi] !== '' ? $namaSisi[$sisi].': ' : '').implode('; ', $titik);
-                    }
-                    $ringkasan = $k['nama'].' ('.$k['satuan'].'), '.$arah.'. '.implode('. ', $bagianSisi).'.';
-                @endphp
-
-                <article class="sp-kartu sp-kartu-biomotor" data-item="{{ $k['id'] }}" @unless ($k['aktif']) data-nonaktif @endunless>
-                    <header>
-                        <h3 class="sp-kartu-biomotor-nama">{{ $k['nama'] }}</h3>
-                        <p class="sp-kartu-biomotor-meta">
-                            {{ $k['biomotor'] }} · {{ $k['satuan'] }} · {{ ucfirst($arah) }}
-                            @unless ($k['aktif']) · item lama @endunless
-                        </p>
-                    </header>
-
-                    <svg class="sp-grafik" data-grafik="tes" viewBox="0 0 {{ Sparkline::LEBAR }} {{ Sparkline::TINGGI }}"
-                         role="img" aria-label="{{ $ringkasan }}" focusable="false">
-                        <line class="sp-grafik-dasar" x1="0" y1="{{ Sparkline::TINGGI - 1 }}" x2="{{ Sparkline::LEBAR }}" y2="{{ Sparkline::TINGGI - 1 }}" />
-                        @foreach ($k['sisi'] as $sisi)
-                            @foreach ($k['ruas'][$sisi] as $ruas)
-                                <polyline data-sisi="{{ $sisi }}" class="sp-grafik-garis" points="{{ $ruas }}" />
-                            @endforeach
-                            @foreach ($k['seri'][$sisi] as $t)
-                                @if ($t['y'] !== null)
-                                    <circle data-sisi="{{ $sisi }}" class="sp-grafik-titik" cx="{{ $t['x'] }}" cy="{{ $t['y'] }}" r="3" />
-                                @endif
-                            @endforeach
-                        @endforeach
-                    </svg>
-
-                    @if ($k['bilateral'])
-                        <p class="sp-kartu-biomotor-legenda">
-                            <span class="sp-legenda-kanan">Kanan (garis penuh)</span>
-                            <span class="sp-legenda-kiri">Kiri (garis putus-putus)</span>
-                        </p>
-                    @endif
-
-                    <div class="sp-kartu-biomotor-angka">
-                        @foreach ($k['sisi'] as $sisi)
-                            @php $terakhir = collect($k['seri'][$sisi])->last(fn ($t) => $t['nilai'] !== null); @endphp
-                            <div>
-                                {{-- Tanda hubung terbaca sebagai nol. Item yang seluruh nilainya
-                                     null memang tidak terhitung, dan itu yang ditulis. --}}
-                                <span class="sp-nilai">{{ $terakhir === null ? 'tidak terhitung' : $f($terakhir['nilai'], $d) }}</span>
-                                <span class="sp-label">
-                                    Terakhir{{ $namaSisi[$sisi] !== '' ? ' '.strtolower($namaSisi[$sisi]) : '' }} · {{ $k['satuan'] }}
-                                </span>
-                                @if ($terakhir !== null)
-                                    <span class="sp-kartu-biomotor-meta">{{ $tgl($terakhir['sesi']['tanggal'], 'j M Y') }}</span>
-                                @endif
-                            </div>
-                        @endforeach
-                    </div>
-
-                    <details class="sp-kartu-biomotor-rinci">
-                        <summary>Nilai per sesi</summary>
-                        <dl>
-                            @foreach ($k['sesi'] as $n => $s)
-                                <div>
-                                    <dt>{{ $tgl($s['tanggal'], 'j M Y') }}</dt>
-                                    <dd>
-                                        @foreach ($k['sisi'] as $sisi)
-                                            @php $t = $k['seri'][$sisi][$n]; @endphp
-                                            @php
-                                                $teks = match (true) {
-                                                    $t['nilai'] !== null => $f($t['nilai'], $d).' '.$k['satuan'],
-                                                    $t['ada_baris'] => 'tidak terhitung: '.AlasanHasil::kalimat($t['alasan']),
-                                                    default => 'tidak diuji',
-                                                };
-                                            @endphp
-                                            <span class="sp-rinci-sisi">{{ $namaSisi[$sisi] !== '' ? $namaSisi[$sisi].' ' : '' }}{{ $teks }}{{ $loop->last ? '' : ' · ' }}</span>
-                                        @endforeach
-                                    </dd>
-                                </div>
-                            @endforeach
-                        </dl>
-                    </details>
-                </article>
-            @endforeach
-        </div>
+    {{-- Bentuk radar dipakai di Excel klien, jadi tetap ada; dilipat karena grafik di atas sudah menjawab hal yang sama. --}}
+    @if ($radar['sumbu'] !== [])
+        <details class="sp-lipat mt-8" data-radar-lipat>
+            <summary><h2>Bentuk radar</h2><span class="sp-redup">seperti di Excel</span></summary>
+            @include('atlet._radar')
+        </details>
     @endif
-    </details>
     <div class="sp-tindak-lanjut">
         <span class="sp-tindak-lanjut-judul">Tindak lanjut</span>
         @if (auth()->user()->can('update', $athlete) && $radar['sesi_id'])
@@ -396,4 +293,9 @@
     <div class="sp-tab-panel" id="tab-data" data-tab-panel="data" role="tabpanel" aria-labelledby="tombol-data">
     @include('atlet._identitas')
     </div>
+
+    {{-- Pop-up di luar panel tab: panel yang sedang tidak dipilih menyembunyikan seluruh isinya. --}}
+    @foreach ($kartu as $k)
+        @include('atlet._rinci-tes', ['k' => $k])
+    @endforeach
 @endsection

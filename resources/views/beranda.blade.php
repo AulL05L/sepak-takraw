@@ -24,6 +24,6 @@
     </div>
 
     <p class="sp-pesan mt-6">
-        Readiness harian, training load, tes fisik, dan dashboard menyusul di paket P2 sampai P6.
+        Kesiapan harian, training load, tes fisik, dan dashboard menyusul di paket P2 sampai P6.
     </p>
 @endsection

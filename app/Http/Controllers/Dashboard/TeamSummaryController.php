@@ -8,7 +8,9 @@ use App\Models\TestItem;
 use App\Models\TestResult;
 use App\Support\Benchmark\KonteksSesi;
 use App\Support\Benchmark\Persentase;
+use App\Support\Benchmark\PetaTarget;
 use App\Support\Cabor\Cabor;
+use App\Support\Tampilan\WarnaKategori;
 use App\Support\Tests\Bmi;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -70,9 +72,17 @@ class TeamSummaryController extends Controller
         $posisiSesi = array_search($konteks->sesiId, array_column($konteks->sesiTersedia, 'id'), true);
         $sesiLalu = $posisiSesi === false ? null : ($konteks->sesiTersedia[$posisiSesi + 1] ?? null);
         $rerataLalu = null;
+        $barisLalu = [];
         if ($sesiLalu !== null) {
             $barisLalu = $this->barisSesi($sesiLalu['id'], $konteks->atlet, $kolom, $berbenchmark, $perId);
             $rerataLalu = $this->kartu($barisLalu, count($kolom), $berbenchmark->count())['rerata_tim'];
+        }
+
+        // Isi pop-up tiap atlet, dari baris yang sudah dimuat; tanpa query tambahan.
+        foreach ($baris as $n => $b) {
+            if ($b['rerata'] !== null) {
+                $baris[$n]['rinci'] = $this->rinci($b['sel'], $barisLalu[$n]['sel'] ?? [], $kolom, $perId);
+            }
         }
 
         return view('dasbor.ringkasan-tim', [
@@ -132,6 +142,48 @@ class TeamSummaryController extends Controller
     }
 
     /**
+     * Isi pop-up satu atlet: batang per tes, ditambah nama tes yang tidak bisa
+     * jadi batang. Tes dua sisi yang kedua sisinya sama-sama kosong disebut
+     * sekali saja, tanpa "Kanan" dan "Kiri".
+     *
+     * @param  array<string, array<string, mixed>>  $sel
+     * @param  array<string, array<string, mixed>>  $selLalu
+     * @param  list<array<string, mixed>>  $kolom
+     * @param  array<int, TestItem>  $perId
+     * @return array{peta: array<string, mixed>, belum: list<string>, tak_terbanding: list<string>}
+     */
+    private function rinci(array $sel, array $selLalu, array $kolom, array $perId): array
+    {
+        $baris = [];
+        $kosong = ['belum' => [], 'tak_terbanding' => []];
+
+        foreach (collect($kolom)->groupBy('item_id') as $id => $sisiSisi) {
+            $sisi = [];
+            $tanpa = ['belum' => [], 'tak_terbanding' => []];
+            foreach ($sisiSisi as $k) {
+                $kini = $sel[$k['kunci']];
+                if ($kini['persen'] === null) {
+                    $tanpa[$kini['status'] === 'belum_diuji' ? 'belum' : 'tak_terbanding'][] = $k['nama'];
+
+                    continue;
+                }
+                $lalu = $selLalu[$k['kunci']] ?? null;
+                $ubah = PetaTarget::ubah($lalu['nilai'] ?? null, $kini['nilai'], $perId[$id]->higher_is_better);
+                $sisi[$k['sisi']] = PetaTarget::sisi($kini['persen'], $lalu['persen'] ?? null, $ubah['status'], $ubah['persen']);
+            }
+
+            foreach ($tanpa as $jenis => $nama) {
+                $kosong[$jenis] = [...$kosong[$jenis], ...(count($nama) === count($sisiSisi) ? array_slice([$perId[$id]->name], 0, count($nama)) : $nama)];
+            }
+            if ($sisi !== []) {
+                $baris[] = ['id' => $id, 'nama' => $perId[$id]->name, 'sisi' => $sisi];
+            }
+        }
+
+        return ['peta' => PetaTarget::susun($baris)] + $kosong;
+    }
+
+    /**
      * Satu entri per NILAI: item bilateral dua entri, Kanan lalu Kiri.
      *
      * @param  list<TestItem>  $item
@@ -142,7 +194,11 @@ class TeamSummaryController extends Controller
         $kolom = [];
         foreach ($item as $i) {
             foreach ($i->isBilateral() ? self::SISI_KAKI : [''] as $sisi) {
+                $sebelum = $kolom[count($kolom) - 1]['biomotor'] ?? null;
                 $kolom[] = [
+                    'kategori' => WarnaKategori::nomor($i->biomotor),
+                    // Kolom pertama tiap kategori diberi garis pemisah berwarna.
+                    'awal' => $sebelum !== $i->biomotor,
                     'kunci' => $i->id.'-'.$sisi,
                     'item_id' => $i->id,
                     'item' => $i->name,
@@ -163,7 +219,7 @@ class TeamSummaryController extends Controller
      * tiap kolom tetap satu nilai (D-25).
      *
      * @param  list<array<string, mixed>>  $kolom
-     * @return array{biomotor: list<array{nama: string, lebar: int}>, item: list<array{id: int, nama: string, lebar: int}>}
+     * @return array{biomotor: list<array{nama: string, kategori: int, lebar: int}>, item: list<array{id: int, nama: string, kategori: int, awal: bool, lebar: int}>}
      */
     private function grup(array $kolom): array
     {
@@ -174,14 +230,14 @@ class TeamSummaryController extends Controller
             if ($b >= 0 && $biomotor[$b]['nama'] === $k['biomotor']) {
                 $biomotor[$b]['lebar']++;
             } else {
-                $biomotor[] = ['nama' => $k['biomotor'], 'lebar' => 1];
+                $biomotor[] = ['nama' => $k['biomotor'], 'kategori' => $k['kategori'], 'lebar' => 1];
             }
 
             $i = count($item) - 1;
             if ($i >= 0 && $item[$i]['id'] === $k['item_id']) {
                 $item[$i]['lebar']++;
             } else {
-                $item[] = ['id' => $k['item_id'], 'nama' => $k['item'], 'lebar' => 1];
+                $item[] = ['id' => $k['item_id'], 'nama' => $k['item'], 'kategori' => $k['kategori'], 'awal' => $k['awal'], 'lebar' => 1];
             }
         }
 

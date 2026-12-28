@@ -9,10 +9,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Dua layar ringkasan, satu butir menu.
+ * Dua layar ringkasan, dua pembaca yang berbeda.
  *
  * "Ringkasan" memuat agregat skuad tanpa data per atlet dan terbuka untuk
- * manajemen (CB-4). "Ringkasan tim" memuat heatmap per atlet dan justru
+ * manajemen (CB-4). "Nilai per atlet" memuat heatmap per atlet dan justru
  * TERTUTUP untuk manajemen, sementara pelatih teknik kebalikannya. Yang
  * digabung hanya pintunya.
  *
@@ -30,27 +30,20 @@ class MenuRingkasanTest extends TestCase
         return User::factory()->create(['role' => $peran]);
     }
 
-    public function test_hanya_ada_satu_butir_menu_ringkasan(): void
+    /**
+     * Sejak 26 Desember 2026 pelatih membuka layar per atlet lewat tab
+     * "Nilai per atlet" di menu Tes fisik; butir "Ringkasan" milik manajemen.
+     */
+    public function test_pelatih_menjangkau_layar_per_atlet_lewat_tab_tes_fisik(): void
     {
-        $html = $this->actingAs($this->sebagai(Role::PelatihFisik))->get('/dasbor')->getContent();
+        foreach ([Role::PelatihFisik, Role::PelatihTeknik] as $peran) {
+            $html = $this->actingAs($this->sebagai($peran))->get('/dasbor/ringkasan-tim')->assertOk()->getContent();
 
-        // Pelatih fisik berhak atas KEDUA layar; dulu itu berarti dua butir.
-        $this->assertSame(
-            1,
-            preg_match_all('/<a href="[^"]*"[^>]*class="sp-nav-item"[^>]*>\s*Ringkasan\s*<\/a>/', $html),
-        );
-
-        $this->assertStringNotContainsString('>Ringkasan tim</a>', $html);
-    }
-
-    public function test_pelatih_fisik_mendarat_di_layar_per_atlet(): void
-    {
-        $html = $this->actingAs($this->sebagai(Role::PelatihFisik))->get('/dasbor')->getContent();
-
-        $this->assertMatchesRegularExpression(
-            '/<a href="\/dasbor\/ringkasan-tim"[^>]*class="sp-nav-item"[^>]*>\s*Ringkasan\s*<\/a>/',
-            $html,
-        );
+            $this->assertMatchesRegularExpression('/<a href="\/dasbor\/ringkasan-tim"\s+aria-current="page"[^>]*>\s*Nilai per atlet\s*<\/a>/', $html);
+            $this->assertDoesNotMatchRegularExpression('/class="sp-nav-item"[^>]*>\s*Ringkasan\s*<\/a>/', $html);
+            // Agregat skuad tertutup untuk pelatih teknik, jadi tidak boleh disebut.
+            $this->assertStringNotContainsString('href="/ringkasan"', $html);
+        }
     }
 
     public function test_manajemen_mendarat_di_agregat_bukan_per_atlet(): void
@@ -62,19 +55,6 @@ class MenuRingkasanTest extends TestCase
             $html,
         );
         $this->assertStringNotContainsString('/dasbor/ringkasan-tim', $html);
-    }
-
-    public function test_pelatih_teknik_mendarat_di_per_atlet(): void
-    {
-        $html = $this->actingAs($this->sebagai(Role::PelatihTeknik))
-            ->get('/dasbor/ringkasan-tim')->getContent();
-
-        $this->assertMatchesRegularExpression(
-            '/<a href="\/dasbor\/ringkasan-tim"[^>]*class="sp-nav-item"[^>]*>\s*Ringkasan\s*<\/a>/',
-            $html,
-        );
-        // Ia tidak berhak atas agregat, jadi menunya tidak boleh menyebutnya.
-        $this->assertStringNotContainsString('href="/ringkasan"', $html);
     }
 
     public function test_atlet_tidak_punya_menu_ringkasan_sama_sekali(): void

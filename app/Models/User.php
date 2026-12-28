@@ -68,6 +68,25 @@ class User extends Authenticatable
     }
 
     /**
+     * Boleh mengubah pengaturan yang berlaku untuk semua orang (batas warna,
+     * kuesioner, waktu manual uji efektivitas)? Keputusan Ka Naufal, 20
+     * Desember 2026: hanya Aulia dan Ka Naufal. Mereka memakai akun pelatih
+     * fisik yang emailnya didaftarkan di EMAIL_PENGATURAN; '*' membuka untuk
+     * semua pelatih fisik, daftar kosong menutup untuk semuanya.
+     */
+    public function bolehAturSistem(): bool
+    {
+        if ($this->role->mengelolaSistem()) {
+            return true;
+        }
+
+        $daftar = config('app.email_pengaturan', []);
+
+        return $this->role->managesAthletes()
+            && (in_array('*', $daftar, true) || in_array(mb_strtolower($this->email), $daftar, true));
+    }
+
+    /**
      * Halaman pertama setelah login, sesuai peran.
      */
     public function homePath(): string

@@ -323,7 +323,7 @@ class AthleteDetailTest extends TestCase
         $this->buka($atlet)->assertOk()
             ->assertSee('skor terendah yang mungkin')
             ->assertSee('bukan dari nol')
-            ->assertSee('jendela [D&minus;13, D]', false);
+            ->assertSee('Tiga belas hari terakhir ditambah hari ini');
     }
 
     /** Tanda hubung terbaca sebagai nol; item yang tak terhitung harus dikatakan. */
@@ -335,8 +335,8 @@ class AthleteDetailTest extends TestCase
 
         $respons = $this->buka($atlet)->assertOk();
 
-        $this->assertStringContainsString('<span class="sp-nilai">tidak terhitung</span>', $respons->getContent());
-        $this->assertStringNotContainsString('<span class="sp-nilai">-</span>', $respons->getContent());
+        $this->assertStringContainsString('<strong>tidak terhitung</strong>', $respons->getContent());
+        $this->assertStringNotContainsString('<strong>-</strong>', $respons->getContent());
     }
 
     public function test_item_tanpa_hasil_atlet_ini_tidak_digambar(): void
@@ -465,7 +465,7 @@ class AthleteDetailTest extends TestCase
     {
         $atlet = Athlete::factory()->create();
 
-        $this->buka($atlet)->assertOk()->assertSee('Ambang warna masih sementara');
+        $this->buka($atlet)->assertOk()->assertSee('Batas warna masih uji coba');
     }
 
     public function test_jumlah_query_tetap_berapa_pun_data(): void
@@ -666,7 +666,7 @@ class AthleteDetailTest extends TestCase
         $this->assertCount(1, $this->ruasGaris($isi, 'atlet'));
         $this->assertCount(1, $this->ruasGaris($isi, 'tim'));
         $this->assertSame(1, preg_match('/data-garis="benchmark"/', $this->svgRadar($isi)));
-        $respons->assertSee('Rerata tim');
+        $respons->assertSee('Rata-rata tim');
         // (90 + 70) / 2 = 80 pada tiap sumbu, dari dua atlet, dan jumlahnya ditulis.
         $this->assertStringContainsString('data-persen-tim="80,0"', $isi);
         $this->assertStringContainsString('dari 2 atlet', $isi);
@@ -705,8 +705,8 @@ class AthleteDetailTest extends TestCase
         $this->assertCount(1, $this->ruasGaris($isi, 'atlet'));
         $this->assertSame(1, preg_match('/data-garis="benchmark"/', $this->svgRadar($isi)));
         // ...tetapi tidak ada apa pun tentang tim: di gambar, di tabel, di teks, maupun angkanya.
-        $respons->assertDontSee('rerata tim', false);
-        $respons->assertDontSee('Rerata tim', false);
+        $respons->assertDontSee('rata-rata tim', false);
+        $respons->assertDontSee('Rata-rata tim', false);
         $this->assertSame([], $this->ruasGaris($isi, 'tim'));
         $this->assertStringNotContainsString('data-garis="tim"', $isi);
         $this->assertStringNotContainsString('data-persen-tim', $isi);
@@ -738,14 +738,14 @@ class AthleteDetailTest extends TestCase
 
         $this->assertNotSame('', $judulAtlet);
         $this->assertStringNotContainsString('tim', mb_strtolower($judulAtlet));
-        $this->assertStringContainsString('benchmark', $judulAtlet);
+        $this->assertStringContainsString('target', $judulAtlet);
         $this->assertStringContainsString('90,0', $judulAtlet);
         $this->assertStringNotContainsString('80,0', $judulAtlet);
         // Tiap sumbu terbaca.
         $this->assertStringContainsString('Radar 4 Kanan', $judulAtlet);
         $this->assertStringContainsString('Radar 10', $judulAtlet);
 
-        $this->assertStringContainsString('rerata tim', mb_strtolower($judulPelatih));
+        $this->assertStringContainsString('rata-rata tim', mb_strtolower($judulPelatih));
         $this->assertStringContainsString('80,0', $judulPelatih);
     }
 
@@ -839,7 +839,7 @@ class AthleteDetailTest extends TestCase
         $respons = $this->buka($atlet)->assertOk();
 
         $respons->assertDontSee('data-radar', false);
-        $respons->assertDontSee('terhadap benchmark');
+        $respons->assertDontSee('terhadap target');
     }
 
     public function test_atlet_yang_hanya_punya_item_tanpa_benchmark_tidak_menampilkan_radar(): void
@@ -923,12 +923,12 @@ class AthleteDetailTest extends TestCase
         $ditandai = $this->blokAsimetri($isi, 'Item ditandai');
         $this->assertStringContainsString('data-ditandai', $ditandai);
         // Terbaca sebagai kata, bukan hanya warna batang; sisi yang lebih lemah disebut.
-        $this->assertStringContainsString('Asimetri 10,0%', $ditandai);
+        $this->assertStringContainsString('Selisih 10,0%', $ditandai);
         $this->assertStringContainsString('kiri lebih lemah', $ditandai);
 
         $tidak = $this->blokAsimetri($isi, 'Item aman');
         $this->assertStringNotContainsString('data-ditandai', $tidak);
-        $this->assertStringContainsString('Asimetri 9,0%', $tidak);
+        $this->assertStringContainsString('Selisih 9,0%', $tidak);
     }
 
     public function test_sisi_lemah_pada_item_rendah_baik_adalah_sisi_yang_nilainya_lebih_besar(): void
@@ -954,7 +954,7 @@ class AthleteDetailTest extends TestCase
         $blok = $this->blokAsimetri($isi, 'Satu sisi');
         $this->assertSame(1, preg_match_all('/<rect[^>]*data-batang="kanan"/', $blok));
         $this->assertStringNotContainsString('data-ditandai', $blok);
-        $this->assertStringNotContainsString('Asimetri ', $blok);
+        $this->assertStringNotContainsString('Selisih ', $blok);
         // Bukan 100%: satu sisi belum diukur, bukan nol (D-31).
         $this->assertStringNotContainsString('100', $blok);
         $this->assertStringContainsString('kiri belum diuji', $blok);
@@ -971,7 +971,7 @@ class AthleteDetailTest extends TestCase
 
         $blok = $this->blokAsimetri($isi, 'Beda sesi');
         $this->assertStringNotContainsString('data-ditandai', $blok);
-        $this->assertStringNotContainsString('Asimetri ', $blok);
+        $this->assertStringNotContainsString('Selisih ', $blok);
     }
 
     public function test_item_tidak_bilateral_dan_item_tidak_aktif_tidak_punya_asimetri(): void
@@ -1206,9 +1206,9 @@ class AthleteDetailTest extends TestCase
         preg_match('/<title id="radar-judul">(.*?)<\/title>/s', $isi, $m);
         $maks = number_format(Radar::SKALA_MAKS, 0, ',', '.');
         $setara = number_format(Persentase::SETARA, 0, ',', '.');
-        $this->assertStringContainsString("Skala 0 sampai {$maks} persen, cincin benchmark di {$setara} persen.", $m[1]);
-        $this->assertStringContainsString("Benchmark {$setara}% (putus-putus)", $isi);
-        $this->assertStringContainsString("benchmark ({$setara}%)", $isi);
+        $this->assertStringContainsString("Skala 0 sampai {$maks} persen, cincin target di {$setara} persen.", $m[1]);
+        $this->assertStringContainsString("Target {$setara}% (putus-putus)", $isi);
+        $this->assertStringContainsString("target ({$setara}%)", $isi);
     }
 
     // ---- Profil kondisi fisik dan rapor benchmark (meniru tata letak Excel klien) ----
@@ -1331,6 +1331,6 @@ class AthleteDetailTest extends TestCase
 
         $this->assertSame(['Vertical jump'], array_column($rapor['baris'], 'nama'));
         $this->assertSame(['1RM Squat'], $rapor['tanpa_acuan']);
-        $respons->assertSee('1 item belum punya benchmark', false);
+        $respons->assertSee('1 item belum punya target', false);
     }
 }

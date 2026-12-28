@@ -17,6 +17,7 @@ use App\Support\Pemulihan\ArahPemulihan;
 use App\Support\Pemulihan\SinyalPemulihan;
 use App\Support\Readiness\ReadinessScorer;
 use App\Support\Tests\Bmi;
+use App\Support\Tests\SesiTes;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -91,7 +92,7 @@ final class LaporanAtlet
 
         $acwr = $l['beban']['acwr'];
         if ($acwr !== null && $acwr > 1.5) {
-            $hasil[] = 'Beban naik cepat (ACWR '.number_format($acwr, 2, ',', '.').'): cek kondisi atlet dan naikkan beban secara bertahap.';
+            $hasil[] = 'Beban naik cepat ('.number_format($acwr, 2, ',', '.').' kali rata-rata 4 minggu): cek kondisi atlet dan naikkan beban secara bertahap.';
         }
 
         $imt = $l['antropometri']['terakhir'];
@@ -225,8 +226,10 @@ final class LaporanAtlet
             ->orderBy('s.test_date')
             ->orderBy('s.id')
             ->get(['a.height_cm', 'a.weight_kg', 'a.bmi', 's.label', 's.test_date'])
+            ->each(SesiTes::rapikan(...))
             ->map(fn (object $b) => [
-                'sesi' => $b->label,
+                'label' => $b->label,
+                'perkiraan' => $b->perkiraan,
                 'tanggal' => Carbon::parse($b->test_date),
                 'tinggi' => (int) $b->height_cm,
                 'berat' => (float) $b->weight_kg,

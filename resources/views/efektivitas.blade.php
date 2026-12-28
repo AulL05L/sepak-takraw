@@ -13,7 +13,7 @@
 @endphp
 
 @section('content')
-    <span class="sp-kicker">Analisis</span>
+    <span class="sp-kicker">Riset &amp; pengaturan</span>
     <h1 class="sp-judul mt-1">Uji efektivitas</h1>
     <p class="sp-bantuan">
         Waktu website dicatat otomatis: formulir dari dibuka sampai tersimpan, laporan dari diminta sampai tersusun.

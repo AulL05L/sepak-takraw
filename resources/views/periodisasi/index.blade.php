@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Periodisasi · '.config('app.name'))
+@section('title', 'Jadwal latihan · '.config('app.name'))
 
 @php
     use App\Enums\FasePeriodisasi;
@@ -14,11 +14,11 @@
 @endphp
 
 @section('content')
-    <span class="sp-kicker">Input data &middot; {{ Cabor::namaAktif() }}</span>
-    <h1 class="sp-judul mt-1">Periodisasi</h1>
+    <span class="sp-kicker">{{ Cabor::namaAktif() }}</span>
+    <h1 class="sp-judul mt-1">Jadwal latihan</h1>
     <p class="sp-bantuan sp-bantuan-lebar">
         Fase latihan dan hari pertandingan tiap cabor. Fase adalah kerangka; isinya disesuaikan dengan data pemantauan tiap atlet (Kiely, 2012).
-        Klik sebuah fase untuk melihat beban latihan dan kesiapan atlet selama fase itu. Pita bergaris menandai jendela taper dua minggu sebelum pertandingan. Fase ikut menentukan saran pemulihan atlet:
+        Klik sebuah fase untuk melihat beban latihan dan kesiapan atlet selama fase itu. Pita bergaris menandai dua minggu menuju lomba, saat beban diturunkan (taper). Fase ikut menentukan saran pemulihan atlet:
         di fase persiapan ice bath ditahan supaya adaptasi kekuatan tidak terganggu, di fase kompetisi justru diutamakan.
         <a href="{{ route('dasar-ilmiah') }}#judul-fase">Dasar ilmiahnya</a>.
     </p>
@@ -59,7 +59,7 @@
                     @foreach ($daftarFase as $f)
                         <a href="{{ route('periodisasi.fase.show', $f) }}" class="sp-garis-waktu-fase" data-fase="{{ $f->phase->value }}"
                               style="left: {{ $persen($f->start_date) }}%; width: {{ max(0.5, $persen($f->end_date->copy()->addDay()) - $persen($f->start_date)) }}%"
-                              title="Buka dasbor {{ mb_strtolower($f->phase->label()) }}: {{ $tgl($f->start_date) }} sampai {{ $tgl($f->end_date) }}">{{ $f->phase->label() }}</a>
+                              title="Buka fase {{ mb_strtolower($f->phase->label()) }}: {{ $tgl($f->start_date) }} sampai {{ $tgl($f->end_date) }}">{{ $f->phase->label() }}</a>
                     @endforeach
                     @foreach ($daftarTanding as $t)
                         @php $awalTaper = $t->match_date->copy()->subDays(Taper::JENDELA_HARI)->max($awal); @endphp
@@ -80,14 +80,14 @@
             @if ($tp = $taper[$kunci] ?? null)
                 <div class="sp-taper mt-5" data-taper="{{ $tp['status'] }}">
                     <div>
-                        <h3 class="sp-kepala-bagian">Taper menuju {{ $tp['tanding']->name }}</h3>
+                        <h3 class="sp-kepala-bagian">Turunkan beban menuju {{ $tp['tanding']->name }}</h3>
                         <p class="sp-bantuan" data-bantuan-tetap>
-                            Jendela {{ Taper::JENDELA_HARI }} hari sebelum pertandingan: turunkan volume {{ round(Taper::TURUN_MIN * 100) }} sampai {{ round(Taper::TURUN_MAKS * 100) }} persen, intensitas dan frekuensi tetap
+                            {{ Taper::JENDELA_HARI }} hari sebelum pertandingan (taper): turunkan volume {{ round(Taper::TURUN_MIN * 100) }} sampai {{ round(Taper::TURUN_MAKS * 100) }} persen, intensitas dan frekuensi tetap
                             (<a href="{{ route('dasar-ilmiah') }}#pustaka">Bosquet dkk., 2007</a>).
                         </p>
                     </div>
                     @if ($tp['acuan'] === null)
-                        <p class="sp-redup">Belum ada beban latihan empat minggu sebelum jendela taper, jadi targetnya belum bisa dihitung.</p>
+                        <p class="sp-redup">Belum ada beban latihan empat minggu sebelumnya, jadi targetnya belum bisa dihitung.</p>
                     @else
                         <dl class="sp-taper-angka">
                             <div><dt>Biasanya</dt><dd>{{ $angka($tp['acuan']) }} <small>AU per atlet per minggu</small></dd></div>

@@ -23,7 +23,7 @@ enum ReadinessStatus: string
             self::Hijau => 'Hijau',
             self::Kuning => 'Kuning',
             self::Merah => 'Merah',
-            self::BelumAdaBaseline => 'Belum ada baseline',
+            self::BelumAdaBaseline => 'Belum ada data awal',
         };
     }
 }

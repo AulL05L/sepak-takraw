@@ -8,7 +8,7 @@
     ][$t['status']];
 @endphp
 <span class="sp-taper-status" data-taper="{{ $t['status'] }}">
-    {{ $statusTaper[0] }} Taper:
+    {{ $statusTaper[0] }} Menuju lomba:
     @if ($t['turun'] === null)
         {{ $statusTaper[1] }}
     @else

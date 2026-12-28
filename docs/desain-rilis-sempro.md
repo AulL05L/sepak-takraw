@@ -388,7 +388,7 @@ Tidak memblokir pekerjaan, tapi harus terjawab sebelum pengambilan data dimulai:
 | T-2 | Ambang status warna | Satu baris di `settings` |
 | T-3 | Daftar tes final untuk tesis | Jumlah baris di `test_items`. Juga katup pendekatan B |
 | T-4 | Batas mundur pengisian oleh pelatih | Satu aturan validasi |
-| T-5 | Kolom 1RM: placeholder atau data | Menentukan apakah angkanya boleh dipakai di naskah |
+| T-5 | Kolom 1RM: placeholder atau data. **Terjawab 26 Des 2026:** data hasil tes, temuan lama salah baca | Menentukan apakah angkanya boleh dipakai di naskah |
 | T-6 | Kesepakatan monotony: hari libur sebagai beban 0, σ populasi, ACWR rata-rata bergulir biasa | Angka monotony masuk naskah tesis dan perlu rujukan. Mengubahnya menyentuh satu kelas perhitungan |
 
 ---

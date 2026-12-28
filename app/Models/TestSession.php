@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Support\Tests\SesiTes;
 use Database\Factories\TestSessionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -32,6 +34,23 @@ class TestSession extends Model
             'completed_at' => 'datetime',
             'sheets_sent_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Nama sesi tanpa tanda tanggal perkiraan. Tandanya tetap ada di database
+     * (lihat SesiTes) dan dibaca lewat `tanggal_perkiraan`.
+     *
+     * @return Attribute<string, string>
+     */
+    protected function label(): Attribute
+    {
+        return Attribute::get(fn (?string $nilai) => $nilai === null ? null : SesiTes::nama($nilai));
+    }
+
+    /** @return Attribute<bool, never> */
+    protected function tanggalPerkiraan(): Attribute
+    {
+        return Attribute::get(fn (mixed $_, array $atribut) => SesiTes::perkiraan($atribut['label'] ?? null));
     }
 
     /** @return HasMany<TestResult, $this> */

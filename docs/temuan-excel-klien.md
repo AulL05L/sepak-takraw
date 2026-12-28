@@ -8,36 +8,39 @@ File asli tidak disalin ke repo ini dan tidak boleh disalin.
 
 | Sheet | Ukuran | Isi |
 | --- | --- | --- |
-| `BMI & Biomotor` | A1:HX28 — 232 kolom, 25 baris atlet (4–28) | Profil, antropometri 4 sesi, 11 item biomotor × 4 sesi, %Performance, %Overall, Peringkat, rekap absensi bulanan |
-| `1 RM` | A1:AK192 — 37 kolom | Profil ulang, 8 gerakan 1RM, plus tabel kalkulator persentase beban (95% sampai 50%) di kolom Y–AK |
+| `BMI & Biomotor` | A1:HX28 — 232 kolom, 21 atlet (baris 4–24); baris 26–28 rata-rata, terendah, tertinggi | Profil, antropometri 4 sesi, 11 item biomotor × 4 sesi, %Performance, %Overall, Peringkat, rekap absensi bulanan |
+| `1 RM` | A1:AK192 — 37 kolom | Profil ulang di kolom A sampai G, lalu tabel 1RM per atlet: 12 tabel di kolom I sampai Q (Epley) dan 21 tabel di kolom Y sampai AK (Brzycki) |
 
 Tata letak: tiga baris header bertingkat (baris 1 = kelompok biomotor, baris 2 = nama item + Benchmark + %Performance, baris 3 = Test 1–4 atau sub-input seperti `R`/`L`, `TIME 1`–`TIME 6`, `Level`/`Shuttle`).
 
 ## Kelengkapan profil
 
-13 dari 25 baris lengkap (gender, tanggal lahir, posisi, tinggi): **baris 4–11 dan 20–24**.
+13 dari 21 atlet lengkap (gender, tanggal lahir, posisi, tinggi): **baris 4–11 dan 20–24**.
 
 - Putra 8 (baris 4–11), putri 5 (baris 20–24).
 - Posisi: Smash 7, Umpan 3, Tekong 3.
 - Lahir 2003 sampai 2007 — semua sudah 18+ per 21 November 2026.
-- 12 baris sisanya (12–19, 25–28) hanya punya nama; sebagian punya tinggi saja (baris 12, 17, 19). Baris 25 kosong sama sekali.
+- 8 atlet sisanya (baris 12–19) hanya punya nama panggilan; tiga di antaranya punya tinggi (baris 12, 17, 19). Excel menilai kedelapannya dengan target putra, tetapi kolom `L/P`-nya kosong.
+- Baris 25 kosong dan baris 26–28 adalah `AVERAGE`, `LOW`, `HIGH`, bukan atlet. (Sampai 26 Desember 2026 dokumen ini salah menghitungnya sebagai atlet, sehingga tertulis 24.)
 
 Data tes juga tidak penuh: kolom per sesi banyak yang kosong (contoh baris 4 — Balance Test 3 kosong, Vertical Jump Test 2 kosong, Y-Shaped Test 2 dan 3 kosong, RAST Test 3 kosong). Sel %Overall tetap menghitung dari sel kosong tersebut.
 
 ## Benchmark yang terbaca di file
 
-| Item | Benchmark | Arah | Rentang nilai nyata |
-| --- | --- | --- | --- |
-| Sit and reach | 28 cm | tinggi lebih baik | 18–33 |
-| 1 Leg Balance | 1 | tinggi lebih baik | 0,02–1,00 |
-| Vertical jump | 70 cm | tinggi lebih baik | 42–74 |
-| Sprint 20 m | 2,8 detik | rendah lebih baik | 2,99–3,87 |
-| Y-Shaped Test | 2 detik | rendah lebih baik | 2,14–2,79 |
-| Push up 1 menit | 60 rep | tinggi lebih baik | — |
-| Sit up 2 menit | 105 rep | tinggi lebih baik | — |
-| 1 Leg Squat 1 menit | 30 rep | tinggi lebih baik | — |
-| RAST average power | 700 W | tinggi lebih baik | — |
-| Bleep test VO2max | 55 ml/kg/menit | tinggi lebih baik | — |
+Putra dan putri punya angka sendiri. (Sampai 26 Desember 2026 hanya angka putra yang terbaca dan dipakai untuk keduanya, D-28; sudah dibetulkan.)
+
+| Item | Benchmark putra | Benchmark putri | Arah | Rentang nilai nyata |
+| --- | --- | --- | --- | --- |
+| Sit and reach | 28 cm | 30 cm | tinggi lebih baik | 18–33 |
+| 1 Leg Balance | 1 | 1 | tinggi lebih baik | 0,02–1,00 |
+| Vertical jump | 70 cm | 60 cm | tinggi lebih baik | 42–74 |
+| Sprint 20 m | 2,8 detik | 3,0 detik | rendah lebih baik | 2,99–3,87 |
+| Y-Shaped Test | 2 detik | 2 detik | rendah lebih baik | 2,14–2,79 |
+| Push up 1 menit | 60 rep | 50 rep | tinggi lebih baik | — |
+| Sit up 2 menit | 105 rep | 105 rep | tinggi lebih baik | — |
+| 1 Leg Squat 1 menit | 30 rep | 28 rep | tinggi lebih baik | — |
+| RAST average power | 700 W | 500 W | tinggi lebih baik | — |
+| Bleep test VO2max | 55 ml/kg/menit | 50 ml/kg/menit | tinggi lebih baik | — |
 
 ## Rumus yang dikonfirmasi benar
 
@@ -50,17 +53,17 @@ Keempat rumus turunan di dokumen rencana cocok dengan isi file:
 
 ## Temuan yang perlu disampaikan ke klien
 
-### 1. Kolom 1RM per atlet bukan hasil pengukuran — TEMUAN BARU, paling penting
+### 1. Sheet `1 RM`: tiap atlet punya tabel sendiri (DIKOREKSI 26 Desember 2026)
 
-Di sheet `1 RM`, hanya **baris 4** yang memuat beban dan repetisi nyata, misalnya `=80*(1+0,0333*2)` untuk Squat. Baris 5 sampai 12 tidak punya beban sendiri: nilainya `=J4*I5`, dengan kolom I berisi 0,95, 0,90, 0,85, 0,80, 0,75, 0,70, 0,65, 0,60.
+**Temuan 21 November di bagian ini salah.** Dulu ditulis bahwa hanya baris 4 yang diukur, dan baris 5 ke bawah adalah 1RM atlet lain yang diturunkan dari baris 4. Kekeliruannya: daftar atlet di kolom A sampai G kebetulan sejajar dengan tabel di kolom I sampai Q, jadi tiap baris terbaca sebagai milik atlet di sebelah kirinya.
 
-Artinya angka 1RM atlet lain adalah **persentase menurun dari 1RM satu atlet di baris 4**, bukan hasil tes masing-masing. Urutannya juga rapi menurun, pola yang tidak muncul pada data pengukuran nyata.
+Yang benar: tabel itu milik **satu atlet**, namanya tertulis di sel judul (`I3`, lalu `I18`, dan seterusnya). Baris pertama (kolom I = 1) adalah 1RM hasil tes dari beban dan repetisi nyata. Baris di bawahnya, 95% sampai 40%, adalah resep beban latihan untuk atlet yang sama.
 
-Dampak: kalau kolom ini diimpor apa adanya, naskah tesis akan memuat angka kekuatan yang tidak pernah diukur.
+- Kolom I sampai Q: 12 tabel, rumus Epley (`beban*(1+0,0333*repetisi)`), termasuk Deadlift dan Hip Thrust.
+- Kolom Y sampai AK: 21 tabel, rumus Brzycki (`beban*(36/(37-repetisi))`), tanpa Hip Thrust. Satu tabel masih berupa templat (`#NAME?`), dan tabel terakhir sama persis dengan tabel ketujuh.
+- Beberapa atlet ada di kedua sisi dengan angka berbeda. Belum jelas apakah itu dua kali tes.
 
-**Keputusan Aulia, 21 November 2026:** data diambil **apa adanya** untuk sekarang, tanpa menunggu klien. Impor P7 memasukkan angka ini sebagaimana tertulis di file. Konfirmasi ke klien dilakukan nanti, bersama daftar hal yang perlu ditambahkan (lihat bagian "Daftar konfirmasi ke klien" di akhir dokumen ini).
-
-Konsekuensi yang perlu diingat: sampai klien menjelaskan, baris 1RM selain baris 4 harus dianggap **angka turunan, bukan hasil pengukuran**. Sistem menyimpannya sebagai data biasa, tapi jangan dipakai sebagai bukti perubahan kekuatan antar atlet di naskah tesis.
+Angka 1RM ini hasil tes, jadi boleh dipakai. Saat impor, ambil hanya baris 100% tiap tabel.
 
 ### 2. Nama item agility: Y-Shaped Test di data lama, T Test untuk data baru
 
@@ -116,14 +119,14 @@ Kolom GY sampai HT memuat `SAKIT`, `IZIN`, `ALFA`, `HADIR`, dan persentase kehad
 
 ### 6. Tabel kalkulator persentase beban di luar cakupan
 
-Kolom Y sampai AK di sheet `1 RM` adalah tabel turunan 1RM ke 95%, 90%, sampai 50% per gerakan. Dokumen rencana sudah menempatkan "kalkulator persentase beban latihan" di luar cakupan. Dicatat di sini supaya tidak ikut terbawa saat impor historis (P7).
+Kolom 95% sampai 50% di tabel sheet `1 RM` adalah resep beban latihan, bukan hasil tes (kolom 100% tetap hasil tes, lihat bagian 1). Dokumen rencana sudah menempatkan "kalkulator persentase beban latihan" di luar cakupan. Dicatat di sini supaya tidak ikut terbawa saat impor historis (P7).
 
 ## Dampak ke rencana pengerjaan
 
 1. **P3 Tes fisik** — master `test_items` memuat dua item agility: `Y-Shaped Test` (tidak aktif, untuk data historis) dan `T Test` (aktif, target 10 detik putra dan 11 detik putri).
 2. **P3** — tabel `test_items` menambah kolom `is_active`.
 3. **P3** — satuan 1 Leg Balance ditetapkan detik di database; data historis dikali 60 saat impor.
-4. **P7 Impor historis** — sheet `1 RM` diimpor apa adanya sesuai keputusan 21 November. Beri catatan di hasil impor bahwa baris selain baris 4 adalah angka turunan.
+4. **P7 Impor historis** — dari sheet `1 RM`, impor hanya nilai 100% tiap tabel atlet (lihat bagian 1).
 5. **Tidak ada dampak ke P0 sampai P2 dan P4 sampai P6.** Jadwal sprint versi sempro tidak berubah.
 
 ## Daftar konfirmasi ke klien
@@ -132,9 +135,9 @@ Dikumpulkan di satu tempat, ditanyakan setelah versi sempro jalan, bukan sekaran
 
 | # | Hal | Yang perlu dipastikan | Kenapa penting |
 | --- | --- | --- | --- |
-| 1 | Kolom 1RM per atlet | Apakah angka 95%, 90%, 85% dari satu atlet itu placeholder atau memang dianggap data? Kalau placeholder, perlu tes 1RM ulang | Angka kekuatan yang tidak diukur bisa masuk naskah tesis |
+| 1 | Dua kelompok tabel 1RM | Tabel kiri (Epley) dan kanan (Brzycki) itu dua kali tes yang berbeda? Kapan masing-masing? | Menentukan jadi satu atau dua sesi tes. Pertanyaan lama soal placeholder dicabut |
 | 2 | Data tes yang kosong | Sel kosong di Test 2 dan Test 3 (Balance, Vertical Jump, Y-Shaped, RAST): atlet tidak hadir, tes tidak dilakukan, atau belum diinput? | Menentukan apakah ditampilkan "belum ada data" atau "tidak ikut tes" |
-| 3 | Dua belas baris tanpa profil | Baris 12–19 dan 25–28 (satu kosong total, baris 25): masih atlet aktif atau sudah keluar? | Menentukan jumlah akun atlet yang dibuat |
+| 3 | Delapan atlet tanpa profil | Baris 12–19: putra semua? Nama lengkap, tanggal lahir, posisi, dan tinggi? Masih aktif? | Tanpa gender, hampir semua tesnya tidak dinilai terhadap target, jadi rerata tim tampak lebih rendah |
 | 4 | Transisi Y-Shaped ke T Test | Data Y-Shaped historis tetap ditampilkan atau disembunyikan sama sekali? | Memengaruhi tampilan grafik agility |
 | 5 | Satuan 1 Leg Balance | Konfirmasi detik dengan target 60 detik | Sudah jelas dari data, butuh persetujuan saja |
 | 6 | Rekap kehadiran historis | Angka April sampai September di Excel perlu diimpor sebagai data awal, atau kehadiran mulai dari nol di sistem? | Menentukan apakah P7 menambah satu importer lagi |
@@ -153,3 +156,17 @@ Nomor 1 sampai 4 muncul dari pembacaan file ini. Nomor 5 sampai 10 sudah ada di 
 | 21 Nov 2026 | Data Excel diambil apa adanya dulu, termasuk kolom 1RM; konfirmasi menyusul | Aulia |
 | 21 Nov 2026 | Y-Shaped Test dan T Test jadi dua item terpisah, bukan satu item yang berganti nama | Aulia, usulan dari dokumen ini |
 | 21 Nov 2026 | 1 Leg Balance disimpan dalam detik | Aulia, usulan dari dokumen ini |
+| 26 Des 2026 | Target putra dan putri dipisah sesuai kolom Benchmark; jumlah atlet dibetulkan menjadi 21 | Pemeriksaan ulang file |
+| 26 Des 2026 | Data awal diimpor lewat `tes:impor-takraw`, lihat bagian di bawah | Aulia |
+| 26 Des 2026 | Temuan "1RM atlet lain diturunkan dari baris 4" dicabut karena salah baca | Pemeriksaan ulang file |
+
+## Impor data awal (26 Desember 2026)
+
+Perintah `php artisan tes:impor-takraw "<berkas>.xlsx"` memindahkan isi file ini ke database yang masih kosong. Database yang sudah berisi ditolak, jadi data contoh tidak tercampur. Tambahkan `--dry-run` untuk melihat hasilnya tanpa menulis.
+
+- **Yang masuk:** 21 atlet, 4 sesi tes, 47 data berat badan, 534 hasil tes. Semuanya dicocokkan ulang dengan file asli; tidak ada yang berbeda.
+- **Tanggal** tidak ada di file. Bawaannya perkiraan (15 Januari, April, Juli, Oktober 2026) dan ditandai di nama sesinya. Tanggal asli diberikan lewat `--tanggal`, atau diubah di halaman tes.
+- **Berat badan** dibulatkan ke satu desimal (aturan sistem). Selisih RAST paling besar 0,08 persen dari angka Excel.
+- **Nol:** 0 repetisi disimpan sebagai hasil, 0 menit pada balance dilewati (sel AI22).
+- **1RM:** hanya tabel kiri (Epley) yang namanya pasti milik satu atlet, 6 dari 12 tabel, masuk ke tes terakhir. Enam tabel lain (sel I18, I48, I63, I108, I138, I168) menunggu kepastian pemiliknya, lalu dipasangkan dengan `--pasangkan=SEL:KODE`. Tabel kanan (Brzycki) belum diimpor.
+- **Belum bisa disimpan:** berat 4 atlet tanpa tinggi badan (sel K13, K14, K15, K18). Daya RAST 4 atlet tanpa berat badan pada tes itu dihitung otomatis begitu beratnya diisi.

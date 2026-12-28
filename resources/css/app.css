@@ -1774,7 +1774,12 @@
      * Tabel ISIAN tidak memakai ini: mengisi form sambil menggeser ke samping
      * membuat baris gampang terlewat. Di layar sempit isian jadi kartu bertumpuk.
      */
+    /*
+     * position: relative menahan teks .sr-only (posisinya absolute) tetap di
+     * dalam wadah. Tanpa itu seluruh halaman ikut melebar dan bisa digeser.
+     */
     .sp-gulung {
+        position: relative;
         overflow-x: auto;
         background-color: var(--color-kartu);
         background-image:
@@ -2121,6 +2126,7 @@
     /* Pengguna yang masuk dan tombol Keluar, di dasar sidebar. */
     .sp-nav-pengguna {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 10px;
         margin: 12px 10px 4px;
@@ -2176,12 +2182,34 @@
         cursor: pointer;
     }
 
+    .sp-nav-akun {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+    }
+
+    .sp-nav-sandi {
+        display: inline-flex;
+        align-items: center;
+        min-height: 36px;
+        margin-right: auto;
+        color: var(--color-redup);
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .sp-nav-sandi:hover,
+    .sp-nav-sandi[aria-current='page'] {
+        color: var(--color-teks);
+    }
+
     .sp-nav-keluar:hover {
         border-color: var(--color-galat);
         color: var(--color-galat);
     }
 
-    /* Judul kelompok menu (Pantau, Input data, Analisis): kecil, kapital, redup; bukan tautan. */
+    /* Judul kelompok menu atlet (Hari ini, Isi data, Data saya): kecil, kapital, redup; bukan tautan. */
     .sp-nav-kelompok {
         display: block;
         padding: 14px 24px 6px;
@@ -2190,6 +2218,104 @@
         letter-spacing: 0.12em;
         text-transform: uppercase;
         color: var(--color-redup);
+    }
+
+    /*
+     * Grup "Riset & pengaturan": tertutup, supaya menu harian tetap enam butir.
+     * <details> asli, jadi buka-tutupnya jalan tanpa JavaScript.
+     */
+    .sp-nav-lipat {
+        margin-top: 10px;
+        padding-top: 8px;
+        border-top: 1px solid var(--color-garis-samar);
+    }
+
+    .sp-nav-lipat > summary {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        margin: 0 10px;
+        padding: 0 14px;
+        border-radius: 10px;
+        color: var(--color-redup);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        list-style: none;
+    }
+
+    .sp-nav-lipat > summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .sp-nav-lipat > summary::after {
+        content: '';
+        width: 7px;
+        height: 7px;
+        margin-left: auto;
+        border: solid currentColor;
+        border-width: 0 2px 2px 0;
+        transform: translateY(-2px) rotate(45deg);
+    }
+
+    .sp-nav-lipat[open] > summary::after {
+        transform: translateY(2px) rotate(-135deg);
+    }
+
+    .sp-nav-lipat > summary:hover {
+        background: var(--color-sorot);
+        color: var(--color-teks);
+    }
+
+    /*
+     * Tab layar: beberapa layar yang menjawab satu pertanyaan, di bawah satu
+     * butir menu. Garis bawah, bukan pil, supaya tidak tertukar dengan
+     * penyaring .sp-segmen di dalam layarnya. Di ponsel dua kolom: semua
+     * pilihan terlihat, tidak ada yang bersembunyi di luar layar.
+     */
+    .sp-tab-layar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin-bottom: 24px;
+        border-bottom: 1px solid var(--color-garis);
+    }
+
+    .sp-tab-layar a {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 48px;
+        padding: 0 8px;
+        border-bottom: 3px solid transparent;
+        color: var(--color-redup);
+        font-size: 15px;
+        font-weight: 600;
+        text-align: center;
+        text-decoration: none;
+    }
+
+    .sp-tab-layar a:hover {
+        color: var(--color-teks);
+        background: var(--color-sorot);
+    }
+
+    .sp-tab-layar a[aria-current='page'] {
+        border-bottom-color: var(--color-aksen);
+        color: var(--color-teks);
+        font-weight: 700;
+    }
+
+    @media (min-width: 640px) {
+        .sp-tab-layar {
+            display: flex;
+            gap: 4px;
+        }
+
+        .sp-tab-layar a {
+            margin-bottom: -1px;
+            padding: 0 16px;
+        }
     }
 
     /* Pemilih cabor aktif di kepala menu: satu select selebar sidebar. */
@@ -2370,6 +2496,52 @@
         letter-spacing: 0.06em;
         text-transform: uppercase;
         border-left: 1px solid var(--color-garis-samar);
+    }
+
+    /*
+     * Warna kategori biomotor. Nomornya dari App\Support\Tampilan\WarnaKategori.
+     * Dipilih tanpa hijau, kuning, dan merah karena tiga itu sudah berarti
+     * nilai, dan diurutkan supaya dua kategori bersebelahan tetap mudah
+     * dibedakan oleh mata yang buta warna. Teksnya tetap warna teks biasa.
+     */
+    [data-kategori='0'] { --kategori: var(--color-redup); }
+    [data-kategori='1'] { --kategori: #5cc0f2; }
+    [data-kategori='2'] { --kategori: #b8713a; }
+    [data-kategori='3'] { --kategori: #f0a3cb; }
+    [data-kategori='4'] { --kategori: #3987e5; }
+    [data-kategori='5'] { --kategori: #c9ad85; }
+    [data-kategori='6'] { --kategori: #8c4a98; }
+    [data-kategori='7'] { --kategori: #8597ad; }
+    [data-kategori='8'] { --kategori: #4f55d8; }
+    [data-kategori='9'] { --kategori: #d55a97; }
+
+    .sp-heatmap thead th[data-kategori] {
+        background: color-mix(in srgb, var(--kategori) 14%, var(--color-kartu));
+        color: var(--color-teks);
+    }
+
+    .sp-heatmap thead th.sp-heatmap-grup[data-kategori] {
+        background: color-mix(in srgb, var(--kategori) 34%, var(--color-kartu));
+        border-top: 3px solid var(--kategori);
+    }
+
+    @media (min-width: 768px) {
+        .sp-heatmap [data-awal] {
+            border-left: 2px solid var(--kategori);
+        }
+
+        /* Nama ikut terlihat saat tabel digeser ke kategori paling kanan. */
+        .sp-heatmap th.sp-heatmap-atlet {
+            position: sticky;
+            left: 0;
+            z-index: 1;
+            background: var(--color-kartu);
+            box-shadow: 1px 0 0 var(--color-garis);
+        }
+
+        .sp-heatmap tbody [data-awal] {
+            border-left-color: color-mix(in srgb, var(--kategori) 55%, var(--color-kartu));
+        }
     }
 
     .sp-heatmap th.sp-heatmap-atlet {
@@ -2564,8 +2736,8 @@
         }
 
         .sp-sel[data-warna='kuning'] .sp-titik {
-            border-color: var(--color-aksen);
-            background: var(--color-aksen);
+            border-color: var(--color-kuning);
+            background: var(--color-kuning);
         }
 
         .sp-sel[data-warna='merah'] .sp-titik {
@@ -2875,6 +3047,17 @@
             position: sticky;
             /* Menghindari kepala yang menempel, bukan tepi layar. */
             top: calc(var(--tinggi-kepala) + 24px);
+            /*
+             * Menu lebih tinggi dari layar laptop, jadi digulir sendiri. Tanpa
+             * ini menu terbawah baru terlihat setelah halaman habis digulir.
+             */
+            max-height: calc(100vh - var(--tinggi-kepala) - 48px);
+            max-height: calc(100dvh - var(--tinggi-kepala) - 48px);
+            box-sizing: border-box;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            scrollbar-width: thin;
+            scrollbar-color: var(--color-redup) transparent;
         }
 
         /*
@@ -3310,11 +3493,13 @@
         gap: 2px;
     }
 
+    /* Nama lengkap bisa panjang: pilnya turun ke bawah nama, bukan keluar kartu. */
     .sp-daftar-cek li {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 10px;
+        gap: 2px 10px;
     }
 
     .sp-daftar-cek a {
@@ -3379,10 +3564,14 @@
         padding: 0;
     }
 
-    .sp-gulung-tinggi thead th {
+    /* Yang menempel seluruh kepala tabelnya, bukan tiap selnya: judul bertingkat ikut utuh, tidak saling menutupi. */
+    .sp-gulung-tinggi thead {
         position: sticky;
         top: 0;
-        z-index: 1;
+        z-index: 2;
+    }
+
+    .sp-gulung-tinggi thead th {
         background: var(--color-kartu);
     }
 
@@ -3417,6 +3606,24 @@
     .sp-heatmap-catatan {
         display: block;
         font-weight: 400;
+    }
+
+    /* Di kartu layar sempit judul kolomnya tidak ada, jadi angkanya diberi nama. */
+    @media (max-width: 767px) {
+        .sp-heatmap td.sp-heatmap-cacah,
+        .sp-heatmap td.sp-heatmap-bmi {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 8px;
+            border-right: 0;
+        }
+
+        .sp-heatmap td[data-nama]::before {
+            content: attr(data-nama);
+            font-weight: 400;
+            color: var(--color-teks);
+        }
     }
 
     @media (min-width: 768px) {
@@ -3667,21 +3874,14 @@
         border-bottom: 1px solid var(--color-garis-samar);
     }
 
-    .sp-bio-item {
-        border-bottom: 1px solid var(--color-garis-samar);
-    }
-
     .sp-bio-ringkas {
-        cursor: pointer;
-        list-style: none;
         min-height: 56px;
+        border-bottom: 1px solid var(--color-garis-samar);
+        color: inherit;
+        text-decoration: none;
     }
 
-    .sp-bio-ringkas::-webkit-details-marker {
-        display: none;
-    }
-
-    .sp-bio-ringkas:hover {
+    a.sp-bio-ringkas:hover {
         background: var(--color-sorot);
     }
 
@@ -3713,19 +3913,242 @@
     }
 
     .sp-bio-spark .sp-sparkline {
-        width: 120px;
+        width: 130px;
+        height: 46px;
+        overflow: visible;
+    }
+
+    /*
+     * Peta target tim: batang mendatar dengan satu garis target yang menembus
+     * semua baris, supaya jarak ke target terbaca sekali lihat.
+     */
+    .sp-peta-kalimat {
+        margin-top: 6px;
+        font-size: 15px;
+    }
+
+    .sp-peta-contoh-lalu {
+        display: inline-block;
+        width: 3px;
+        height: 12px;
+        margin-right: 2px;
+        border-radius: 2px;
+        background: var(--color-teks);
+        vertical-align: -2px;
+    }
+
+    .sp-peta-daftar {
+        --nama: 168px;
+        --ki: 44px;
+        --angka: 72px;
+        --gerak: 62px;
+        margin-inline: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .sp-peta-baris {
+        display: grid;
+        grid-template-columns: var(--nama) minmax(0, 1fr);
+        align-items: center;
+        padding: 0 8px;
+        border-radius: var(--radius-sp);
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .sp-peta-baris:hover {
+        background: var(--color-sorot);
+    }
+
+    .sp-peta-nama {
+        padding-right: 10px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    .sp-peta-satu,
+    .sp-peta-sumbu {
+        display: grid;
+        grid-template-columns: var(--ki) minmax(0, 1fr) var(--angka) var(--gerak);
+        align-items: center;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .sp-peta-sumbu {
+        padding: 0 8px 0 calc(var(--nama) + 8px);
+        color: var(--color-redup);
+        font-size: 12px;
+    }
+
+    .sp-peta-sumbu span {
+        grid-column: 2;
+        margin-left: var(--target);
+        width: max-content;
+        transform: translateX(-50%);
+    }
+
+    .sp-peta-ki {
+        color: var(--color-redup);
+        font-size: 12px;
+    }
+
+    .sp-peta-jalur {
+        position: relative;
+        display: flex;
+        align-items: center;
         height: 36px;
     }
 
-    .sp-bio-ubah .sp-arah[data-status='naik'] {
-        color: var(--color-sukses);
+    .sp-peta-sisi > .sp-peta-satu:not(:only-child) .sp-peta-jalur {
+        height: 26px;
     }
 
-    .sp-bio-ubah .sp-arah[data-status='turun'] {
+    /* Garis target setinggi baris, jadi antarbaris menyambung menjadi satu garis. */
+    .sp-peta-jalur::after {
+        content: '';
+        position: absolute;
+        inset-block: 0;
+        left: var(--target);
+        width: 2px;
+        margin-left: -1px;
+        background: color-mix(in srgb, var(--color-teks) 45%, transparent);
+    }
+
+    .sp-peta-batang {
+        height: 16px;
+        border-radius: 0 4px 4px 0;
+        background: var(--color-galat);
+    }
+
+    .sp-peta-batang[data-warna='kuning'] {
+        background: var(--color-kuning);
+    }
+
+    .sp-peta-batang[data-warna='hijau'] {
+        background: var(--color-sukses);
+    }
+
+    /* Cincin sewarna kartu memisahkan penanda dari batang di belakangnya. */
+    .sp-peta-lalu {
+        position: absolute;
+        width: 3px;
+        height: 24px;
+        margin-left: -1.5px;
+        border-radius: 2px;
+        background: var(--color-teks);
+        box-shadow: 0 0 0 2px var(--color-kartu);
+        z-index: 1;
+    }
+
+    .sp-peta-angka {
+        padding-left: 12px;
+        font-size: 14px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .sp-peta-angka[data-warna='merah'] > span {
         color: var(--color-galat);
     }
 
-    .sp-bio-ubah .sp-arah[data-status='stabil'] {
+    .sp-peta-angka[data-warna='kuning'] > span {
+        color: var(--color-kuning);
+    }
+
+    .sp-peta-angka[data-warna='hijau'] > span {
+        color: var(--color-sukses);
+    }
+
+    .sp-peta-gerak {
+        color: var(--color-redup);
+        font-size: 13px;
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    .sp-peta-gerak[data-status='membaik'] {
+        color: var(--color-sukses);
+    }
+
+    .sp-peta-gerak[data-status='menurun'] {
+        color: var(--color-galat);
+    }
+
+    .sp-peta-subjudul {
+        margin: 18px 0 8px;
+        color: var(--color-redup);
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .sp-peta-tanpa {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .sp-peta-tanpa a {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 44px;
+        padding: 0 14px;
+        border: 1px solid var(--color-garis);
+        border-radius: var(--radius-sp);
+        color: inherit;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+        text-decoration: none;
+    }
+
+    .sp-peta-tanpa a:hover {
+        background: var(--color-sorot);
+    }
+
+    @media (max-width: 639px) {
+        .sp-peta-daftar {
+            --nama: 0px;
+            --ki: 0px;
+            --angka: 66px;
+            --gerak: 50px;
+        }
+
+        .sp-peta-baris {
+            grid-template-columns: minmax(0, 1fr);
+            padding: 6px 0 0;
+        }
+
+        .sp-peta-sumbu {
+            padding: 0;
+        }
+
+        /* Nama sisi pindah ke atas batangnya; kolomnya sendiri tidak muat. */
+        .sp-peta-sisi > .sp-peta-satu:not(:only-child) .sp-peta-ki {
+            grid-column: 1 / -1;
+        }
+
+        .sp-peta-sisi > .sp-peta-satu:not(:only-child) .sp-peta-jalur {
+            grid-column: 2;
+        }
+
+        .sp-peta-jalur {
+            height: 28px;
+        }
+    }
+
+    .sp-bio-gerak[data-status='naik'] {
+        color: var(--color-sukses);
+    }
+
+    .sp-bio-gerak[data-status='turun'] {
+        color: var(--color-galat);
+    }
+
+    .sp-bio-gerak[data-status='stabil'] {
         color: var(--color-redup);
     }
 
@@ -3745,69 +4168,347 @@
 
     .sp-bio-panah {
         color: var(--color-redup);
-        transition: transform 0.15s;
+        font-size: 18px;
     }
 
-    .sp-bio-item[open] .sp-bio-panah {
-        transform: rotate(180deg);
+    /*
+     * Pop-up rincian satu tes. Di layar lebar melayang di tengah, di HP naik
+     * dari bawah supaya tombol dan angkanya dekat dengan jempol.
+     */
+    .sp-rinci {
+        width: min(680px, calc(100vw - 32px));
+        max-height: calc(100dvh - 48px);
+        margin: auto;
+        padding: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border: 1px solid var(--color-garis);
+        border-radius: var(--radius-kartu);
+        background: var(--color-kartu);
+        color: var(--color-teks);
     }
 
-    .sp-bio-isi {
+    .sp-rinci::backdrop {
+        background: rgb(0 0 0 / 0.7);
+    }
+
+    .sp-rinci-kepala {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--color-garis);
+        background: var(--color-kartu);
+    }
+
+    .sp-rinci-kepala h2 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 800;
+    }
+
+    .sp-rinci-kepala p {
+        margin: 2px 0 0;
+        font-size: 13px;
+    }
+
+    .sp-rinci-isi {
         display: grid;
-        gap: 20px;
         grid-template-columns: minmax(0, 1fr);
-        padding: 8px 16px 20px;
+        gap: 20px;
+        padding: 18px 20px 24px;
     }
 
-    @media (min-width: 900px) {
-        .sp-bio-isi {
-            grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-        }
+    .sp-rinci-angka {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px 32px;
+        margin: 0;
     }
 
-    .sp-bio-grafik-bingkai {
-        position: relative;
-        padding-left: 44px;
+    .sp-rinci-angka dt {
+        color: var(--color-redup);
+        font-size: 13px;
     }
 
-    .sp-bio-grafik .sp-grafik {
-        width: 100%;
-        height: 200px;
+    .sp-rinci-angka dd {
+        margin: 2px 0 0;
+        padding: 0;
+        font-size: 14px;
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
     }
 
-    .sp-bio-sumbu {
-        position: absolute;
-        left: 0;
-        font-size: 11px;
+    .sp-peta-angka[data-warna] > .sp-rinci-sisi {
         color: var(--color-redup);
     }
 
-    .sp-bio-sumbu-atas {
-        top: 2px;
+    .sp-rinci-angka strong {
+        font-size: 18px;
+        font-weight: 800;
     }
 
-    .sp-bio-sumbu-bawah {
-        bottom: 2px;
+    .sp-rinci-catatan {
+        margin: 10px 0 0;
+        font-size: 13px;
     }
 
+    .sp-rinci .sp-grafik {
+        display: block;
+        max-width: none;
+        max-height: none;
+    }
+
+    /* Angka skala di kolom kiri selebar angka terpanjangnya, grafik dan nama sesi di kolom kanan. */
+    .sp-tren-kisi {
+        display: grid;
+        grid-template-columns: calc(var(--huruf) * 1ch + 10px) minmax(0, 1fr);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .sp-tren-satuan {
+        grid-column: 1 / -1;
+        margin-bottom: 2px;
+        color: var(--color-redup);
+    }
+
+    .sp-tren-skala {
+        position: relative;
+        color: var(--color-redup);
+    }
+
+    .sp-tren-skala span {
+        position: absolute;
+        right: 10px;
+        line-height: 1;
+        transform: translateY(-50%);
+        white-space: nowrap;
+    }
+
+    .sp-tren-kisi .sp-bio-sesi {
+        grid-column: 2;
+    }
+
+    .sp-tren-garis {
+        stroke: var(--color-garis);
+        stroke-width: 1px;
+        vector-effect: non-scaling-stroke;
+    }
+
+    .sp-tren-target {
+        stroke: var(--color-teks);
+        stroke-width: 1.5px;
+        stroke-dasharray: 2 4;
+        vector-effect: non-scaling-stroke;
+    }
+
+    .sp-legenda-target::before {
+        content: '';
+        display: inline-block;
+        width: 18px;
+        margin-right: 6px;
+        border-top: 2px dotted var(--color-teks);
+        vertical-align: middle;
+    }
+
+    /* Grafiknya membesar mengikuti lebar pop-up, tetapi garisnya tetap tipis. */
+    .sp-rinci .sp-grafik-garis,
+    .sp-rinci .sp-grafik-titik {
+        stroke-width: 2.5px;
+        vector-effect: non-scaling-stroke;
+    }
+
+    .sp-rinci .sp-grafik-titik {
+        r: 1.8px;
+    }
+
+    .sp-rinci-angka .sp-rinci-sisi {
+        color: var(--color-redup);
+        font-size: 13px;
+        font-weight: 400;
+    }
+
+    .sp-rinci .sp-kartu-biomotor-rinci {
+        border-top: 1px solid var(--color-garis-samar);
+    }
+
+    .sp-rinci .sp-kartu-biomotor-rinci > summary::after {
+        content: '▾';
+        margin-left: auto;
+        color: var(--color-redup);
+    }
+
+    .sp-rinci .sp-kartu-biomotor-rinci[open] > summary::after {
+        transform: rotate(180deg);
+    }
+
+    /* Tanpa JavaScript pop-up tidak bisa dibuka, jadi isinya tampil biasa di bawah halaman. */
+    .sp-rinci-kaki {
+        margin: 18px 0 0;
+    }
+
+    @media (scripting: none) {
+        /* Tautannya sudah menuju profil, jadi tanpa JavaScript pop-up ini tidak perlu dijajarkan. */
+        .sp-rinci[data-hanya-js] {
+            display: none;
+        }
+
+        .sp-rinci:not([data-hanya-js]) {
+            display: block;
+            position: static;
+            width: auto;
+            max-height: none;
+            margin: 20px 0 0;
+        }
+
+        .sp-rinci [data-tutup-rinci] {
+            display: none;
+        }
+    }
+
+    @media (max-width: 639px) {
+        .sp-rinci {
+            width: 100%;
+            max-width: 100%;
+            max-height: calc(100dvh - 56px);
+            margin: auto 0 0;
+            border-radius: var(--radius-kartu) var(--radius-kartu) 0 0;
+        }
+
+        .sp-rinci-kepala,
+        .sp-rinci-isi {
+            padding-inline: 16px;
+        }
+    }
+
+    .sp-belum-dites h3 {
+        margin: 0 0 8px;
+        font-size: 14px;
+        font-weight: 700;
+    }
+
+    .sp-belum-dites ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .sp-belum-dites a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 14px;
+        border: 1px solid var(--color-garis);
+        border-radius: var(--radius-sp);
+        background: var(--color-kartu);
+        color: var(--color-teks);
+        font-size: 14px;
+        text-decoration: none;
+    }
+
+    .sp-belum-dites a:hover {
+        border-color: var(--color-aksen);
+    }
+
+    .sp-lipat > summary {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 52px;
+        padding: 0 16px;
+        border: 1px solid var(--color-garis);
+        border-radius: var(--radius-kartu);
+        background: var(--color-kartu);
+        cursor: pointer;
+        list-style: none;
+    }
+
+    .sp-lipat > summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .sp-lipat > summary::after {
+        content: '▾';
+        margin-left: auto;
+        color: var(--color-redup);
+    }
+
+    .sp-lipat[open] > summary::after {
+        transform: rotate(180deg);
+    }
+
+    .sp-lipat > summary:hover {
+        background: var(--color-sorot);
+    }
+
+    .sp-lipat > summary h2 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 700;
+    }
+
+    .sp-lipat > summary .sp-redup {
+        font-size: 13px;
+    }
+
+    /* Lebar tiap label nol dan isinya melebar dari tengah: letaknya tepat di bawah titik grafik (tepi 8 dari 160). */
     .sp-bio-sesi {
         display: flex;
         justify-content: space-between;
         list-style: none;
-        margin: 6px 0 0 44px;
+        margin: 8px 5% 0;
         padding: 0;
-        font-size: 11px;
+        font-size: 12px;
         color: var(--color-redup);
-        text-align: center;
+        white-space: nowrap;
+    }
+
+    .sp-bio-sesi li {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 0;
     }
 
     .sp-bio-sesi strong {
-        display: block;
         color: var(--color-teks);
         font-weight: 600;
     }
 
-    .sp-bio-analisis h4 {
+    .sp-bio-sesi-nilai {
+        color: var(--color-teks);
+        font-size: 14px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .sp-bio-sesi-nilai[data-sisi='kanan']::before,
+    .sp-bio-sesi-nilai[data-sisi='kiri']::before {
+        content: '';
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        margin-right: 4px;
+        border: 2px solid var(--color-seri-kini);
+        border-radius: 50%;
+        background: var(--color-seri-kini);
+        vertical-align: 1px;
+    }
+
+    .sp-bio-sesi-nilai[data-sisi='kiri']::before {
+        border-color: var(--color-seri-lalu);
+        background: transparent;
+    }
+
+    .sp-bio-analisis h3 {
         margin: 0 0 6px;
         font-size: 14px;
         font-weight: 800;
@@ -4004,6 +4705,7 @@
 
     .sp-sorot-kartu {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: 4px;
         background: var(--color-kartu);
         border: 1px solid var(--color-garis);
@@ -4035,6 +4737,10 @@
         font-size: 12px;
         font-weight: 800;
         vertical-align: middle;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .sp-sorot-bar {
@@ -4699,6 +5405,159 @@
     }
 
     /*
+     * Isi hasil tes model tabel. Kepala tabel dan kolom atlet menempel saat
+     * digulir, seperti "Freeze Panes": angka tanpa nama atletnya gampang salah baris.
+     */
+    .sp-isian-alat {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        gap: 12px 20px;
+    }
+
+    .sp-isian-alat .sp-penyaring-isian {
+        flex: 0 1 260px;
+    }
+
+    .sp-isian-petunjuk {
+        flex: 1 1 320px;
+        max-width: 62ch;
+        font-size: 14px;
+    }
+
+    .sp-isian-galat {
+        margin-top: 6px;
+        padding-left: 18px;
+        list-style: disc;
+    }
+
+    .sp-isian-wadah {
+        /* Tinggi layar dikurangi kepala halaman dan tombol simpan, supaya baris terbawah tidak tertutup. */
+        max-height: max(320px, calc(100dvh - 345px));
+        overflow: auto;
+        border: 1px solid var(--color-garis);
+        border-radius: var(--radius-sp);
+        background: var(--color-kartu);
+        scroll-padding: 88px 0 0 150px;
+    }
+
+    /* separate, bukan collapse: garis sel yang menyatu ikut tergulir dan lepas dari sel yang menempel. */
+    .sp-isian-tabel {
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 14px;
+    }
+
+    .sp-isian-tabel th,
+    .sp-isian-tabel td {
+        border-right: 1px solid var(--color-garis-samar);
+        border-bottom: 1px solid var(--color-garis-samar);
+    }
+
+    .sp-isian-tabel .sp-isian-mulai {
+        border-left: 1px solid var(--color-garis);
+    }
+
+    .sp-isian-tabel thead {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+    }
+
+    .sp-isian-tabel thead th {
+        padding: 8px 10px;
+        background: var(--color-nonaktif);
+        text-align: center;
+        vertical-align: bottom;
+        white-space: nowrap;
+    }
+
+    .sp-isian-tabel thead tr + tr th {
+        padding-top: 4px;
+        color: var(--color-redup);
+        font-size: 13px;
+        font-weight: 400;
+    }
+
+    .sp-isian-tabel .sp-isian-atlet {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        min-width: 116px;
+        max-width: 190px;
+        padding: 8px 12px;
+        border-right-color: var(--color-garis);
+        background: var(--color-nonaktif);
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+
+    .sp-isian-tabel .sp-isian-atlet small {
+        display: block;
+        color: var(--color-redup);
+        font-weight: 400;
+    }
+
+    .sp-isian-tabel td {
+        padding: 0;
+    }
+
+    .sp-isian-tabel input {
+        width: 100%;
+        min-width: 84px;
+        height: 44px;
+        min-height: 44px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        font-size: 16px;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+    }
+
+    .sp-isian-tabel tbody tr:hover td {
+        background: var(--color-sorot);
+    }
+
+    .sp-isian-tabel input:focus {
+        outline: 2px solid var(--color-aksen);
+        outline-offset: -2px;
+    }
+
+    .sp-isian-tabel input[data-berubah] {
+        background: var(--color-aksen-latar);
+        font-weight: 700;
+    }
+
+    .sp-isian-tabel input[aria-invalid='true'] {
+        background: var(--color-galat-latar);
+        box-shadow: inset 0 0 0 2px var(--color-galat);
+    }
+
+    .sp-isian-tabel input:disabled {
+        background: var(--color-sorot);
+        cursor: not-allowed;
+    }
+
+    .sp-isian-simpan {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+    }
+
+    @media (max-width: 639px) {
+        .sp-isian-tabel .sp-isian-atlet {
+            max-width: 148px;
+        }
+
+        .sp-isian-tabel input {
+            min-width: 96px;
+        }
+    }
+
+    /*
      * Penjelasan "cara dihitung / cara membaca": tertutup sebagai tombol kecil
      * "ⓘ …", terbuka hanya bila ditekan. Isinya tetap di HTML untuk pembaca
      * layar dan tetap tercetak.
@@ -5190,6 +6049,7 @@
 
     .sp-kepala,
     .sp-nav,
+    .sp-tab-layar,
     .sp-tombol,
     .sp-tautan-bahaya {
         display: none !important;
@@ -8407,15 +9267,16 @@
         line-height: 1.15;
     }
 
+    /* Lebar untuk nama lengkap; nama yang lebih panjang turun baris, tidak menimpa kolom sebelahnya. */
     .sp-tim-heat tbody th {
-        width: 74px;
+        width: 132px;
         background: #f5efe9;
         text-align: left;
-        white-space: nowrap;
+        overflow-wrap: anywhere;
     }
 
     .sp-tim-heat thead th:first-child {
-        width: 74px;
+        width: 132px;
     }
 
     .sp-tim-heat small {

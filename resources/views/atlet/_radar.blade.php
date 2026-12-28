@@ -34,17 +34,17 @@
     $bagian = [];
     foreach ($sumbu as $n => $s) {
         $isi = $s['persen'] !== null
-            ? 'atlet '.$f($s['persen'], 1).' persen dari benchmark'
+            ? 'atlet '.$f($s['persen'], 1).' persen dari target'
             : 'atlet '.$frasa[$s['status']];
         if ($adaTim) {
             $isi .= $s['persenTim'] !== null
-                ? ', rerata tim '.$f($s['persenTim'], 1).' persen dari '.$s['nTim'].' atlet'
-                : ', rerata tim tidak ada nilai';
+                ? ', rata-rata tim '.$f($s['persenTim'], 1).' persen dari '.$s['nTim'].' atlet'
+                : ', rata-rata tim tidak ada nilai';
         }
         $bagian[] = ($n + 1).'. '.$s['nama'].': '.$isi;
     }
-    $judul = 'Radar '.$athlete->label.' terhadap benchmark, '.$radar['sesi'].'. Skala 0 sampai '.$f(Radar::SKALA_MAKS, 0).' persen, cincin benchmark di '.$f(Persentase::SETARA, 0).' persen. '
-        .'Garis yang digambar: garis atlet'.($adaTim ? ', garis rerata tim' : '').', dan cincin benchmark. '
+    $judul = 'Radar '.$athlete->label.' terhadap target, '.$radar['sesi'].'. Skala 0 sampai '.$f(Radar::SKALA_MAKS, 0).' persen, cincin target di '.$f(Persentase::SETARA, 0).' persen. '
+        .'Garis yang digambar: garis atlet'.($adaTim ? ', garis rata-rata tim' : '').', dan cincin target. '
         .implode('; ', $bagian).'.';
 
     $ruasAtlet = Radar::ruas($persenAtlet);
@@ -52,11 +52,11 @@
 @endphp
 
 <section data-radar-bagian aria-labelledby="judul-radar">
-    <h2 class="sp-kepala-bagian mt-8" id="judul-radar">Radar terhadap benchmark</h2>
+    <h3 class="sp-kepala-bagian mt-4" id="judul-radar">Radar terhadap target</h3>
     <p class="sp-bantuan">
         Sesi: <strong>{{ $radar['sesi'] }}</strong>, sesi terakhir yang punya nilai atlet ini.
         Makin jauh dari pusat makin baik, untuk setiap item; item "makin kecil makin baik" sudah dibalik.
-        Cincin putus-putus adalah benchmark ({{ $f(Persentase::SETARA, 0) }}%).
+        Cincin putus-putus adalah target ({{ $f(Persentase::SETARA, 0) }}%).
     </p>
 
     <div class="sp-radar mt-3">
@@ -105,9 +105,9 @@
 
             <p class="sp-radar-kunci">
                 <span class="sp-radar-kunci-atlet">Atlet (garis penuh, titik bulat)</span>
-                <span class="sp-radar-kunci-benchmark">Benchmark {{ $f(Persentase::SETARA, 0) }}% (putus-putus)</span>
+                <span class="sp-radar-kunci-benchmark">Target {{ $f(Persentase::SETARA, 0) }}% (putus-putus)</span>
                 @if ($adaTim)
-                    <span class="sp-radar-kunci-tim">Rerata tim (titik-titik, belah ketupat)</span>
+                    <span class="sp-radar-kunci-tim">Rata-rata tim (titik-titik, belah ketupat)</span>
                 @endif
             </p>
         </div>
@@ -121,9 +121,9 @@
                             <th scope="col">No</th>
                             <th scope="col">Sumbu</th>
                             <th scope="col">Nilai</th>
-                            <th scope="col">% benchmark</th>
+                            <th scope="col">% target</th>
                             @if ($adaTim)
-                                <th scope="col">Rerata tim</th>
+                                <th scope="col">Rata-rata tim</th>
                             @endif
                         </tr>
                     </thead>
@@ -151,8 +151,8 @@
                 </table>
             </div>
             @if ($adaTim)
-                <p class="sp-bantuan mt-2" data-info="Arti rerata tim">
-                    Rerata tim: atlet aktif yang punya nilai di sesi ini, {{ $teksNTim }}, masing-masing terhadap benchmark gendernya.
+                <p class="sp-bantuan mt-2" data-info="Arti rata-rata tim">
+                    Rata-rata tim: atlet aktif yang punya nilai di sesi ini, {{ $teksNTim }}, masing-masing terhadap target gendernya.
                 </p>
             @endif
         </div>

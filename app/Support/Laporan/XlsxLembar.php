@@ -7,9 +7,7 @@ namespace App\Support\Laporan;
  */
 final class XlsxLembar
 {
-    public function __construct(private XlsxBuku $buku, private string $nama)
-    {
-    }
+    public function __construct(private XlsxBuku $buku, private string $nama) {}
 
     /** Nilai biasa: angka, teks, atau null (sel kosong yang tetap bergaya). */
     public function isi(string $ref, mixed $nilai, array $gaya = []): self
@@ -20,11 +18,45 @@ final class XlsxLembar
         return $this;
     }
 
-    /** Rumus Excel, dihitung Excel saat berkas dibuka. */
-    public function rumus(string $ref, string $rumus, array $gaya = []): self
+    /**
+     * Rumus Excel, dihitung Excel saat berkas dibuka. $simpanan adalah hasil
+     * yang ditulis di samping rumus, untuk pembaca yang tidak menghitung
+     * (pratinjau di HP, Protected View). Teks kosong berarti "hasilnya kosong".
+     */
+    public function rumus(string $ref, string $rumus, array $gaya = [], int|float|string|null $simpanan = null): self
     {
         $d = &$this->buku->dataLembar($this->nama);
-        $d['sel'][$ref] = [$rumus, $this->buku->idGaya($gaya), 'rumus'];
+        $d['sel'][$ref] = [$rumus, $this->buku->idGaya($gaya), 'rumus', $simpanan];
+
+        return $this;
+    }
+
+    /** Isi satu sel; untuk rumus, nilai tersimpannya. null bila sel belum diisi. */
+    public function nilai(string $ref): mixed
+    {
+        return $this->buku->nilaiSel($this->nama, $ref);
+    }
+
+    /**
+     * Grafik dari sel di lembar ini, menempati rentang sel $rentang.
+     *
+     * @param  'kolom'|'batang'  $jenis  kolom tegak atau batang mendatar
+     * @param  list<array{nama: string, nilai: string, warna: string}>  $seri  nama = sel judul seri, nilai = rentang angka
+     * @param  array{format?: string, sumbu?: string, label?: bool, acuan?: array{nama: string, nilai: string}}  $opsi  sumbu = format angka sumbu bila berbeda; acuan = garis putus-putus (target), hanya untuk kolom
+     */
+    public function grafik(string $rentang, string $jenis, string $judul, string $kategori, array $seri, array $opsi = []): self
+    {
+        $d = &$this->buku->dataLembar($this->nama);
+        $d['grafik'][] = compact('rentang', 'jenis', 'judul', 'kategori', 'seri', 'opsi');
+
+        return $this;
+    }
+
+    /** Cetak pas satu halaman A4, tanpa garis kisi. */
+    public function cetakSatuHalaman(bool $mendatar = false): self
+    {
+        $d = &$this->buku->dataLembar($this->nama);
+        $d['cetak'] = $mendatar ? 'landscape' : 'portrait';
 
         return $this;
     }
@@ -65,11 +97,14 @@ final class XlsxLembar
         return $this;
     }
 
-    /** @param  list<string>  $warna  tiga warna ARGB: rendah, tengah, tinggi */
-    public function skalaWarna(string $rentang, array $warna = ['FFF8696B', 'FFFFEB84', 'FF63BE7B']): self
+    /**
+     * @param  list<string>  $warna  tiga warna ARGB: rendah, tengah, tinggi
+     * @param  list<float>|null  $titik  tiga angka tetap untuk warnanya; null = terendah, tengah, dan tertinggi di rentang
+     */
+    public function skalaWarna(string $rentang, array $warna = ['FFF8696B', 'FFFFEB84', 'FF63BE7B'], ?array $titik = null): self
     {
         $d = &$this->buku->dataLembar($this->nama);
-        $d['skala'][] = [$rentang, $warna];
+        $d['skala'][] = [$rentang, $warna, $titik];
 
         return $this;
     }

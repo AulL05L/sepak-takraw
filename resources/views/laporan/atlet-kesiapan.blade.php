@@ -152,9 +152,9 @@
             </svg>
             <div class="sp-pr-angka sp-pr-angka-empat">
                 <div><span>RPE rata-rata</span><strong>{{ $f($l['beban']['rpeRata'], 1) }}</strong><small>{{ $l['beban']['sesi'] }} sesi</small></div>
-                <div><span>Monotony</span><strong>{{ $f($l['beban']['monotony'], 2) }}</strong><small>7 hari</small></div>
-                <div><span>Strain</span><strong>{{ $l['beban']['strain'] === null ? '–' : number_format($l['beban']['strain'], 0, ',', '.') }}</strong><small>7 hari</small></div>
-                <div><span>ACWR</span><strong>{{ $f($l['beban']['acwr'], 2) }}</strong><small>akut : kronis</small></div>
+                <div><span>Keseragaman beban</span><strong>{{ $f($l['beban']['monotony'], 2) }}</strong><small>monotony, 7 hari</small></div>
+                <div><span>Tekanan latihan</span><strong>{{ $l['beban']['strain'] === null ? '–' : number_format($l['beban']['strain'], 0, ',', '.') }}</strong><small>strain, 7 hari</small></div>
+                <div><span>Dibanding 4 minggu</span><strong>{{ $f($l['beban']['acwr'], 2) }}</strong><small>ACWR</small></div>
             </div>
         </section>
 

@@ -2,12 +2,11 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\CalcType;
 use App\Models\Athlete;
 use App\Models\TestItem;
 use App\Models\TestResult;
 use App\Models\TestSession;
-use App\Support\Tests\Calculators\Masukan;
+use App\Support\Tests\IsianTes;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -20,10 +19,8 @@ use Illuminate\Validation\Validator;
  * 'shuttle'; epley 'load' dan 'reps'. Butir yang seluruh isiannya kosong
  * dilewati; butir yang setengah terisi ditolak.
  *
- * Kalkulator hanya memeriksa kesahihan, jadi kewajaran dijaga di sini. Batas
- * dipilih longgar tetapi menolak salah ketik: waktu sprint 1-30 detik, level
- * bleep 1-21, shuttle 0-16, beban 1RM 1-500 kg, repetisi 1-30; butir tunggal
- * menurut satuannya (lihat BATAS_SATUAN).
+ * Bentuk kotak dan batas angkanya ada di IsianTes, dipakai bersama isi model
+ * tabel (StoreTestTableRequest).
  *
  * Aturan atlet nonaktif (sama dengan StoreAnthropometricRequest): MEMBUAT hasil
  * baru untuk atlet nonaktif ditolak; MENYUNTING hasil yang sudah ada tetap boleh.
@@ -32,15 +29,6 @@ class StoreTestResultRequest extends FormRequest
 {
     /** Galat hasil tes hanya tampil di bagian hasil tes (lihat ItemButirTes). */
     protected $errorBag = 'hasil_tes';
-
-    /** Batas kewajaran butir tunggal per satuan: [min, max, bilangan bulat?]. */
-    private const BATAS_SATUAN = [
-        'detik' => [0.1, 600, false],
-        'cm' => [-50, 300, false],
-        'repetisi' => [0, 300, true],
-    ];
-
-    private const BATAS_BAWAAN = [0, 1000, false];
 
     /** @var list<array{item: TestItem, side: string, inputs: array<string, mixed>}> */
     private array $terisi = [];
@@ -110,7 +98,7 @@ class StoreTestResultRequest extends FormRequest
                 continue;
             }
 
-            foreach ($item->isBilateral() ? ['kanan', 'kiri'] : [''] as $sisi) {
+            foreach (IsianTes::sisi($item) as $sisi) {
                 $data = $sisi === '' ? $isian : ($isian[$sisi] ?? []);
                 $this->periksaSatu($validator, $item, $sisi, is_array($data) ? $data : []);
             }
@@ -124,97 +112,14 @@ class StoreTestResultRequest extends FormRequest
      */
     private function periksaSatu(Validator $validator, TestItem $item, string $sisi, array $data): void
     {
-        $nama = $item->name.($sisi === '' ? '' : " ({$sisi})");
-        $tipe = $item->calc_type;
-
-        $mentah = match ($tipe) {
-            CalcType::Rast => array_map(
-                fn (int $i) => is_array($data['times'] ?? null) ? ($data['times'][$i] ?? null) : null,
-                range(0, 5),
-            ),
-            CalcType::Bleep => ['level' => $data['level'] ?? null, 'shuttle' => $data['shuttle'] ?? null],
-            CalcType::Epley => ['load' => $data['load'] ?? null, 'reps' => $data['reps'] ?? null],
-            default => ['value' => $data['value'] ?? null],
-        };
-
-        $kosong = fn (mixed $n) => $n === null || (is_string($n) && trim($n) === '');
-        $jumlahKosong = count(array_filter($mentah, $kosong));
-
-        if ($jumlahKosong === count($mentah)) {
-            return;
-        }
-
-        if ($jumlahKosong > 0) {
-            $validator->errors()->add('hasil', "{$nama}: ".match ($tipe) {
-                CalcType::Rast => 'isi keenam waktu sprint, atau kosongkan semuanya.',
-                CalcType::Bleep => 'isi level dan shuttle, atau kosongkan keduanya.',
-                default => 'isi beban dan repetisi, atau kosongkan keduanya.',
-            });
-
-            return;
-        }
-
-        $angka = array_map(fn (mixed $n) => Masukan::angka(is_string($n) ? trim($n) : $n), $mentah);
-
-        if (in_array(null, $angka, true)) {
-            $validator->errors()->add('hasil', "{$nama}: semua isian harus berupa angka.");
-
-            return;
-        }
-
-        $galat = match ($tipe) {
-            CalcType::Rast => $this->dalamBatas($angka, 1, 30, false, 'setiap waktu sprint', ' detik'),
-            CalcType::Bleep => $this->dalamBatas([$angka['level']], 1, 21, true, 'level')
-                ?? $this->dalamBatas([$angka['shuttle']], 0, 16, true, 'shuttle'),
-            CalcType::Epley => $this->dalamBatas([$angka['load']], 1, 500, false, 'beban', ' kg')
-                ?? $this->dalamBatas([$angka['reps']], 1, 30, true, 'repetisi'),
-            default => $this->batasSatuan($item, $angka['value']),
-        };
+        ['inputs' => $inputs, 'galat' => $galat] = IsianTes::periksa($item, $data);
 
         if ($galat !== null) {
+            $nama = $item->name.($sisi === '' ? '' : " ({$sisi})");
             $validator->errors()->add('hasil', "{$nama}: {$galat}");
-
-            return;
+        } elseif ($inputs !== null) {
+            $this->terisi[] = ['item' => $item, 'side' => $sisi, 'inputs' => $inputs];
         }
-
-        $teks = array_map(fn (mixed $n) => trim((string) $n), $mentah);
-
-        $this->terisi[] = [
-            'item' => $item,
-            'side' => $sisi,
-            'inputs' => $tipe === CalcType::Rast ? ['times' => $teks] : $teks,
-        ];
-    }
-
-    /**
-     * @param  array<int|string, float>  $angka
-     */
-    private function dalamBatas(array $angka, float|int $min, float|int $maks, bool $bulat, string $nama, string $satuan = ''): ?string
-    {
-        foreach ($angka as $n) {
-            if ($bulat && floor($n) !== $n) {
-                return "{$nama} harus bilangan bulat.";
-            }
-
-            if ($n < $min || $n > $maks) {
-                return "{$nama} harus antara {$this->tampil($min)} dan {$this->tampil($maks)}{$satuan}.";
-            }
-        }
-
-        return null;
-    }
-
-    private function batasSatuan(TestItem $item, float $nilai): ?string
-    {
-        [$min, $maks, $bulat] = self::BATAS_SATUAN[$item->unit] ?? self::BATAS_BAWAAN;
-        $satuan = $item->unit === '' ? '' : ' '.$item->unit;
-
-        return $this->dalamBatas([$nilai], $min, $maks, $bulat, 'nilai', $satuan);
-    }
-
-    private function tampil(float|int $n): string
-    {
-        return str_replace('.', ',', (string) $n);
     }
 
     /** Atlet nonaktif: hanya baris yang sudah ada yang boleh disunting. */

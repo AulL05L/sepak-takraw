@@ -52,6 +52,18 @@ return [
     'kunci_cabor_pelatih' => (bool) env('KUNCI_CABOR_PELATIH', false),
 
     /*
+    | Pemegang pengaturan global (batas warna, kuesioner, uji efektivitas):
+    | hanya Aulia dan Ka Naufal (keputusan 20 Desember 2026). Isi dengan email
+    | akun pelatih fisik mereka, dipisah koma. '*' berarti semua pelatih fisik;
+    | kosong berarti tidak ada, supaya lupa mengisi tidak membuka pengaturan.
+    */
+
+    'email_pengaturan' => array_values(array_filter(array_map(
+        fn (string $e) => mb_strtolower(trim($e)),
+        explode(',', (string) env('EMAIL_PENGATURAN', '')),
+    ))),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Debug Mode
     |--------------------------------------------------------------------------

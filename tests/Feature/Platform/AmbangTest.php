@@ -13,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Ambang ditetapkan pelatih fisik (keputusan 16 Des 2026).
+ * Ambang (di layar: "Batas warna") diubah pemegang pengaturan.
  */
 class AmbangTest extends TestCase
 {
@@ -32,7 +32,7 @@ class AmbangTest extends TestCase
     public function test_hanya_pelatih_fisik(): void
     {
         $this->actingAs(User::factory()->role(Role::PelatihTeknik)->create())->get('/pengaturan/ambang')->assertForbidden();
-        $this->actingAs(User::factory()->role(Role::PelatihFisik)->create())->get('/pengaturan/ambang')->assertOk()->assertSee('Ambang interpretasi');
+        $this->actingAs(User::factory()->role(Role::PelatihFisik)->create())->get('/pengaturan/ambang')->assertOk()->assertSee('Batas warna dan saran');
     }
 
     public function test_pelatih_mengubah_dan_menyetujui_ambang_tercatat_dan_versi_naik(): void

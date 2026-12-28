@@ -83,7 +83,7 @@
                     </li>
                 @endforeach
             </ol>
-            <p class="sp-kartu-ringkas-sub">● hijau · ▲ kuning · ◆ merah · ◇ belum ada baseline · – belum mengisi</p>
+            <p class="sp-kartu-ringkas-sub">● hijau · ▲ kuning · ◆ merah · ◇ belum ada data awal · – belum mengisi</p>
         </section>
     </div>
 

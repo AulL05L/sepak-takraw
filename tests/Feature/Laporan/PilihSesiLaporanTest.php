@@ -29,8 +29,8 @@ class PilihSesiLaporanTest extends TestCase
         }
         $fisik = User::factory()->role(Role::PelatihFisik)->create();
 
-        $this->actingAs($fisik)->get('/laporan')->assertOk()->assertSee('Tes baru (', false);
-        $this->actingAs($fisik)->get('/laporan?sesi='.$lama->id)->assertOk()->assertSee('Tes lama (', false);
+        $this->actingAs($fisik)->get('/laporan')->assertOk()->assertSee('atlet aktif · Tes baru · 1 Desember 2026');
+        $this->actingAs($fisik)->get('/laporan?sesi='.$lama->id)->assertOk()->assertSee('atlet aktif · Tes lama · 1 Oktober 2026');
         $this->actingAs($fisik)->get("/atlet/{$a->id}/laporan?sesi={$lama->id}")->assertOk()->assertSee('name="sesi"', false);
     }
 }

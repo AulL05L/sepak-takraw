@@ -7,7 +7,9 @@
         <div class="min-w-0">
             <span class="sp-kicker">Sesi tes</span>
             <h1 class="sp-judul mt-1">{{ $sesi->label }}</h1>
-            <p class="sp-redup mt-1">{{ $sesi->test_date->translatedFormat('l, j F Y') }}</p>
+            @unless ($sesi->tanggal_perkiraan)
+                <p class="sp-redup mt-1">{{ $sesi->test_date->translatedFormat('l, j F Y') }}</p>
+            @endunless
         </div>
 
         @can('update', $sesi)
@@ -28,7 +30,7 @@
                 @if ($sesi->completed_at === null)
                     <p class="sp-kartu-ringkas-teks">
                         Sesi belum ditandai selesai. Setelah semua hasil masuk, tandai selesai: nilai dan
-                        % performance tiap atlet dikirim ke satu tab di spreadsheet laporan.
+                        persen dari target tiap atlet dikirim ke satu tab di Google Sheets.
                     </p>
                 @else
                     <p class="sp-kartu-ringkas-teks">
@@ -52,7 +54,7 @@
 
                 @if ($sesi->sheets_sent_at && $sheets->urlSpreadsheet())
                     <p class="sp-kartu-ringkas-sub">
-                        <a href="{{ $sheets->urlSpreadsheet() }}" class="sp-tautan-profil" target="_blank" rel="noopener">Buka spreadsheet ›</a>
+                        <a href="{{ $sheets->urlSpreadsheet() }}" class="sp-tautan-profil" target="_blank" rel="noopener">Buka Google Sheets ›</a>
                     </p>
                 @endif
             </div>

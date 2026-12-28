@@ -8,17 +8,19 @@
 @endphp
 
 @if ($bolehAturTarget)
-    <details class="sp-rincian mt-6" @if ($bukaTarget || ! $adaTarget || $errors->any()) open @endif id="atur-target">
-        <summary>Atur target 1RM (kg){{ $adaTarget ? '' : ' · belum ada target' }}</summary>
+    {{-- Selalu terlipat: ia diisi sesekali, sedangkan tabel di atas dibaca tiap kali. Judulnya tetap menyebut bila target belum ada. --}}
+    <details class="sp-lipat mt-6" @if ($bukaTarget || $errors->any()) open @endif id="atur-target">
+        <summary><h2>Atur target 1RM (kg){{ $adaTarget ? '' : ' · belum ada target' }}</h2></summary>
         <form method="POST" action="{{ route('dasbor.kekuatan.target') }}" class="sp-kartu mt-2">
             @csrf
             @method('PUT')
             <p class="sp-bantuan mt-0">
-                Target dipakai untuk % performance 1RM, yang dibaca di
-                <a href="{{ route('dasbor.ringkasan-tim') }}">Ringkasan tim</a> bersama item tes lain dan ikut di
+                Target dipakai untuk persen 1RM, yang dibaca di
+                <a href="{{ route('dasbor.ringkasan-tim') }}">Nilai per atlet</a> bersama item tes lain dan ikut di
                 laporan Google Sheets. Kosongkan untuk "belum ada target". Berlaku untuk semua sesi.
             </p>
-            <table class="sp-tabel mt-3">
+            <div class="sp-gulung mt-3">
+            <table class="sp-tabel">
                 <thead>
                     <tr>
                         <th scope="col">Gerakan</th>
@@ -44,6 +46,7 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
             @if ($errors->any())
                 <p class="sp-pesan sp-pesan-galat mt-3" role="alert">{{ $errors->first() }}</p>
             @endif

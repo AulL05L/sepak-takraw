@@ -1,13 +1,15 @@
 @extends('layouts.app')
 
-@section('title', 'Antropometri · '.config('app.name'))
+@section('title', 'Pengukuran tubuh · '.config('app.name'))
 
 @section('content')
     <div class="flex flex-wrap items-start gap-4">
         <div class="min-w-0">
-            <span class="sp-kicker">Antropometri &middot; {{ $sesi->label }}</span>
+            <span class="sp-kicker">Pengukuran tubuh &middot; {{ $sesi->label }}</span>
             <h1 class="sp-judul mt-1">{{ $baris->athlete->label }}</h1>
-            <p class="sp-redup mt-1">{{ $sesi->test_date->translatedFormat('l, j F Y') }}</p>
+            @unless ($sesi->tanggal_perkiraan)
+                <p class="sp-redup mt-1">{{ $sesi->test_date->translatedFormat('l, j F Y') }}</p>
+            @endunless
         </div>
 
         @can('update', $baris)

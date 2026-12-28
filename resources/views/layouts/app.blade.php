@@ -59,88 +59,8 @@
 
     <div class="sp-badan">
         <nav id="nav-utama" class="sp-nav" aria-label="Navigasi utama">
-            {{--
-                Menu dikelompokkan menurut maksud: PANTAU (dibuka tiap hari),
-                INPUT DATA (tempat mencatat), dan ANALISIS (dibuka sesekali).
-                Kelompok yang tidak punya satu butir pun untuk peran ini tidak
-                ditampilkan judulnya.
-
-                "Ringkasan" adalah satu butir untuk DUA layar: hak aksesnya
-                tidak berubah, agregat skuad terbuka untuk manajemen dan
-                tertutup untuk pelatih teknik; heatmap per atlet kebalikannya
-                (CB-4). Tiap peran masuk ke layar yang memang boleh ia lihat.
-            --}}
-            @php
-                $u = auth()->user();
-                $bolehRingkasanTim = $u->can('viewTeam', App\Models\TestResult::class);
-                $bolehRingkasanAgregat = $u->can('viewSummary', App\Models\ReadinessEntry::class);
-
-                /*
-                 * Menu per peran, mengikuti tugasnya:
-                 * - Atlet: tugas hari ini lebih dulu (isi kesiapan, isi RPE), lalu data dirinya.
-                 * - Pelatih teknik: hanya membaca. Latihan dan tes ditaruh di "Riwayat",
-                 *   bukan "Input data", karena ia tidak bisa mengisi apa pun.
-                 * - Pelatih fisik: Pantau, Input data, Analisis.
-                 * - Manajemen: satu ringkasan skuad.
-                 * Hak aksesnya tetap dari Policy; yang berubah hanya susunan dan nama butirnya.
-                 */
-                if ($u->role->isAtlet()) {
-                    $kelompokNav = [
-                        'Hari ini' => array_filter([
-                            $u->athlete_id ? ['/saya', 'Beranda', request()->is('saya')] : null,
-                        ]),
-                        'Isi data' => array_filter([
-                            $u->can('create', App\Models\ReadinessEntry::class)
-                                ? ['/readiness', 'Kesiapan harian', request()->is('readiness*')] : null,
-                            $u->can('viewAny', App\Models\TrainingSession::class)
-                                ? ['/latihan', 'Latihan & RPE', request()->is('latihan*')] : null,
-                        ]),
-                        'Data saya' => array_filter([
-                            $u->athlete_id ? ['/atlet/'.$u->athlete_id.'/detail', 'Profil & grafik', request()->is('atlet/*')] : null,
-                            $u->can('viewAny', App\Models\TestSession::class)
-                                ? ['/tes', 'Hasil tes', request()->is('tes*')] : null,
-                            $u->athlete_id ? ['/atlet/'.$u->athlete_id.'/laporan', 'Laporan saya', request()->is('atlet/*/laporan*')] : null,
-                        ]),
-                        'Akun' => [['/ganti-sandi', 'Ganti sandi', request()->is('ganti-sandi')]],
-                    ];
-                } else {
-                    $bolehIsi = $u->role->managesAthletes();
-                    $kelompokNav = [
-                        'Pantau' => array_filter([
-                            $u->can('viewTeam', App\Models\ReadinessEntry::class)
-                                ? ['/dasbor', 'Hari ini', request()->is('dasbor')] : null,
-                            $u->can('viewTeam', App\Models\ReadinessEntry::class)
-                                ? ['/dasbor/pemulihan', 'Pemulihan', request()->is('dasbor/pemulihan')] : null,
-                            ($bolehRingkasanTim || $bolehRingkasanAgregat)
-                                ? [$bolehRingkasanTim ? '/dasbor/ringkasan-tim' : '/ringkasan', 'Ringkasan', request()->is('dasbor/ringkasan-tim') || request()->is('ringkasan')] : null,
-                            $u->can('viewAny', App\Models\Athlete::class)
-                                ? ['/atlet', 'Atlet', request()->is('atlet*')] : null,
-                        ]),
-                        ($bolehIsi ? 'Input data' : 'Riwayat') => array_filter([
-                            $u->can('viewAny', App\Models\ReadinessQuestionnaire::class)
-                                ? ['/kuesioner', 'Kuesioner', request()->is('kuesioner*')] : null,
-                            $u->can('viewAny', App\Models\TrainingPhase::class)
-                                ? ['/periodisasi', 'Periodisasi', request()->is('periodisasi*')] : null,
-                            $u->can('viewAny', App\Models\TrainingSession::class)
-                                ? ['/latihan', 'Latihan', request()->is('latihan*')] : null,
-                            $u->can('viewAny', App\Models\TestSession::class)
-                                ? ['/tes', 'Tes', request()->is('tes*')] : null,
-                        ]),
-                        'Analisis' => array_filter([
-                            $u->can('viewTeam', App\Models\TestResult::class)
-                                ? ['/dasbor/biomotor', 'Biomotor', request()->is('dasbor/biomotor')] : null,
-                            $u->can('viewTeam', App\Models\TestResult::class)
-                                ? ['/dasbor/kekuatan', 'Kekuatan', request()->is('dasbor/kekuatan')] : null,
-                            $u->can('viewAny', App\Models\Athlete::class)
-                                ? ['/laporan', 'Laporan', request()->is('laporan*')] : null,
-                            ['/dasar-ilmiah', 'Dasar ilmiah', request()->is('dasar-ilmiah')],
-                            $bolehIsi ? ['/pengaturan/ambang', 'Ambang', request()->is('pengaturan/ambang')] : null,
-                            ['/efektivitas', 'Uji efektivitas', request()->is('efektivitas')],
-                        ]),
-                        'Akun' => [['/ganti-sandi', 'Ganti sandi', request()->is('ganti-sandi')]],
-                    ];
-                }
-            @endphp
+            {{-- Susunan dan nama butir per peran: App\Support\Tampilan\Menu. --}}
+            @php($u = auth()->user())
 
             @if (App\Support\Cabor\Cabor::terkunci())
                 {{-- Pelatih terkunci pada cabor akunnya: nama cabor saja, tanpa pilihan. --}}
@@ -163,13 +83,18 @@
                 </form>
             @endif
 
-            @foreach ($kelompokNav as $judulKelompok => $butir)
-                @if ($butir !== [])
-                    <span class="sp-nav-kelompok" aria-hidden="true">{{ $judulKelompok }}</span>
-                    @foreach ($butir as [$href, $label, $aktif])
-                        <a href="{{ $href }}" class="sp-nav-item" data-ikon="{{ \Illuminate\Support\Str::slug($label) }}"
-                           @if ($aktif) aria-current="page" @endif>{{ $label }}</a>
-                    @endforeach
+            @foreach (App\Support\Tampilan\Menu::untuk($u) as $kelompok)
+                @if ($kelompok['lipat'])
+                    {{-- Tertutup sampai dibuka, kecuali salah satu layarnya sedang dibuka. --}}
+                    <details class="sp-nav-lipat" @if (in_array(true, array_column($kelompok['butir'], 'aktif'), true)) open @endif>
+                        <summary>{{ $kelompok['judul'] }}</summary>
+                        @each('partials.butir-menu', $kelompok['butir'], 'butir')
+                    </details>
+                @else
+                    @if ($kelompok['judul'] !== null)
+                        <span class="sp-nav-kelompok" aria-hidden="true">{{ $kelompok['judul'] }}</span>
+                    @endif
+                    @each('partials.butir-menu', $kelompok['butir'], 'butir')
                 @endif
             @endforeach
             {{--
@@ -182,16 +107,28 @@
                     <strong>{{ auth()->user()->name }}</strong>
                     <span>{{ auth()->user()->role->label() }}</span>
                 </span>
-                <form method="POST" action="/logout" class="ml-auto">
-                    @csrf
-                    <button type="submit" class="sp-nav-keluar">Keluar</button>
-                </form>
+                <div class="sp-nav-akun">
+                    <a href="/ganti-sandi" class="sp-nav-sandi" @if (request()->is('ganti-sandi')) aria-current="page" @endif>Ganti sandi</a>
+                    <form method="POST" action="/logout">
+                        @csrf
+                        <button type="submit" class="sp-nav-keluar">Keluar</button>
+                    </form>
+                </div>
             </div>
         </nav>
 
         <main class="sp-isi">
             @if (session('status'))
                 <p class="sp-pesan sp-pesan-sukses mb-6">{{ session('status') }}</p>
+            @endif
+
+            {{-- Layar yang digabung di satu butir menu (Hari ini, Tes fisik) dipilih di sini. --}}
+            @if ($tabLayar = App\Support\Tampilan\Menu::tab($u))
+                <nav class="sp-tab-layar" aria-label="{{ $tabLayar['nama'] }}">
+                    @foreach ($tabLayar['butir'] as $butir)
+                        <a href="{{ $butir['href'] }}" @if ($butir['aktif']) aria-current="page" @endif>{{ $butir['label'] }}</a>
+                    @endforeach
+                </nav>
             @endif
 
             @yield('content')

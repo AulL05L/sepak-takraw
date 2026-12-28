@@ -7,6 +7,7 @@ use App\Models\Athlete;
 use App\Models\TestItem;
 use App\Models\TestResult;
 use App\Models\TestSession;
+use App\Support\Tests\SesiTes;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -103,7 +104,8 @@ final class DasborHasilTes
                 ->orWhere(fn ($q) => $q->whereDate('s.test_date', $sesi->test_date->toDateString())->where('s.id', '<', $sesi->id)))
             ->orderByDesc('s.test_date')
             ->orderByDesc('s.id')
-            ->get(['r.test_item_id', 'r.side', 'r.value', 's.label']);
+            ->get(['r.test_item_id', 'r.side', 'r.value', 's.label'])
+            ->each(SesiTes::rapikan(...));
 
         $hasil = [];
         foreach ($baris as $b) {

@@ -2,7 +2,12 @@
      Galat dibaca dari error bag hasil_tes; formulir isiannya ada di halaman per atlet. --}}
 @php($bag = $errors->getBag('hasil_tes'))
 <section class="sp-kartu sp-gulung mt-6">
-    <h2 class="sp-kepala-bagian">Hasil tes fisik</h2>
+    <div class="flex flex-wrap items-center gap-3">
+        <h2 class="sp-kepala-bagian">Hasil tes fisik</h2>
+        @if ($bisaUbah)
+            <a href="/tes/{{ $sesi->id }}/isi-tabel" class="sp-tombol sp-tombol-utama ml-auto">Isi semua atlet (tabel)</a>
+        @endif
+    </div>
     @if ($bag->any())
         <div class="sp-pesan sp-pesan-galat mt-3">
             @foreach ($bag->all() as $galat)

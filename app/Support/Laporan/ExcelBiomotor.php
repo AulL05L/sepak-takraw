@@ -5,10 +5,13 @@ namespace App\Support\Laporan;
 use App\Actions\Readiness\RecordReadinessEntry;
 use App\Enums\Attendance;
 use App\Models\Athlete;
+use App\Models\AuditLog;
 use App\Models\TestItem;
 use App\Models\TestSession;
 use App\Support\Benchmark\Persentase;
 use App\Support\Cabor\Cabor;
+use App\Support\Tests\Calculators\EpleyCalculator;
+use App\Support\Tests\SesiTes;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -32,17 +35,29 @@ use Illuminate\Support\Facades\DB;
  *   menulis sesi mana yang menjadi Test berapa.
  * - Rumus %Performance diberi IF supaya sel kosong tetap kosong, bukan 0% atau
  *   #DIV/0!, dan %Overall merata-ratakan SEMUA item tes yang sama di setiap
- *   baris (di workbook asli daftarnya berbeda-beda per baris).
+ *   baris (di workbook asli daftarnya berbeda-beda per baris). Kanan dan kiri
+ *   dihitung sebagai satu item, sama dengan layar aplikasi (lihat Rerata).
  * - Vertical Jump Test 4 dibagi benchmark (di workbook asli dibagi Test 3).
  * - Peringkat memakai seluruh baris atlet, bukan baris 4 sampai 10 saja.
  * - Batas kategori IMT mengikuti sistem: TINGGI mulai 23,9.
- * - Epley ditulis beban x (1 + rep/30), sama dengan perhitungan sistem.
+ * - Epley ditulis beban x (1 + 0,0333 x rep), sama dengan perhitungan sistem.
+ *
+ * Setiap rumus juga membawa hasilnya, untuk pembaca yang tidak menghitung
+ * (pratinjau di HP, Protected View). Excel tetap menghitung ulang saat dibuka.
+ *
+ * Tambahan di luar workbook asli: lembar Grafik Tim dan satu lembar per atlet
+ * (lihat LembarGrafik).
  */
 final class ExcelBiomotor
 {
-    private const BARIS_AWAL = 4;
+    public const LEMBAR = 'BMI & Biomotor';
 
-    private const TES = 4;
+    public const BARIS_AWAL = 4;
+
+    public const TES = 4;
+
+    /** Skala warna persen target: merah 50% ke bawah, kuning 75%, hijau 100% ke atas. */
+    public const TITIK_PERSEN = [0.5, 0.75, 1];
 
     private const KEPALA = ['tebal' => true, 'rata' => 'center', 'bungkus' => true, 'garis' => true];
 
@@ -85,13 +100,22 @@ final class ExcelBiomotor
     /** @var array<int, array<int, array{tinggi: int, berat: float}>> */
     private array $ukur = [];
 
+    /** @var array<int, array{baris: int, tes: ?int}> */
+    private array $satuRm = [];
+
     public function buat(): XlsxBuku
     {
         $this->muat();
         $buku = new XlsxBuku;
-        $this->lembarBiomotor($buku->lembar('BMI & Biomotor'));
+        $this->lembarBiomotor($buku->lembar(self::LEMBAR));
         $this->lembar1rm($buku->lembar('1 RM'));
-        $this->lembarKeterangan($buku->lembar('Keterangan'));
+
+        // Tab Grafik Tim dan Keterangan di depan; isinya mengambil dari lembar atlet, jadi ditulis sesudahnya.
+        [$tim, $keterangan] = [$buku->lembar('Grafik Tim'), $buku->lembar('Keterangan')];
+        $grafik = new LembarGrafik($buku, $this->atlet, $this->sesi, $this->satuRm);
+        $grafik->perAtlet();
+        $grafik->tim($tim);
+        $this->lembarKeterangan($keterangan);
 
         return $buku;
     }
@@ -251,7 +275,20 @@ final class ExcelBiomotor
         // --- Satu baris per atlet ---
         foreach ($this->atlet->values() as $n => $a) {
             $r = self::BARIS_AWAL + $n;
-            $this->barisAtlet($l, $a, $r, $akhir, $absensi[$a->id] ?? [], count($bulan));
+            $this->barisAtlet($l, $a, $r, $absensi[$a->id] ?? []);
+        }
+
+        // --- Peringkat, setelah %Overall semua atlet terisi ---
+        for ($t = 0; $t < self::TES; $t++) {
+            $o = self::k('GO', $t);
+            $kolom = '$'.$o.'$'.self::BARIS_AWAL.':$'.$o.'$'.$akhir;
+            $semua = array_filter(array_map(fn ($r) => $l->nilai($o.$r), range(self::BARIS_AWAL, $akhir)), 'is_numeric');
+            foreach ($this->atlet->values() as $n => $a) {
+                $r = self::BARIS_AWAL + $n;
+                $nilai = $l->nilai($o.$r);
+                $l->rumus(self::k('GT', $t).$r, "=IF({$o}{$r}=\"\",\"\",RANK({$o}{$r},{$kolom},0))", ['tebal' => true, 'rata' => 'center', 'garis' => true, 'isi' => 'FFDDEBF7'],
+                    $nilai === '' ? '' : 1 + count(array_filter($semua, fn ($v) => $v > $nilai)));
+            }
         }
 
         // --- Skala warna seperti workbook asli ---
@@ -266,7 +303,7 @@ final class ExcelBiomotor
         $l->skalaWarna('GK'.self::BARIS_AWAL.':GR'.$akhir);
     }
 
-    private function barisAtlet(XlsxLembar $l, Athlete $a, int $r, int $akhir, array $absen, int $jumlahBulan): void
+    private function barisAtlet(XlsxLembar $l, Athlete $a, int $r, array $absen): void
     {
         $ukur = fn (int $t) => isset($this->sesi[$t]) ? ($this->ukur[$a->id][$this->sesi[$t]->id] ?? null) : null;
         $tinggi = null;
@@ -278,7 +315,7 @@ final class ExcelBiomotor
         $l->isi('B'.$r, $a->label, ['garis' => true]);
         $l->isi('C'.$r, $a->gender, self::SEL);
         $l->isi('D'.$r, $a->birth_date === null ? null : self::tanggalExcel($a->birth_date), self::SEL + ['format' => 'd mmmm yyyy']);
-        $l->rumus('E'.$r, "=IF(D{$r}=\"\",\"\",DATEDIF(D{$r},TODAY(),\"y\"))", self::SEL);
+        $l->rumus('E'.$r, "=IF(D{$r}=\"\",\"\",DATEDIF(D{$r},TODAY(),\"y\"))", self::SEL, $a->ageOn(today()) ?? '');
         $l->isi('F'.$r, $a->position ? ucfirst($a->position) : null, self::SEL);
         $l->isi('G'.$r, $tinggi ?? $a->height_cm, self::SEL);
 
@@ -286,12 +323,21 @@ final class ExcelBiomotor
             $h = self::k('H', $t);
             $bmi = self::k('L', $t);
             $l->isi($h.$r, $ukur($t)['berat'] ?? null, self::SEL);
-            $l->rumus($bmi.$r, "=IF(OR({$h}{$r}=\"\",\$G{$r}=\"\"),\"\",{$h}{$r}/((\$G{$r}/100)*(\$G{$r}/100)))", self::SEL + ['format' => '0.0']);
+            [$kg, $cm] = [$l->nilai($h.$r), $l->nilai('G'.$r)];
+            $imt = $kg === null || $cm === null ? '' : $kg / (($cm / 100) ** 2);
+            $l->rumus($bmi.$r, "=IF(OR({$h}{$r}=\"\",\$G{$r}=\"\"),\"\",{$h}{$r}/((\$G{$r}/100)*(\$G{$r}/100)))", self::SEL + ['format' => '0.0'], $imt);
             $l->rumus(self::k('P', $t).$r, "=IF({$bmi}{$r}=\"\",\"\",IF({$bmi}{$r}<18.7,\"RENDAH\",IF({$bmi}{$r}>=23.9,\"TINGGI\",\"NORMAL\")))",
-                self::SEL + ['tebal' => true]);
+                self::SEL + ['tebal' => true], $imt === '' ? '' : ($imt < 18.7 ? 'RENDAH' : ($imt >= 23.9 ? 'TINGGI' : 'NORMAL')));
         }
 
+        // Sel persen per tes: item biasa, dan item kanan-kiri sebagai pasangan.
         $persenTes = array_fill(0, self::TES, []);
+        $persenSisi = array_fill(0, self::TES, []);
+        $bagi = function (string $atas, string $bawah) use ($l): float|string {
+            [$x, $y] = [$l->nilai($atas), $l->nilai($bawah)];
+
+            return is_numeric($x) && is_numeric($y) && (float) $y !== 0.0 ? $x / $y : '';
+        };
 
         foreach (self::ITEM as [$awal, , , $nama, $tinggiBaik]) {
             $b = self::k($awal, 4);
@@ -301,7 +347,8 @@ final class ExcelBiomotor
                 $p = self::k($awal, 5 + $t);
                 $l->isi($v.$r, $this->baris($a, $t, $nama)['nilai'] ?? null, self::SEL);
                 $rumus = $tinggiBaik ? "{$v}{$r}/\${$b}{$r}" : "\${$b}{$r}/{$v}{$r}";
-                $l->rumus($p.$r, "=IF(OR({$v}{$r}=\"\",\${$b}{$r}=\"\"),\"\",{$rumus})", self::PERSEN);
+                $l->rumus($p.$r, "=IF(OR({$v}{$r}=\"\",\${$b}{$r}=\"\"),\"\",{$rumus})", self::PERSEN,
+                    $tinggiBaik ? $bagi($v.$r, $b.$r) : $bagi($b.$r, $v.$r));
                 $persenTes[$t][] = $p.$r;
             }
         }
@@ -314,8 +361,8 @@ final class ExcelBiomotor
                     $v = self::k($awal, 2 * $t + $geser);
                     $p = self::k($awal, 9 + 2 * $t + $geser);
                     $l->isi($v.$r, $this->baris($a, $t, $nama, $sisi)['nilai'] ?? null, self::SEL);
-                    $l->rumus($p.$r, "=IF(OR({$v}{$r}=\"\",\${$b}{$r}=\"\"),\"\",{$v}{$r}/\${$b}{$r})", self::PERSEN);
-                    $persenTes[$t][] = $p.$r;
+                    $l->rumus($p.$r, "=IF(OR({$v}{$r}=\"\",\${$b}{$r}=\"\"),\"\",{$v}{$r}/\${$b}{$r})", self::PERSEN, $bagi($v.$r, $b.$r));
+                    $persenSisi[$t][$nama][] = $p.$r;
                 }
             }
         }
@@ -326,21 +373,25 @@ final class ExcelBiomotor
             $berat = self::k('H', $t);
             $waktu = $this->baris($a, $t, 'RAST 6 × 35 m')['masukan']['times'] ?? [];
             $sel = [];
+            $daya = [];
+            $kg = $l->nilai($berat.$r);
             for ($i = 0; $i < 6; $i++) {
                 $w = self::k($a0, $i);
                 $d = self::k($a0, 6 + $i);
                 $l->isi($w.$r, isset($waktu[$i]) ? (float) $waktu[$i] : null, self::SEL + ['format' => '0.00']);
-                $l->rumus($d.$r, "=IF(OR({$w}{$r}=\"\",\${$berat}{$r}=\"\"),\"\",\${$berat}{$r}*35*35/({$w}{$r}*{$w}{$r}*{$w}{$r}))", self::SEL + ['format' => '0']);
+                $l->rumus($d.$r, "=IF(OR({$w}{$r}=\"\",\${$berat}{$r}=\"\"),\"\",\${$berat}{$r}*35*35/({$w}{$r}*{$w}{$r}*{$w}{$r}))", self::SEL + ['format' => '0'],
+                    $kg === null || empty($waktu[$i]) ? '' : $daya[] = $kg * 35 * 35 / ((float) $waktu[$i]) ** 3);
                 $sel[] = $w.$r;
             }
             $dari = self::k($a0, 6).$r.':'.self::k($a0, 11).$r;
             [$mx, $mn, $av, $fi, $bn, $pr] = array_map(fn ($g) => self::k($a0, $g).$r, [12, 13, 14, 15, 16, 17]);
-            $l->rumus($mx, "=IF(COUNT({$dari})=0,\"\",MAX({$dari}))", self::SEL + ['format' => '0']);
-            $l->rumus($mn, "=IF(COUNT({$dari})=0,\"\",MIN({$dari}))", self::SEL + ['format' => '0']);
-            $l->rumus($av, "=IF(COUNT({$dari})=0,\"\",AVERAGE({$dari}))", self::SEL + ['format' => '0']);
-            $l->rumus($fi, "=IF(COUNT({$dari})=0,\"\",({$mx}-{$mn})/(".implode('+', $sel).'))', self::SEL + ['format' => '0.000']);
+            $l->rumus($mx, "=IF(COUNT({$dari})=0,\"\",MAX({$dari}))", self::SEL + ['format' => '0'], $daya === [] ? '' : max($daya));
+            $l->rumus($mn, "=IF(COUNT({$dari})=0,\"\",MIN({$dari}))", self::SEL + ['format' => '0'], $daya === [] ? '' : min($daya));
+            $l->rumus($av, "=IF(COUNT({$dari})=0,\"\",AVERAGE({$dari}))", self::SEL + ['format' => '0'], $daya === [] ? '' : array_sum($daya) / count($daya));
+            $l->rumus($fi, "=IF(COUNT({$dari})=0,\"\",({$mx}-{$mn})/(".implode('+', $sel).'))', self::SEL + ['format' => '0.000'],
+                $daya === [] ? '' : (max($daya) - min($daya)) / array_sum(array_map('floatval', $waktu)));
             $l->isi($bn, $this->bench($a, 'RAST 6 × 35 m'), self::BENCH);
-            $l->rumus($pr, "=IF(OR({$av}=\"\",{$bn}=\"\"),\"\",{$av}/{$bn})", self::PERSEN);
+            $l->rumus($pr, "=IF(OR({$av}=\"\",{$bn}=\"\"),\"\",{$av}/{$bn})", self::PERSEN, $bagi($av, $bn));
             $persenTes[$t][] = $pr;
         }
 
@@ -349,22 +400,20 @@ final class ExcelBiomotor
         for ($t = 0; $t < self::TES; $t++) {
             $a0 = self::k('FX', 3 * $t);
             $masukan = $this->baris($a, $t, 'Bleep test')['masukan'] ?? [];
+            $vo2 = isset($masukan['level'], $masukan['shuttle'])
+                ? 3.46 * ($masukan['level'] + $masukan['shuttle'] / ($masukan['level'] * 0.4325 + 7.0048)) + 12.2 : '';
             [$lv, $sh, $vo] = [self::k($a0, 0).$r, self::k($a0, 1).$r, self::k($a0, 2).$r];
             $l->isi($lv, isset($masukan['level']) ? (float) $masukan['level'] : null, self::SEL);
             $l->isi($sh, isset($masukan['shuttle']) ? (float) $masukan['shuttle'] : null, self::SEL);
-            $l->rumus($vo, "=IF(OR({$lv}=\"\",{$sh}=\"\"),\"\",3.46*({$lv}+{$sh}/({$lv}*0.4325+7.0048))+12.2)", self::SEL + ['format' => '0.00', 'isi' => 'FFFFE699']);
+            $l->rumus($vo, "=IF(OR({$lv}=\"\",{$sh}=\"\"),\"\",3.46*({$lv}+{$sh}/({$lv}*0.4325+7.0048))+12.2)", self::SEL + ['format' => '0.00', 'isi' => 'FFFFE699'], $vo2);
             $p = self::k('GK', $t).$r;
-            $l->rumus($p, "=IF(OR({$vo}=\"\",\$GJ{$r}=\"\"),\"\",{$vo}/\$GJ{$r})", self::PERSEN);
+            $l->rumus($p, "=IF(OR({$vo}=\"\",\$GJ{$r}=\"\"),\"\",{$vo}/\$GJ{$r})", self::PERSEN, $bagi($vo, 'GJ'.$r));
             $persenTes[$t][] = $p;
         }
 
-        // %Overall dan peringkat.
+        // %Overall; peringkatnya ditulis setelah semua baris terisi.
         for ($t = 0; $t < self::TES; $t++) {
-            $o = self::k('GO', $t);
-            $daftar = implode(',', $persenTes[$t]);
-            $l->rumus($o.$r, "=IF(COUNT({$daftar})=0,\"\",AVERAGE({$daftar}))", self::PERSEN);
-            $kolom = '$'.$o.'$'.self::BARIS_AWAL.':$'.$o.'$'.$akhir;
-            $l->rumus(self::k('GT', $t).$r, "=IF({$o}{$r}=\"\",\"\",RANK({$o}{$r},{$kolom},0))", ['tebal' => true, 'rata' => 'center', 'garis' => true, 'isi' => 'FFDDEBF7']);
+            Rerata::tulis($l, self::k('GO', $t).$r, $persenTes[$t], array_values($persenSisi[$t]), self::PERSEN);
         }
         $l->isi('GS'.$r, null, ['garis' => true]);
 
@@ -378,7 +427,8 @@ final class ExcelBiomotor
                 $l->isi(self::k($a0, $i).$r, $hitung[$kunci], self::SEL);
             }
             $s = self::k($a0, 0).$r.':'.self::k($a0, 3).$r;
-            $l->rumus(self::k($a0, 4).$r, "=IF(SUM({$s})=0,\"\",".self::k($a0, 3).$r."/SUM({$s}))", self::PERSEN);
+            $l->rumus(self::k($a0, 4).$r, "=IF(SUM({$s})=0,\"\",".self::k($a0, 3).$r."/SUM({$s}))", self::PERSEN,
+                array_sum($hitung) === 0 ? '' : $hitung['hadir'] / array_sum($hitung));
         }
         $n = 0;
         foreach ($absen as $hitung) {
@@ -445,7 +495,7 @@ final class ExcelBiomotor
         foreach (['A' => 'Name', 'B' => 'L/P', 'C' => 'Tanggal lahir', 'D' => 'Usia', 'E' => 'Position', 'F' => 'Height (cm)', 'G' => 'Weight (kg)'] as $k => $j) {
             $l->gabung($k.'1:'.$k.'3', $j, self::KEPALA);
         }
-        $l->gabung('I2:Q2', '1 RM (Epley: beban x (1 + repetisi/30))', self::KEPALA + ['isi' => 'FFFFFF00']);
+        $l->gabung('I2:Q2', '1 RM (Epley: beban x (1 + 0,0333 x repetisi))', self::KEPALA + ['isi' => 'FFFFFF00']);
         foreach (['A' => 12, 'C' => 12, 'I' => 12, 'J' => 9, 'K' => 9, 'L' => 10, 'M' => 10, 'N' => 10, 'O' => 9, 'P' => 10, 'Q' => 10] as $k => $w) {
             $l->lebar($k, $w);
         }
@@ -454,12 +504,13 @@ final class ExcelBiomotor
         $blok = 4 + $this->atlet->count() + 1;
         foreach ($this->atlet as $a) {
             // Profil di baris atas.
-            $tes = $this->sesiTerakhirDengan($a, '1RM Squat');
+            $tes = $this->sesiTerakhirDengan($a, array_column($gerakan, 2));
+            $this->satuRm[$a->id] = ['baris' => $blok + 1, 'tes' => $tes];
             $ukur = $tes === null ? null : ($this->ukur[$a->id][$this->sesi[$tes]->id] ?? null);
             $l->isi('A'.$r, $a->label, ['garis' => true]);
             $l->isi('B'.$r, $a->gender, self::SEL);
             $l->isi('C'.$r, $a->birth_date === null ? null : self::tanggalExcel($a->birth_date), self::SEL + ['format' => 'd mmmm yyyy']);
-            $l->rumus('D'.$r, "=IF(C{$r}=\"\",\"\",DATEDIF(C{$r},TODAY(),\"y\"))", self::SEL);
+            $l->rumus('D'.$r, "=IF(C{$r}=\"\",\"\",DATEDIF(C{$r},TODAY(),\"y\"))", self::SEL, $a->ageOn(today()) ?? '');
             $l->isi('E'.$r, $a->position ? ucfirst($a->position) : null, self::SEL);
             $l->isi('F'.$r, $ukur['tinggi'] ?? $a->height_cm, self::SEL);
             $l->isi('G'.$r, $ukur['berat'] ?? null, self::SEL);
@@ -475,7 +526,8 @@ final class ExcelBiomotor
             foreach ($gerakan as [$k, , $nama, $sisi]) {
                 $m = $tes === null ? [] : ($this->baris($a, $tes, $nama, $sisi)['masukan'] ?? []);
                 if (isset($m['load'], $m['reps'])) {
-                    $l->rumus($k.($blok + 1), '='.self::angkaRumus((float) $m['load']).'*(1+'.self::angkaRumus((float) $m['reps']).'/30)', self::SEL + ['format' => '0.0', 'tebal' => true]);
+                    $l->rumus($k.($blok + 1), '='.self::angkaRumus((float) $m['load']).'*(1+'.EpleyCalculator::KONSTANTA.'*'.self::angkaRumus((float) $m['reps']).')', self::SEL + ['format' => '0.0', 'tebal' => true],
+                        $m['load'] * (1 + EpleyCalculator::KONSTANTA * $m['reps']));
                 } else {
                     $l->isi($k.($blok + 1), null, self::SEL);
                 }
@@ -484,18 +536,24 @@ final class ExcelBiomotor
                 $baris = $blok + 1 + $i;
                 $l->isi('I'.$baris, round(1 - 0.05 * $i, 2), self::PERSEN);
                 foreach ($gerakan as [$k]) {
-                    $l->rumus($k.$baris, "=IF({$k}".($blok + 1)."=\"\",\"\",{$k}\$".($blok + 1)."*\$I{$baris})", self::SEL + ['format' => '0.0']);
+                    $l->rumus($k.$baris, "=IF({$k}".($blok + 1)."=\"\",\"\",{$k}\$".($blok + 1)."*\$I{$baris})", self::SEL + ['format' => '0.0'],
+                        $l->nilai($k.($blok + 1)) === null ? '' : $l->nilai($k.($blok + 1)) * round(1 - 0.05 * $i, 2));
                 }
             }
             $blok += 16;
         }
     }
 
-    private function sesiTerakhirDengan(Athlete $a, string $namaItem): ?int
+    /** @param  list<string>  $namaItem */
+    private function sesiTerakhirDengan(Athlete $a, array $namaItem): ?int
     {
         for ($t = self::TES - 1; $t >= 0; $t--) {
-            if ($this->baris($a, $t, $namaItem) !== null) {
-                return $t;
+            foreach ($namaItem as $nama) {
+                foreach (['', 'kanan', 'kiri'] as $sisi) {
+                    if ($this->baris($a, $t, $nama, $sisi) !== null) {
+                        return $t;
+                    }
+                }
             }
         }
 
@@ -510,18 +568,23 @@ final class ExcelBiomotor
     {
         $l->lebar('A', 22)->lebar('B', 70);
         $l->isi('A1', 'Excel audit PeakLab · PPLM DKI Jakarta', ['tebal' => true, 'ukuran' => 14]);
-        $l->isi('A2', 'Dibuat '.RecordReadinessEntry::hariIni()->translatedFormat('j F Y').' dari data aplikasi. Versi uji coba: data contoh.');
+        $l->isi('A2', 'Dibuat '.RecordReadinessEntry::hariIni()->translatedFormat('j F Y').' dari data aplikasi. '
+            // Data hasil impor workbook klien adalah data asli, jadi tidak boleh disebut contoh.
+            .(AuditLog::query()->where('action', 'tes.impor_takraw')->exists() ? 'Hasil tes dari workbook pelatih.' : 'Versi uji coba: data contoh.'));
         $r = 4;
         $l->isi('A'.$r, 'Test', self::KEPALA)->isi('B'.$r, 'Sesi tes di sistem', self::KEPALA);
         foreach ($this->sesi as $t => $s) {
             $r++;
-            $l->isi('A'.$r, 'Test '.($t + 1), self::SEL)->isi('B'.$r, $s->label.' ('.$s->test_date->translatedFormat('j F Y').')', ['garis' => true]);
+            $l->isi('A'.$r, 'Test '.($t + 1), self::SEL)->isi('B'.$r, SesiTes::lengkap($s, 'j F Y'), ['garis' => true]);
         }
         $r += 2;
         foreach ([
             'Yang diisi sistem: berat, hasil mentah tiap tes, waktu RAST, level dan balikan bleep, beban dan repetisi 1RM, benchmark, dan kehadiran.',
             'Yang dihitung Excel (rumus): IMT, kategori IMT, daya RAST, VO2max, %Performance, %Overall, peringkat, 1RM Epley, dan persentase beban.',
             'Bila hasil rumus berbeda dari layar aplikasi, laporkan barisnya ke pengembang.',
+            'Grafik Tim dan lembar per atlet mengambil angkanya dari lembar BMI & Biomotor dan 1 RM. Ubah angka di sana, grafiknya ikut berubah.',
+            '%Overall merata-ratakan semua item yang ada hasilnya. Kanan dan kiri dihitung sebagai satu item, sama dengan layar aplikasi.',
+            ...$this->itemDiLuarLembar(),
             'Kolom Name berisi nama lengkap atlet; bila belum diisi, berisi kode atlet.',
             'Agility memakai T Test (target putra 10 detik, putri 11 detik), menggantikan Y-Shaped Test.',
             '%Performance item yang makin kecil makin baik (sprint, T Test) dihitung benchmark / hasil, sehingga persen lebih besar selalu lebih baik.',
@@ -530,6 +593,16 @@ final class ExcelBiomotor
             $l->isi('A'.$r, $n === 0 ? 'Catatan' : '', ['tebal' => true])->isi('B'.$r, $teks, ['bungkus' => true, 'tegak' => 'top']);
             $r++;
         }
+    }
+
+    /** @return list<string> catatan bila cabor ini punya item yang tidak ada kolomnya di workbook pelatih */
+    private function itemDiLuarLembar(): array
+    {
+        $ada = [...array_column(self::ITEM, 3), ...array_column(self::BILATERAL, 3), 'RAST 6 × 35 m', 'Bleep test'];
+        $sisa = array_filter($this->item, fn (TestItem $i) => $i->is_active && $i->biomotor !== 'Strength' && ! in_array($i->name, $ada, true));
+
+        return $sisa === [] ? [] : ['Item yang belum ada kolomnya di Excel ini, jadi rata-ratanya bisa berbeda dari layar: '
+            .implode(', ', array_keys($sisa)).'.'];
     }
 
     private static function tanggalExcel(\DateTimeInterface $t): int

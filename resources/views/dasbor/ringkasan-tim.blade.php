@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Ringkasan tim · '.config('app.name'))
+@section('title', 'Nilai per atlet · '.config('app.name'))
 
 @php
     // Pembulatan hanya terjadi di sini, saat tampil; angka di controller tidak dibulatkan.
@@ -41,8 +41,8 @@
         $skala = 110;
     @endphp
 
-    <div class="sp-kicker">Ringkasan tim &middot; @include('partials.pilih-cabor-judul')</div>
-    <h1 class="sp-judul mt-1">Ringkasan tim</h1>
+    <div class="sp-kicker">Tes fisik &middot; @include('partials.pilih-cabor-judul')</div>
+    <h1 class="sp-judul mt-1">Nilai per atlet</h1>
 
 
     <p class="sp-bantuan sp-bantuan-lebar mt-4">
@@ -57,8 +57,8 @@
         kartunya. Angka yang berubah tiap sesi tetap tercetak di kartu.
     --}}
     <p class="sp-bantuan sp-bantuan-lebar">
-        <strong>Rerata tim:</strong> dua garis putih pada bar menandai {{ $ambangK }}% dan {{ $ambangH }}%.
-        <strong>Di atas target:</strong> atlet dengan rerata 100% atau lebih dari target (benchmark).
+        <strong>Rata-rata tim:</strong> dua garis putih pada bar menandai {{ $ambangK }}% dan {{ $ambangH }}%.
+        <strong>Di atas target:</strong> atlet dengan rata-rata 100% atau lebih dari target.
         <strong>Perlu dicek:</strong> diurutkan dari yang paling banyak di bawah {{ $ambangK }}%.
     </p>
 
@@ -82,7 +82,7 @@
 
         <div class="sp-grid-kartu-tim mt-4">
             <section class="sp-kartu-ringkas" aria-labelledby="kartu-rerata">
-                <span id="kartu-rerata" class="sp-kartu-ringkas-label">Rerata tim</span>
+                <span id="kartu-rerata" class="sp-kartu-ringkas-label">Rata-rata tim</span>
                 @if ($rerata !== null)
                     <strong class="sp-kartu-ringkas-nilai">{{ $f($rerata, 1) }}%</strong>
                     <div class="sp-bar-ambang" aria-hidden="true">
@@ -136,7 +136,7 @@
                     <ol class="sp-daftar-cek">
                         @foreach ($kartu['teratas'] as $t)
                             <li>
-                                <a href="{{ route('athletes.detail', $t['atlet']) }}">{{ $t['atlet']->label }}</a>
+                                <a href="{{ route('athletes.detail', $t['atlet']) }}" data-buka-rinci="atlet-{{ $t['atlet']->id }}" aria-haspopup="dialog">{{ $t['atlet']->label }}</a>
                                 <span class="sp-pil-merah">◆ {{ $t['merah'] }} dari {{ $jumlahTesAtlet[$t['atlet']->id] ?? 0 }} tes di bawah {{ $ambangK }}%</span>
                             </li>
                         @endforeach
@@ -152,7 +152,7 @@
             <li data-warna="hijau"><span aria-hidden="true">✓</span> {{ $ambangH }}% atau lebih: sudah baik</li>
             <li data-warna="kuning"><span aria-hidden="true">!</span> {{ $ambangK }}-{{ $ambangH }}%: perlu dipantau</li>
             <li data-warna="merah"><span aria-hidden="true">✕</span> di bawah {{ $ambangK }}%: perlu dikejar</li>
-            <li class="sp-legenda-pil-catatan"><span aria-hidden="true">ⓘ</span> Ambang masih sementara untuk uji coba (demo).</li>
+            <li class="sp-legenda-pil-catatan"><span aria-hidden="true">ⓘ</span> Batas masih sementara untuk uji coba (demo).</li>
         </ul>
 
         <div data-saring-wilayah>
@@ -181,17 +181,21 @@
                         <select id="urut-ringkasan" data-urut-tabel>
                             <option value="kode">Kode atlet</option>
                             <option value="merah" data-arah="turun">Tes di bawah {{ $ambangK }}% (terbanyak)</option>
-                            <option value="rerata">Rerata (terendah dulu)</option>
+                            <option value="rerata">Rata-rata (terendah dulu)</option>
                         </select>
                     </div>
                 </div>
                 <p class="sp-saring-hitung" data-saring-hitung role="status" aria-live="polite"></p>
             @endif
 
+            @if ($kartu['jumlah_atlet'] > 0)
+                <p class="sp-redup mt-3" data-bantuan-tetap>Tekan nama atlet untuk melihat grafik tiap tesnya.</p>
+            @endif
+
             @if ($baris === [])
                 <p class="sp-pesan mt-6">Tidak ada atlet yang cocok dengan penyaring ini.</p>
             @else
-                <section class="sp-kartu sp-gulung sp-gulung-tinggi mt-3" aria-label="Heatmap benchmark per atlet">
+                <section class="sp-kartu sp-gulung sp-gulung-tinggi mt-3" aria-label="Nilai semua atlet terhadap target">
                     <table class="sp-heatmap" data-saring-tabel="atlet"
                            data-saring-teks-semua="Menampilkan semua {total} atlet."
                            data-saring-teks="{tampil} dari {total} atlet punya tes yang perlu dikejar (di bawah {{ $ambangK }}% dari target).">
@@ -201,18 +205,18 @@
                                 <th scope="col" rowspan="3" class="sp-heatmap-cacah">Tes di bawah {{ $ambangK }}%</th>
                                 <th scope="col" rowspan="3" class="sp-heatmap-bmi">BMI <span class="sp-heatmap-catatan">(info, tidak dinilai)</span></th>
                                 @foreach ($grup['biomotor'] as $g)
-                                    <th scope="colgroup" colspan="{{ $g['lebar'] }}" class="sp-heatmap-grup">{{ $g['nama'] }}</th>
+                                    <th scope="colgroup" colspan="{{ $g['lebar'] }}" class="sp-heatmap-grup" data-kategori="{{ $g['kategori'] }}" data-awal>{{ $g['nama'] }}</th>
                                 @endforeach
                             </tr>
                             <tr>
                                 @foreach ($grup['item'] as $g)
-                                    <th scope="col" @if ($g['lebar'] > 1) colspan="{{ $g['lebar'] }}" @else rowspan="2" @endif>{{ $g['nama'] }}</th>
+                                    <th scope="col" @if ($g['lebar'] > 1) colspan="{{ $g['lebar'] }}" @else rowspan="2" @endif data-kategori="{{ $g['kategori'] }}" @if ($g['awal']) data-awal @endif>{{ $g['nama'] }}</th>
                                 @endforeach
                             </tr>
                             <tr>
                                 @foreach ($kolom as $k)
                                     @if ($k['sisi'] !== '')
-                                        <th scope="col">{{ $k['sisi_label'] }}</th>
+                                        <th scope="col" data-kategori="{{ $k['kategori'] }}" @if ($k['awal']) data-awal @endif>{{ $k['sisi_label'] }}</th>
                                     @endif
                                 @endforeach
                             </tr>
@@ -228,7 +232,7 @@
                                     data-urut-merah="{{ $b['jumlah_persen'] === 0 ? -1 : $b['jumlah_merah'] }}"
                                     data-urut-rerata="{{ $b['rerata'] === null ? 9999 : round($b['rerata'], 2) }}">
                                     <th scope="row" class="sp-heatmap-atlet">
-                                        <a href="{{ route('athletes.detail', $atlet) }}" class="sp-heatmap-kode">{{ $atlet->label }}</a>
+                                        <a href="{{ route('athletes.detail', $atlet) }}" class="sp-heatmap-kode" @isset($b['rinci']) data-buka-rinci="atlet-{{ $atlet->id }}" aria-haspopup="dialog" @endisset>{{ $atlet->label }}</a>
                                         <span class="sp-heatmap-meta">
                                             {{ $atlet->position ? ucfirst($atlet->position) : 'posisi kosong' }}
                                             · {{ $namaGender[$atlet->gender] ?? 'gender kosong' }}
@@ -238,7 +242,8 @@
                                         @endunless
                                     </th>
 
-                                    <td class="sp-heatmap-cacah" data-tingkat="{{ $tingkat }}">
+                                    <td class="sp-heatmap-cacah" data-tingkat="{{ $tingkat }}" data-nama="Tes di bawah {{ $ambangK }}%">
+                                        <span>
                                         @if ($b['jumlah_persen'] === 0)
                                             —
                                         @else
@@ -249,10 +254,11 @@
                                             @endif
                                             {{ $b['jumlah_merah'] }} dari {{ $b['jumlah_persen'] }}
                                         @endif
+                                        </span>
                                     </td>
 
                                     @php $bmi = $b['bmi']; @endphp
-                                    <td class="sp-heatmap-bmi" data-status="{{ $bmi['status'] }}">
+                                    <td class="sp-heatmap-bmi" data-status="{{ $bmi['status'] }}" data-nama="BMI (info, tidak dinilai)">
                                         @if ($bmi['status'] === 'nilai')
                                             {{ $f($bmi['nilai'], 2) }}
                                             <span class="sr-only">{{ strtolower($bmi['kategori']) }}</span>
@@ -271,7 +277,7 @@
                                                 'tidak_dihitung' => 'tidak dihitung',
                                             };
                                         @endphp
-                                        <td class="sp-sel" data-warna="{{ $sel['warna'] }}" data-status="{{ $sel['status'] }}">
+                                        <td class="sp-sel" data-warna="{{ $sel['warna'] }}" data-status="{{ $sel['status'] }}" data-kategori="{{ $k['kategori'] }}" @if ($k['awal']) data-awal @endif>
                                             <span class="sp-sel-nama">{{ $k['nama'] }}</span>
                                             <span class="sp-titik" aria-hidden="true"></span>
                                             <span class="sp-sel-nilai">
@@ -295,6 +301,13 @@
                     </table>
                 </section>
 
+                {{-- Di luar tabel: <dialog> bukan isi tabel yang sah. --}}
+                @foreach ($baris as $b)
+                    @isset($b['rinci'])
+                        @include('dasbor._rinci-atlet', ['b' => $b])
+                    @endisset
+                @endforeach
+
                 <p class="sp-tabel-kosong" data-tabel-kosong hidden>Tidak ada atlet dengan tes di bawah {{ $ambangK }}%.</p>
             @endif
         </div>
@@ -302,12 +315,12 @@
         <details class="sp-penjelasan mt-6">
             <summary>Cara membaca tabel ini</summary>
             <ul class="sp-legenda mt-2">
-                <li>— belum diuji; "tanpa acuan" berarti nilainya ada tetapi target (benchmark) belum ada.</li>
+                <li>— belum diuji; "tanpa acuan" berarti nilainya ada tetapi target belum ada.</li>
                 <li>"tidak dihitung" berarti target ada tetapi nilainya tidak bisa dibandingkan, misalnya waktu 0 detik.</li>
-                <li>BMI hanya informasi dan tidak masuk rerata maupun hitungan tes di bawah {{ $ambangK }}%.</li>
+                <li>BMI hanya informasi dan tidak masuk rata-rata maupun hitungan tes di bawah {{ $ambangK }}%.</li>
                 <li>
-                    Target tidak dipisah putra dan putri: satu angka dipakai untuk keduanya, kecuali T Test yang punya
-                    target sendiri. Atlet tanpa gender tidak punya target T Test dan nilai itu tidak masuk reratanya.
+                    Target putra dan putri dipisah. Atlet yang gendernya belum diisi hanya dinilai pada tes yang
+                    target putra dan putrinya sama; nilai tes lainnya tidak masuk rata-ratanya.
                 </li>
                 <li>Item dua sisi (Kanan, Kiri) tidak dirata-rata; tiap sisi dihitung sebagai satu tes.</li>
                 @if ($tanpaAcuan !== [])

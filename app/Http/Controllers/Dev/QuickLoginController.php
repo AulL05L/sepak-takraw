@@ -35,8 +35,12 @@ class QuickLoginController extends Controller
         $user = User::where('role', $peran)->first();
 
         if ($user === null) {
+            // Akun atlet tidak dibuat oleh impor data asli, dan db:seed hanya akan
+            // menambah atlet contoh. Jalannya lewat halaman atlet.
             return back()->withErrors([
-                'email' => "Belum ada akun dengan peran {$peran->label()}. Jalankan php artisan db:seed.",
+                'email' => $peran->isAtlet()
+                    ? 'Belum ada akun atlet di database ini. Masuk sebagai Pelatih Fisik, buka salah satu atlet, lalu buat akunnya di sana.'
+                    : "Belum ada akun dengan peran {$peran->label()}. Jalankan php artisan db:seed.",
             ]);
         }
 

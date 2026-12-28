@@ -52,7 +52,7 @@
             <span class="sp-kicker">Beban sesi</span>
             <p class="sp-nilai-besar">{{ $f0((float) $ringkas['total_beban']) }} <span class="sp-redup">AU</span></p>
             <p class="sp-bantuan">
-                Rerata {{ $f1($ringkas['rerata_beban']) }} AU per atlet, dari
+                Rata-rata {{ $f1($ringkas['rerata_beban']) }} AU per atlet, dari
                 {{ $ringkas['terisi'] }} atlet yang RPE-nya sudah masuk.
             </p>
         </div>
@@ -95,9 +95,9 @@
 
     {{-- Latar belakang: sesi ini berada di mana dibanding beberapa sesi sebelumnya. --}}
     @if ($tren !== null)
-        <h3 class="sp-kepala-bagian mt-6">Rerata beban, {{ count($tren['baris']) }} sesi terakhir</h3>
+        <h3 class="sp-kepala-bagian mt-6">Rata-rata beban, {{ count($tren['baris']) }} sesi terakhir</h3>
         <p class="sp-bantuan">
-            Tiap batang satu sesi, yang paling kanan sesi ini. Reratanya memakai atlet yang benar-benar
+            Tiap batang satu sesi, yang paling kanan sesi ini. Rata-ratanya memakai atlet yang benar-benar
             punya beban di sesi itu, bukan seluruh skuad: sesi yang RPE-nya baru separuh masuk akan
             terlihat ringan kalau dibagi jumlah skuad.
         </p>
@@ -117,7 +117,7 @@
                           style="--tinggi: {{ $b['rerata'] === null ? 0 : round($b['rerata'] / $tren['puncak'] * 100) }}%"></span>
                     <span class="sp-tren-label" aria-hidden="true"><span class="sp-tren-hari">{{ $b['tanggal']->format('j') }}</span><span class="sp-tren-bulan"> {{ $b['tanggal']->translatedFormat('M') }}</span></span>
                     <span class="sr-only">
-                        {{ $b['label'] }}: {{ $b['rerata'] === null ? 'belum ada beban' : $f0($b['rerata']).' AU rerata dari '.$b['n'].' atlet' }}@if ($b['ini']) , sesi ini @endif
+                        {{ $b['label'] }}: {{ $b['rerata'] === null ? 'belum ada beban' : $f0($b['rerata']).' AU rata-rata dari '.$b['n'].' atlet' }}@if ($b['ini']) , sesi ini @endif
                     </span>
                 </li>
             @endforeach

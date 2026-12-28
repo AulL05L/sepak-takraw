@@ -23,7 +23,10 @@
                 <label for="test_date" class="sp-label-isian">Tanggal tes</label>
                 <input type="date" id="test_date" name="test_date" required
                        max="{{ now(config('app.timezone'))->toDateString() }}"
-                       value="{{ old('test_date', $tanggal) }}">
+                       value="{{ old('test_date', $tanggal) }}" @if ($sesi->tanggal_perkiraan) aria-describedby="tanggal-perkiraan" @endif>
+                @if ($sesi->tanggal_perkiraan)
+                    <p id="tanggal-perkiraan" class="sp-redup mt-1">Tanggal ini masih perkiraan, jadi tidak ditampilkan di halaman lain. Ganti dengan tanggal aslinya supaya tampil.</p>
+                @endif
             </div>
             <div>
                 <label for="label" class="sp-label-isian">Nama sesi tes</label>

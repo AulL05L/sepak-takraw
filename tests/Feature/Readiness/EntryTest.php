@@ -215,12 +215,12 @@ class EntryTest extends TestCase
 
         $this->actingAs($this->akun)->get('/readiness')
             ->assertOk()
-            ->assertSee('Ambang warna masih sementara');
+            ->assertSee('Batas warna masih uji coba');
 
         Setting::put('readiness.ambang_berujukan', true);
 
         $this->actingAs($this->akun)->get('/readiness')
             ->assertOk()
-            ->assertDontSee('Ambang warna masih sementara');
+            ->assertDontSee('Batas warna masih uji coba');
     }
 }

@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'Readiness harian · '.config('app.name'))
+@section('title', 'Kesiapan harian · '.config('app.name'))
 
 @section('content')
     @php
         $untukAtlet = $untukAtlet ?? null;
     @endphp
-    <span class="sp-kicker">Readiness harian</span>
+    <span class="sp-kicker">Kesiapan harian</span>
     <h1 class="sp-judul mt-1">{{ $tanggal->translatedFormat('l, j F Y') }}</h1>
     @if ($untukAtlet)
         <p class="mt-1">Mengisi atas nama atlet <strong>{{ $untukAtlet->label }}</strong>.</p>
@@ -157,7 +157,7 @@
             </section>
 
             <div>
-                <button type="submit" class="sp-tombol sp-tombol-utama sp-tombol-blok">Simpan readiness</button>
+                <button type="submit" class="sp-tombol sp-tombol-utama sp-tombol-blok">Simpan kesiapan</button>
             </div>
         </form>
     @endif

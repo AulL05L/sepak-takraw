@@ -141,7 +141,7 @@ class StrengthTest extends TestCase
 
     // ---- D-27 ----
 
-    public function test_memuat_keterangan_bahwa_sebagian_angka_1rm_adalah_turunan_persentase(): void
+    public function test_memuat_keterangan_bahwa_angka_1rm_adalah_perkiraan_rumus(): void
     {
         $this->tujuhGerakan();
         $sesi = $this->sesi('2026-10-01');
@@ -153,27 +153,21 @@ class StrengthTest extends TestCase
         // Baris Blade membungkus kalimat; yang dibandingkan adalah teksnya, bukan letak pemenggalan baris.
         $teks = preg_replace('/\s+/', ' ', $html);
 
-        // Cakupan kalimatnya sempit dan benar apa pun datanya: menyebut data historis dan berkas Excel,
-        // bukan angka yang sedang tampil. Judul tidak boleh kembali mengklaim angka di layar sebagai turunan.
-        $this->assertStringContainsString('Angka 1RM dari data historis belum tentu hasil pengukuran.', $teks);
-        $this->assertStringContainsString('Di berkas Excel klien, hanya satu atlet yang tercatat dengan beban dan repetisi sendiri.', $teks);
-        $this->assertStringContainsString('Baris atlet lain yang sudah diperiksa', $teks);
-        $this->assertStringContainsString('0,95, lalu 0,90, 0,85, dan seterusnya sampai 0,60', $teks);
-        $this->assertStringContainsString('diperlakukan sebagai turunan persentase', $teks);
-        $this->assertStringNotContainsString('di sini bukan hasil pengukuran', $teks);
-        // Tidak boleh menyambungkan temuan Excel ke angka yang sedang tampil.
-        $this->assertStringContainsString('Peringkat di bawah hanya sekuat data yang dimuat.', $teks);
-        $this->assertStringNotContainsString('jadi peringkat di bawah', $teks);
+        $this->assertStringContainsString('Angka 1RM adalah perkiraan, bukan beban maksimal yang dicoba langsung.', $teks);
+        $this->assertStringContainsString('rumus Epley dari beban dan repetisi', $teks);
+        // Temuan lama "1RM atlet lain turunan persentase satu atlet" salah baca (dicabut 26 Desember 2026).
+        $this->assertStringNotContainsString('hanya satu atlet yang tercatat', $teks);
+        $this->assertStringNotContainsString('turunan persentase', $teks);
 
         // Di ATAS tabel pertama, bukan di bawah: penguji harus membacanya sebelum angkanya.
-        $posisiKeterangan = strpos($html, 'data-keterangan="satu-rm-turunan"');
+        $posisiKeterangan = strpos($html, 'data-keterangan="satu-rm-perkiraan"');
         $this->assertNotFalse($posisiKeterangan);
         $this->assertLessThan(strpos($html, '<table'), $posisiKeterangan);
     }
 
     public function test_keterangan_tetap_tampil_walau_belum_ada_sesi(): void
     {
-        $this->buka()->assertOk()->assertSee('Angka 1RM dari data historis belum tentu hasil pengukuran.');
+        $this->buka()->assertOk()->assertSee('Angka 1RM adalah perkiraan, bukan beban maksimal yang dicoba langsung.');
     }
 
     // ---- 9.5 ----
@@ -470,6 +464,55 @@ class StrengthTest extends TestCase
         $this->assertNull($sel[$kunci[1]]['beban']);
         $this->assertNull($sel[$kunci[1]]['nilai']);
         $respons->assertSee('belum diuji');
+    }
+
+    /** Satu nama di antara deretan "belum diuji" sulit dicari; yang belum dites dikumpulkan di bawah tabel. */
+    public function test_atlet_yang_belum_dites_dikumpulkan_di_bawah_tabel(): void
+    {
+        $this->tujuhGerakan();
+        $sesi = $this->sesi('2026-10-01', 'Tes 1');
+        $this->hasil($sesi, $this->atlet('A01'), '1RM Squat', 100);
+        $this->hasil($sesi, $this->atlet('A02'), '1RM Bench Press', 60);
+        $kosong = $this->atlet('A03');
+
+        $baca = function (array $query): array {
+            $dom = new \DOMDocument;
+            @$dom->loadHTML('<?xml encoding="utf-8"?>'.$this->buka($query)->assertOk()->getContent());
+            $x = new \DOMXPath($dom);
+            $kode = fn (string $cari) => array_map(fn ($n) => trim($n->textContent), iterator_to_array($x->query($cari)));
+
+            return [
+                'tabel' => $kode('//table[contains(@class, "sp-beban")]/tbody//th[@scope="row"]/a'),
+                'bawah' => $kode('//*[@data-belum-dites]//a'),
+                'judul' => implode('', $kode('//*[@data-belum-dites]/h3')),
+                'alamat' => array_map(fn ($n) => $n->getAttribute('href'), iterator_to_array($x->query('//*[@data-belum-dites]//a'))),
+            ];
+        };
+
+        $satuRm = $baca([]);
+        $this->assertSame(['A01', 'A02'], $satuRm['tabel']);
+        $this->assertSame(['A03'], $satuRm['bawah']);
+        $this->assertSame('Belum dites 1RM di Tes 1: 1 atlet', $satuRm['judul']);
+        $this->assertSame([route('athletes.detail', $kosong)], $satuRm['alamat']);
+
+        // Kalkulator menampilkan satu gerakan, jadi yang belum dites dihitung untuk gerakan itu.
+        $kalkulator = $baca(['tampilkan' => 'kalkulator', 'gerakan' => $this->kunci('1RM Squat')]);
+        $this->assertSame(['A01'], $kalkulator['tabel']);
+        $this->assertSame(['A02', 'A03'], $kalkulator['bawah']);
+        $this->assertSame('Belum dites 1RM Squat di Tes 1: 2 atlet', $kalkulator['judul']);
+    }
+
+    public function test_sesi_tanpa_1rm_tidak_menampilkan_tabel_kosong(): void
+    {
+        $this->tujuhGerakan();
+        $this->sesi('2026-10-01', 'Tes 1');
+        $this->atlet('A01');
+
+        foreach (['1rm', 'kalkulator'] as $tampilan) {
+            $this->buka(['tampilkan' => $tampilan])->assertOk()
+                ->assertSee('Belum ada hasil 1RM')->assertSee('A01')
+                ->assertDontSee('<table class="sp-beban', false);
+        }
     }
 
     public function test_atlet_yang_tidak_boleh_dilihat_tidak_pernah_masuk_html(): void

@@ -3,7 +3,7 @@
 @section('title', 'Buat kuesioner · '.config('app.name'))
 
 @section('content')
-    <span class="sp-kicker">Readiness</span>
+    <span class="sp-kicker">Kesiapan</span>
     <h1 class="sp-judul mt-1">Buat versi kuesioner</h1>
 
     <p class="sp-redup mt-1 max-w-2xl">

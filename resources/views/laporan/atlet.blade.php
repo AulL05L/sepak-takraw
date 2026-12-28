@@ -98,7 +98,7 @@
     if (count($ant['baris']) >= 2) {
         $selisih = $ant['baris'][count($ant['baris']) - 1]['berat'] - $ant['baris'][0]['berat'];
         $ringkas[] = 'Berat badan '.($selisih < 0 ? 'turun ' : ($selisih > 0 ? 'naik ' : 'tetap ')).($selisih == 0 ? '' : $f(abs($selisih)).' kg ')
-            .'sejak '.$ant['baris'][0]['sesi'].'.';
+            .'sejak '.$ant['baris'][0]['label'].'.';
     }
 @endphp
 
@@ -142,7 +142,7 @@
                     @foreach ($tb as $n => $t)
                         <circle cx="{{ $t['x'] }}" cy="{{ $t['y'] }}" r="3" />
                         <text x="{{ $t['x'] }}" y="{{ $t['y'] - 6 }}" class="sp-pr-svg-nilai">{{ $f($ant['baris'][$n]['berat']) }}</text>
-                        <text x="{{ $t['x'] }}" y="108" class="sp-pr-svg-label">{{ $ant['baris'][$n]['tanggal']->translatedFormat('M') }}</text>
+                        <text x="{{ $t['x'] }}" y="108" class="sp-pr-svg-label">{{ App\Support\Tests\SesiTes::sebut($ant['baris'][$n], 'M') }}</text>
                     @endforeach
                 </svg>
             @else

@@ -4,8 +4,21 @@
         {
             "name": "ams-serve",
             "runtimeExecutable": "C:\\laragon\\bin\\php\\php-8.3.30-Win32-vs16-x64\\php.exe",
-            "runtimeArgs": ["artisan", "serve", "--port=8123"],
+            "runtimeArgs": [
+                "artisan",
+                "serve",
+                "--port=8123"
+            ],
             "port": 8123
+        },
+        {
+            "name": "data-asli-takraw",
+            "runtimeExecutable": "cmd",
+            "runtimeArgs": [
+                "/c",
+                "set DB_DATABASE=C:/laragon/www/sepak-takraw/database/pplm.sqlite&& set SESSION_COOKIE=peaklab_data_asli&& C:\\laragon\\bin\\php\\php-8.3.30-Win32-vs16-x64\\php.exe artisan serve --port=8124 --no-reload"
+            ],
+            "port": 8124
         }
     ]
 }

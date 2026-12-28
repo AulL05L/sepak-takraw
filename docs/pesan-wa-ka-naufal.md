@@ -168,7 +168,8 @@ cuma kejawab satu.
 > 1,00 menit. Kalau menit berarti 0,02 itu cuma 1 detik, kayaknya ada yang
 > kebalik 🙏
 
-**Pesan 4** *(agak sensitif, kirim kalau obrolannya udah enak)*
+**Pesan 4: BATAL, jangan dikirim.** Isinya salah baca, lihat koreksi 26 Desember
+2026 di `docs/temuan-excel-klien.md` bagian 1.
 
 > Oh iya ka, ini aku nemu pas ngecek file Excelnya. Di sheet 1 RM, yang ada
 > beban sama repetisinya cuma baris paling atas. Baris di bawahnya itu hasil

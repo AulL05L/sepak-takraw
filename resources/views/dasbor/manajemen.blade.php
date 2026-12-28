@@ -12,7 +12,7 @@
         fn ($h) => $h['label'].': '.($h['rerata'] === null ? $tutup : $f($h['rerata']).' ('.$h['n'].' atlet)'),
         $tren['hari'],
     );
-    $ringkasanGrafik = $tren === null ? '' : 'Rerata skor readiness skuad 14 hari sampai kemarin, makin tinggi makin baik. '.implode('; ', $rincian).'.';
+    $ringkasanGrafik = $tren === null ? '' : 'Rata-rata skor kesiapan skuad 14 hari sampai kemarin, makin tinggi makin baik. '.implode('; ', $rincian).'.';
 
     // Jumlah yang mengisi hari ini sudah terbit per posisi di bawah, jadi menjumlahkannya
     // di kepala halaman tidak membuka apa pun yang baru.
@@ -64,7 +64,7 @@
                 'merah' => ['Merah', 'Perlu dicek pelatih'],
                 'kuning' => ['Kuning', 'Dipantau'],
                 'hijau' => ['Hijau', 'Normal'],
-                'belum_ada_baseline' => ['Belum ada baseline', 'Atlet baru'],
+                'belum_ada_baseline' => ['Belum ada data awal', 'Atlet baru'],
                 'belum_isi' => ['Belum mengisi', 'dari '.$total['semua'].' atlet aktif'],
             ] as $status => [$judul, $keterangan])
                 <li class="sp-hitung-hari-kartu" data-tingkat="{{ $status }}">
@@ -78,14 +78,14 @@
 
     <div class="sp-grid-dua mt-6">
         <section class="sp-kartu-ringkas" aria-labelledby="judul-posisi">
-            <span id="judul-posisi" class="sp-kartu-ringkas-label">Rerata skor per posisi, hari ini</span>
+            <span id="judul-posisi" class="sp-kartu-ringkas-label">Rata-rata skor per posisi, hari ini</span>
             @if ($posisiDitahan)
                 <p class="sp-pesan mt-3">
-                    Rerata seluruh posisi hari ini {{ $tutup }}, karena ada posisi yang kurang dari
-                    {{ $ambang }} atlet mengisi. Bila posisi lain tetap tampil, rerata skuad yang
-                    terbit besok pada tren bisa dikurangi dengan rerata yang tampil hari ini, dan
+                    Rata-rata seluruh posisi hari ini {{ $tutup }}, karena ada posisi yang kurang dari
+                    {{ $ambang }} atlet mengisi. Bila posisi lain tetap tampil, rata-rata skuad yang
+                    terbit besok pada tren bisa dikurangi dengan rata-rata yang tampil hari ini, dan
                     nilai kelompok kecil itu terhitung kembali. Jumlah yang mengisi tetap ditampilkan:
-                    tanpa satu pun rerata, angka itu tidak mengungkap skor siapa pun.
+                    tanpa satu pun rata-rata, angka itu tidak mengungkap skor siapa pun.
                 </p>
             @endif
             <ul class="sp-posisi-skuad">
@@ -108,7 +108,7 @@
         {{-- Jendela disebut eksplisit: halaman detail atlet memakai [D-13, D] dan
              layar ini [D-14, D-1]. Hari ini tidak ikut karena masih diisi. --}}
         <section class="sp-kartu-ringkas" aria-labelledby="judul-tren">
-            <span id="judul-tren" class="sp-kartu-ringkas-label">Tren rerata skor, 14 hari sampai kemarin [D&minus;14, D&minus;1]</span>
+            <span id="judul-tren" class="sp-kartu-ringkas-label">Tren rata-rata skor, 14 hari sampai kemarin [D&minus;14, D&minus;1]</span>
             @if ($tren === null)
                 <p class="sp-kartu-ringkas-teks">{{ ucfirst($tutup) }} (minimal {{ $ambang }} atlet aktif).</p>
             @else

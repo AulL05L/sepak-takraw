@@ -444,7 +444,7 @@ class TeamSummaryTest extends TestCase
         $this->assertSame(0, $kartu['sel_merah']);
         $this->assertSame([], $kartu['teratas']);
         $this->assertSame(1, $kartu['di_atas']);
-        $respons->assertSee('BMI hanya informasi dan tidak masuk rerata');
+        $respons->assertSee('BMI hanya informasi dan tidak masuk rata-rata');
     }
 
     public function test_atlet_yang_hanya_punya_bmi_tidak_dihitung_di_penyebut_kartu(): void
@@ -792,7 +792,7 @@ class TeamSummaryTest extends TestCase
         $this->isiSemua($this->sesi('2026-10-01'), $this->atlet('A01'));
 
         $this->buka()->assertOk()
-            ->assertSee('Ambang masih sementara')
+            ->assertSee('Batas masih sementara')
             ->assertSee('90%')
             ->assertSee('75%');
     }
@@ -825,12 +825,13 @@ class TeamSummaryTest extends TestCase
         $this->assertCount(12, $respons->viewData('kolom'));
     }
 
-    public function test_menandai_bahwa_acuan_tidak_dipisah_putra_dan_putri(): void
+    public function test_menjelaskan_bahwa_acuan_dipisah_putra_dan_putri(): void
     {
         $this->sepuluhItem();
         $this->isiSemua($this->sesi('2026-10-01'), $this->atlet('A01'));
 
-        $this->buka()->assertOk()->assertSee('tidak dipisah putra dan putri');
+        $this->buka()->assertOk()->assertSee('Target putra dan putri dipisah')
+            ->assertDontSee('tidak dipisah putra dan putri');
     }
 
     // ---- D-36: gender kosong ----

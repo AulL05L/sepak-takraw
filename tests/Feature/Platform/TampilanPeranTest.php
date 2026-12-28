@@ -111,15 +111,16 @@ class TampilanPeranTest extends TestCase
 
     // ---- Pelatih teknik ----
 
-    public function test_pelatih_teknik_mendarat_di_hari_ini_dan_menunya_riwayat(): void
+    public function test_pelatih_teknik_mendarat_di_hari_ini_dan_menunya_hanya_membaca(): void
     {
         $u = User::factory()->role(Role::PelatihTeknik)->create();
 
         $this->assertSame('/dasbor', $u->homePath());
         $menu = $this->menu($u);
-        // Ia hanya membaca: latihan dan tes ada di "Riwayat", bukan "Input data".
-        $this->assertStringContainsString('Riwayat Periodisasi Latihan Tes', $menu);
-        $this->assertStringNotContainsString('Input data', $menu);
+        // Ia hanya membaca: butirnya "Latihan", bukan "Catat latihan", dan tanpa grup riset.
+        $this->assertStringContainsString('Hari ini Atlet Latihan Tes fisik Jadwal latihan Laporan', $menu);
+        $this->assertStringNotContainsString('Catat', $menu);
+        $this->assertStringNotContainsString('Riset', $menu);
     }
 
     public function test_kolom_akun_atlet_hanya_untuk_pelatih_fisik(): void

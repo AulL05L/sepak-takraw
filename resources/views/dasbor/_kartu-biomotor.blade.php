@@ -36,7 +36,7 @@
                 <div>
                     <span class="sp-nilai">{{ $k['rerata'][$sisi] === null ? '-' : $f($k['rerata'][$sisi], $d) }}</span>
                     <span class="sp-label">
-                        Rerata{{ $namaSisi[$sisi] !== '' ? ' '.strtolower($namaSisi[$sisi]) : '' }} · {{ $satuan }}
+                        Rata-rata{{ $namaSisi[$sisi] !== '' ? ' '.strtolower($namaSisi[$sisi]) : '' }} · {{ $satuan }}
                     </span>
                     @php $p = $k['perubahan'][$sisi] ?? null; @endphp
                     @if ($p !== null)
@@ -126,7 +126,7 @@
             menambah sekitar seribu tujuh ratus piksel gulungan.
         --}}
         <details class="sp-kartu-biomotor-rinci sp-kartu-biomotor-posisi">
-            <summary>Rerata per posisi</summary>
+            <summary>Rata-rata per posisi</summary>
             <ul>
                 @foreach ($k['posisi'] as $p)
                     <li>

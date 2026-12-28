@@ -2,15 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Tests\SimpanHasilTes;
 use App\Http\Requests\StoreTestResultRequest;
 use App\Models\Anthropometric;
 use App\Models\Athlete;
-use App\Models\AuditLog;
 use App\Models\TestItem;
 use App\Models\TestResult;
 use App\Models\TestSession;
 use App\Support\Benchmark\DasborHasilTes;
-use App\Support\Tests\CalculatorFactory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -52,44 +51,15 @@ class TestResultController extends Controller
         ]);
     }
 
-    public function store(StoreTestResultRequest $request, TestSession $tes, Athlete $athlete): RedirectResponse
+    public function store(StoreTestResultRequest $request, TestSession $tes, Athlete $athlete, SimpanHasilTes $simpan): RedirectResponse
     {
         $this->authorize('create', [TestResult::class, $tes]);
         $this->authorize('view', [TestResult::class, $athlete]);
         abort_unless($athlete->sport === $tes->sport, 404);
 
-        $berat = $this->berat($tes, $athlete);
-        $jumlah = 0;
-
-        DB::transaction(function () use ($request, $tes, $athlete, $berat, &$jumlah): void {
-            foreach ($request->hasil() as $isian) {
-                $hitung = CalculatorFactory::for($isian['item']->calc_type)->compute($isian['inputs'], $berat);
-
-                // Snapshot: nilai dan extra disimpan seperti saat dihitung. RAST tanpa
-                // berat tetap tersimpan dengan value null dan alasannya.
-                TestResult::updateOrCreate(
-                    [
-                        'test_session_id' => $tes->id,
-                        'athlete_id' => $athlete->id,
-                        'test_item_id' => $isian['item']->id,
-                        'side' => $isian['side'],
-                    ],
-                    [
-                        'inputs' => $isian['inputs'],
-                        'value' => $hitung['value'] === null ? null : round($hitung['value'], 2),
-                        'extra' => $hitung['extra'] ?: null,
-                    ],
-                );
-                $jumlah++;
-            }
-        });
-
-        if ($jumlah > 0) {
-            AuditLog::record($request->user(), 'tes.hasil_dicatat', $athlete, [
-                'test_session_id' => $tes->id,
-                'jumlah_baris' => $jumlah,
-            ]);
-        }
+        $jumlah = DB::transaction(fn (): int => $simpan->handle(
+            $request->user(), $tes, $athlete, $request->hasil(), $this->berat($tes, $athlete),
+        ));
 
         return redirect("/tes/{$tes->id}/atlet/{$athlete->id}")
             ->with('status', $jumlah > 0 ? 'Hasil tes tersimpan.' : 'Tidak ada isian yang disimpan.');

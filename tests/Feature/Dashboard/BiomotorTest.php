@@ -531,7 +531,7 @@ class BiomotorTest extends TestCase
         // hadir, perubahan hanya yang ikut kedua sesi.
         $this->assertStringContainsString('memakai semua atlet yang hadir di tiap sesi', $isi);
         $this->assertStringContainsString('perubahan hanya', $isi);
-        $this->assertMatchesRegularExpression('/<title[^>]*>[^<]*\(3 atlet\)[^<]*\(2 atlet\)/', $isi);
+        $this->assertMatchesRegularExpression('/aria-label="[^"]*\(3 atlet\)[^"]*\(2 atlet\)/', $isi);
     }
 
     public function test_pasangan_bilateral_tampil_per_sisi_dan_sisi_asimetris_dijelaskan(): void

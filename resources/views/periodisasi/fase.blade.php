@@ -16,7 +16,7 @@
 @endphp
 
 @section('content')
-    <a href="{{ route('periodisasi.index') }}" class="sp-tautan-kembali">Kembali ke periodisasi</a>
+    <a href="{{ route('periodisasi.index') }}" class="sp-tautan-kembali">Kembali ke jadwal latihan</a>
 
     <header class="sp-fase-kepala mt-3" data-fase="{{ $fase->phase->value }}">
         <span class="sp-kicker">{{ Cabor::nama($fase->sport) }}</span>
@@ -114,7 +114,7 @@
                 @foreach ($namaStatus as $k => $n)
                     <li data-status="{{ $k }}"><span aria-hidden="true"></span>{{ $n }}</li>
                 @endforeach
-                <li class="sp-fase-legenda-kosong"><span aria-hidden="true"></span>Belum bisa dinilai (baseline belum cukup)</li>
+                <li class="sp-fase-legenda-kosong"><span aria-hidden="true"></span>Belum bisa dinilai (data awal belum cukup)</li>
                 <li><span aria-hidden="true">◆</span>Ada pertandingan</li>
             </ul>
 

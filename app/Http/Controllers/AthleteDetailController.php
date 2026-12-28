@@ -12,12 +12,14 @@ use App\Models\TestItem;
 use App\Support\Benchmark\Asimetri;
 use App\Support\Benchmark\Persentase;
 use App\Support\Benchmark\Perubahan;
+use App\Support\Benchmark\PetaTarget;
 use App\Support\Biomotor\Sparkline;
 use App\Support\Load\LoadCalculator;
 use App\Support\Pemulihan\SinyalPemulihan;
 use App\Support\Readiness\ReadinessScorer;
 use App\Support\Tests\Bmi;
 use App\Support\Tests\PresisiNilai;
+use App\Support\Tests\SesiTes;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
@@ -83,6 +85,10 @@ class AthleteDetailController extends Controller
         $tes = $this->barisTes($athlete);
         $beban = LoadCalculator::dailyLoads($athlete, $hariIni->copy()->subDays(self::HARI_BEBAN - 1), $hariIni);
 
+        $kartu = $this->hasilTes($tes, $athlete->gender);
+        // D-38: rerata tim hanya untuk pembaca yang bukan atlet.
+        $radar = $this->radar($athlete, ! $pengguna->role->isAtlet());
+
         return view('atlet.detail', [
             'athlete' => $athlete,
             'tanggal' => $hariIni,
@@ -96,13 +102,13 @@ class AthleteDetailController extends Controller
             ],
             'ukuran' => $this->ukuranPagi($athlete, $hariIni),
             'pemulihan' => $this->pemulihan($athlete, $hariIni, $bolehKeluhan),
-            'kartu' => $this->hasilTes($tes),
+            'kartu' => $kartu,
+            'peta' => $this->peta($kartu, $radar),
             'rapor' => $this->rapor($tes, $athlete->gender),
             'antropometri' => $this->antropometri($athlete),
             'asimetri' => $this->asimetri($tes),
             'catatan' => $this->catatan($tes),
-            // D-38: rerata tim hanya untuk pembaca yang bukan atlet.
-            'radar' => $this->radar($athlete, ! $pengguna->role->isAtlet()),
+            'radar' => $radar,
             'ambangBerujukan' => (bool) Setting::get('readiness.ambang_berujukan', false),
         ]);
     }
@@ -331,7 +337,8 @@ class AthleteDetailController extends Controller
             ->whereNotNull('r.value')
             ->orderByDesc('s.test_date')
             ->orderByDesc('s.id')
-            ->get(['r.test_item_id', 'r.side', 'r.value', 's.id as sesi_id', 's.label', 's.test_date']);
+            ->get(['r.test_item_id', 'r.side', 'r.value', 's.id as sesi_id', 's.label', 's.test_date'])
+            ->each(SesiTes::rapikan(...));
 
         if ($baris->isEmpty()) {
             return $kosong;
@@ -354,6 +361,8 @@ class AthleteDetailController extends Controller
                 $persen = Persentase::banding($nilai, $benchmark, (bool) $i->higher_is_better);
 
                 $sumbu[] = [
+                    'item_id' => $i->id,
+                    'item' => $i->name,
                     'nama' => $i->name.($sisi === '' ? '' : ' '.ucfirst($sisi)),
                     'satuan' => $i->unit,
                     'desimal' => PresisiNilai::desimal($i->unit),
@@ -373,7 +382,7 @@ class AthleteDetailController extends Controller
 
         return [
             'sumbu' => $sumbu,
-            'sesi' => $terakhir->label.' · '.Carbon::parse($terakhir->test_date)->translatedFormat('j M Y'),
+            'sesi' => SesiTes::lengkap(['label' => $terakhir->label, 'tanggal' => Carbon::parse($terakhir->test_date), 'perkiraan' => $terakhir->perkiraan]),
             // Untuk tombol tindak lanjut "Isi atau ubah hasil tes sesi ini".
             'sesi_id' => (int) $terakhir->sesi_id,
             'bolehTim' => $bolehTim,
@@ -421,11 +430,11 @@ class AthleteDetailController extends Controller
      *
      * @return list<array<string, mixed>>
      */
-    private function hasilTes(Collection $baris): array
+    private function hasilTes(Collection $baris, ?string $gender): array
     {
         $kartu = [];
         foreach ($baris->groupBy('item_id') as $data) {
-            $kartu[] = $this->kartu($data->all());
+            $kartu[] = $this->kartu($data->all(), $gender);
         }
 
         return $kartu;
@@ -462,6 +471,7 @@ class AthleteDetailController extends Controller
                 'id' => (int) $r->sesi_id,
                 'label' => $r->label,
                 'tanggal' => Carbon::parse($r->test_date),
+                'perkiraan' => $r->perkiraan,
             ];
         }
         uasort($sesi, fn (array $a, array $b) => $a['tanggal'] <=> $b['tanggal'] ?: $a['id'] <=> $b['id']);
@@ -534,6 +544,7 @@ class AthleteDetailController extends Controller
             ->orderBy('s.test_date')
             ->orderBy('s.id')
             ->get(['a.height_cm', 'a.weight_kg', 'a.bmi', 's.label', 's.test_date'])
+            ->each(SesiTes::rapikan(...))
             ->all();
 
         if ($baris === []) {
@@ -552,6 +563,7 @@ class AthleteDetailController extends Controller
 
             $tren[] = [
                 'label' => $b->label,
+                'perkiraan' => $b->perkiraan,
                 'tanggal' => Carbon::parse($b->test_date),
                 'tinggi' => (int) $b->height_cm,
                 'berat' => (float) $b->weight_kg,
@@ -591,7 +603,8 @@ class AthleteDetailController extends Controller
                 'i.id as item_id', 'i.name', 'i.biomotor', 'i.unit', 'i.higher_is_better',
                 'i.is_bilateral', 'i.calc_type', 'i.is_active', 'i.target_l', 'i.target_p',
                 'r.side', 'r.value', 'r.extra', 's.id as sesi_id', 's.test_date', 's.label',
-            ]);
+            ])
+            ->each(SesiTes::rapikan(...));
     }
 
     /**
@@ -723,12 +736,88 @@ class AthleteDetailController extends Controller
     }
 
     /**
+     * Isi grafik "Sejauh apa dari target": tes yang dinilai di sesi terakhir
+     * atlet ini, sesi yang sama dengan radar. Tanpa query tambahan; semuanya
+     * dari kartu yang sudah dihitung.
+     *
+     * `lain` adalah tes yang punya hasil tetapi tidak bisa jadi batang di sesi
+     * itu. Batangnya tidak dibuat dari sesi lama: grafiknya akan mencampur
+     * hasil dari waktu yang berbeda tanpa terlihat.
+     *
+     * @param  list<array<string, mixed>>  $kartu
+     * @param  array<string, mixed>  $radar
+     * @return array{baris: list<array<string, mixed>>, skala: int, lain: list<int>, belum: list<string>}
+     */
+    private function peta(array $kartu, array $radar): array
+    {
+        $baris = [];
+        $lain = [];
+
+        foreach ($kartu as $k) {
+            $sisi = [];
+            foreach ($k['terakhir'] as $s => $t) {
+                if ($k['aktif'] && $t !== null && $t['persen'] !== null && $t['sesi']['id'] === $radar['sesi_id']) {
+                    $sisi[$s] = PetaTarget::sisi($t['persen'], $t['lalu']['persen'] ?? null, $t['status'], $t['ubah']);
+                }
+            }
+
+            if ($sisi === []) {
+                $lain[] = $k['id'];
+            } else {
+                $baris[] = ['id' => $k['id'], 'nama' => $k['nama'], 'sisi' => $sisi];
+            }
+        }
+
+        $pernah = array_column($kartu, 'id');
+
+        return PetaTarget::susun($baris) + [
+            'lain' => $lain,
+            'belum' => collect($radar['sumbu'])->reject(fn (array $s) => in_array($s['item_id'], $pernah, true))
+                ->pluck('item')->unique()->values()->all(),
+        ];
+    }
+
+    /**
+     * Nilai terakhir satu sisi, persennya dari target, dan nilai sebelumnya
+     * milik tes itu sendiri (bisa dua sesi yang lalu bila sesi tengahnya tidak
+     * diikuti). Null bila tidak pernah ada nilainya.
+     *
+     * @param  list<array<string, mixed>>  $seri
+     * @return array<string, mixed>|null
+     */
+    private function terakhir(array $seri, ?float $target, bool $tinggiBaik): ?array
+    {
+        $ada = array_values(array_filter($seri, fn (array $t) => $t['nilai'] !== null));
+        if ($ada === []) {
+            return null;
+        }
+
+        $kini = $ada[count($ada) - 1];
+        $lalu = $ada[count($ada) - 2] ?? null;
+        $ubah = PetaTarget::ubah($lalu['nilai'] ?? null, $kini['nilai'], $tinggiBaik);
+
+        return [
+            'nilai' => $kini['nilai'],
+            'sesi' => $kini['sesi'],
+            'persen' => Persentase::banding($kini['nilai'], $target, $tinggiBaik),
+            'lalu' => $lalu === null ? null : [
+                'nilai' => $lalu['nilai'],
+                'sesi' => $lalu['sesi'],
+                'persen' => Persentase::banding($lalu['nilai'], $target, $tinggiBaik),
+            ],
+            'status' => $ubah['status'],
+            'ubah' => $ubah['persen'],
+        ];
+    }
+
+    /**
      * @param  list<object>  $data  baris satu item, urut menurut sesi
      * @return array<string, mixed>
      */
-    private function kartu(array $data): array
+    private function kartu(array $data, ?string $gender): array
     {
         $i = $data[0];
+        $target = Persentase::dariTarget($i->target_l, $i->target_p, $gender);
         $tinggiBaik = (bool) $i->higher_is_better;
         $bilateral = (bool) $i->is_bilateral || $i->calc_type === 'bilateral';
         $sisi = $bilateral ? self::SISI_KAKI : [''];
@@ -741,7 +830,7 @@ class AthleteDetailController extends Controller
             if (! in_array($d->side, $sisi, true)) {
                 continue;
             }
-            $sesi[$d->sesi_id] ??= ['id' => (int) $d->sesi_id, 'tanggal' => Carbon::parse($d->test_date), 'label' => $d->label];
+            $sesi[$d->sesi_id] ??= ['id' => (int) $d->sesi_id, 'tanggal' => Carbon::parse($d->test_date), 'label' => $d->label, 'perkiraan' => $d->perkiraan];
             $nilai[$d->side][$d->sesi_id] = $d->value === null ? null : (float) $d->value;
             if ($d->value === null) {
                 $kode = json_decode((string) $d->extra, true)['alasan'] ?? null;
@@ -750,34 +839,18 @@ class AthleteDetailController extends Controller
         }
         $sesi = array_values($sesi);
 
-        // Skala satu item, dipakai bersama kanan dan kiri supaya selisihnya terbaca.
-        $nyata = [];
-        foreach ($nilai as $perSesi) {
-            foreach ($perSesi as $v) {
-                if ($v !== null) {
-                    $nyata[] = $v;
-                }
-            }
-        }
-        $min = $nyata === [] ? 0.0 : min($nyata);
-        $maks = $nyata === [] ? 0.0 : max($nyata);
-
         $seri = [];
-        $ruas = [];
         foreach ($sisi as $k) {
-            $seri[$k] = [];
-
-            foreach ($sesi as $n => $s) {
+            $seri[$k] = array_map(function (array $s) use ($k, $nilai, $alasan): array {
                 $v = $nilai[$k][$s['id']] ?? null;
-                $x = Sparkline::x($n, count($sesi));
-                $ada = array_key_exists($s['id'], $nilai[$k] ?? []);
 
-                $seri[$k][] = $v === null
-                    ? ['sesi' => $s, 'nilai' => null, 'x' => $x, 'y' => null, 'ada_baris' => $ada, 'alasan' => $alasan[$k][$s['id']] ?? null]
-                    : ['sesi' => $s, 'nilai' => $v, 'x' => $x, 'y' => Sparkline::y(Sparkline::baik($v, $min, $maks, $tinggiBaik)), 'ada_baris' => true, 'alasan' => null];
-            }
-
-            $ruas[$k] = Sparkline::ruas($seri[$k]);
+                return [
+                    'sesi' => $s,
+                    'nilai' => $v,
+                    'ada_baris' => array_key_exists($s['id'], $nilai[$k] ?? []),
+                    'alasan' => $v === null ? ($alasan[$k][$s['id']] ?? null) : null,
+                ];
+            }, $sesi);
         }
 
         return [
@@ -792,7 +865,8 @@ class AthleteDetailController extends Controller
             'desimal' => $desimal,
             'sesi' => $sesi,
             'seri' => $seri,
-            'ruas' => $ruas,
+            'target' => $target,
+            'terakhir' => array_map(fn (array $s) => $this->terakhir($s, $target, $tinggiBaik), $seri),
         ];
     }
 }

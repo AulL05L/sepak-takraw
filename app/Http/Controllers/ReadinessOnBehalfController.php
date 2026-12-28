@@ -90,7 +90,7 @@ class ReadinessOnBehalfController extends Controller
     private function tolakDuplikat(): RedirectResponse
     {
         return back()->withErrors([
-            'entry_date' => 'Atlet ini sudah punya readiness hari ini. Satu atlet hanya punya satu entri per hari.',
+            'entry_date' => 'Atlet ini sudah punya isian kesiapan hari ini. Satu atlet hanya punya satu entri per hari.',
         ]);
     }
 }

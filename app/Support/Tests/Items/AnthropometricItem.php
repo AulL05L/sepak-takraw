@@ -23,13 +23,14 @@ class AnthropometricItem implements ItemButirTes
 
     public static function label(): string
     {
-        return 'Antropometri (atlet terukur)';
+        return 'Pengukuran tubuh (atlet terukur)';
     }
 
-    public static function countsFor(array $sesiIds): array
+    public static function countsFor(array $sesiIds, array $atletIds): array
     {
         return Anthropometric::query()
             ->whereIn('test_session_id', $sesiIds)
+            ->whereIn('athlete_id', $atletIds)
             ->selectRaw('test_session_id, count(*) as jumlah')
             ->groupBy('test_session_id')
             ->pluck('jumlah', 'test_session_id')

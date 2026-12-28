@@ -6,6 +6,7 @@ use App\Models\Athlete;
 use App\Models\TestItem;
 use App\Models\TestSession;
 use App\Support\Benchmark\Persentase;
+use App\Support\Tests\SesiTes;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -29,7 +30,7 @@ class LaporanSesiTes
      */
     public static function judulTab(TestSession $sesi): string
     {
-        $judul = $sesi->label.' · '.$sesi->test_date->format('Y-m-d');
+        $judul = SesiTes::lengkap($sesi, 'Y-m-d');
 
         return mb_substr(trim(preg_replace('/[\[\]\*\?\/\\\\:]/', ' ', $judul)), 0, 95);
     }
@@ -76,7 +77,7 @@ class LaporanSesiTes
         $kepala[] = 'Tes di bawah '.(int) Persentase::AMBANG_KUNING.'%';
 
         $hasil = [
-            ['Laporan '.$sesi->label, 'Tanggal tes: '.$sesi->test_date->format('d/m/Y'), 'Dikirim: '.now(config('app.timezone'))->format('d/m/Y H:i').' WIB'],
+            ['Laporan '.$sesi->label, $sesi->tanggal_perkiraan ? 'Tanggal tes belum pasti' : 'Tanggal tes: '.$sesi->test_date->format('d/m/Y'), 'Dikirim: '.now(config('app.timezone'))->format('d/m/Y H:i').' WIB'],
             ['%Performance = nilai ÷ target × 100; Sprint dan T Test: target ÷ nilai × 100 (lebih cepat = persen lebih tinggi). Kosong = belum diuji atau belum ada target.'],
             [],
             $kepala,

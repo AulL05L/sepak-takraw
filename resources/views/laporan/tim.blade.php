@@ -14,7 +14,7 @@
             Item yang makin kecil makin baik (sprint, T Test) dihitung target dibagi hasil.<br>
             <strong>1RM:</strong> beban maksimal (kg) dari rumus Epley; makin pekat warnanya, makin berat dibanding atlet lain di gerakan yang sama.<br>
             <strong>IMT:</strong> titik pada skala; rendah di bawah 18,7, normal 18,7 sampai di bawah 23,9, tinggi mulai 23,9.<br>
-            <strong>Unduh Excel:</strong> format sama dengan workbook pelatih (BMI &amp; Biomotor, 1 RM), dengan rumus yang dihitung Excel, untuk audit.
+            <strong>Unduh Excel:</strong> format sama dengan workbook pelatih (BMI &amp; Biomotor, 1 RM), ditambah grafik tim dan satu lembar bergrafik per atlet. Rumusnya dihitung Excel, untuk audit.
         </span>
     </span>
     <a href="/laporan/excel" class="sp-tombol sp-tombol-garis">Unduh Excel</a>
@@ -42,7 +42,7 @@
 
     <div class="sp-pr-nama">
         <strong>PPLM DKI Jakarta</strong>
-        <span>{{ $r['aktif'] }} atlet aktif{{ $sesi ? ' · '.$sesi->label.' ('.$sesi->test_date->translatedFormat('j F Y').')' : '' }}</span>
+        <span>{{ $r['aktif'] }} atlet aktif{{ $sesi ? ' · '.App\Support\Tests\SesiTes::lengkap($sesi, 'j F Y') : '' }}</span>
     </div>
 
     @include('laporan._periodisasi', ['cabor' => App\Support\Cabor\Cabor::aktif()])

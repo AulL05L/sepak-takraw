@@ -180,7 +180,7 @@ class RingkasSesiTest extends TestCase
         $teks = preg_replace('/\s+/', ' ', strip_tags($respons->getContent()));
 
         $this->assertStringContainsString('1.081 AU', $teks);
-        $this->assertStringContainsString('Rerata 360,3 AU per atlet, dari 3 atlet', $teks);
+        $this->assertStringContainsString('Rata-rata 360,3 AU per atlet, dari 3 atlet', $teks);
     }
 
     /**
@@ -309,7 +309,7 @@ class RingkasSesiTest extends TestCase
         $respons->assertDontSee('Ringkasan sesi');
         $respons->assertDontSee('Sebaran RPE');
         $respons->assertDontSee('RPE rata-rata');
-        $respons->assertDontSee('Rerata beban');
+        $respons->assertDontSee('Rata-rata beban');
 
         // Dan tidak ada jejak atlet lain, baik kodenya maupun angkanya.
         $respons->assertDontSee('A02');
