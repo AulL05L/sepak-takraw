@@ -60,8 +60,8 @@ class StoreAnthropometricRequest extends FormRequest
                     }
                 },
             ],
-            'height_cm' => ['required', 'integer', 'between:120,230'],
-            'weight_kg' => ['required', 'numeric', 'between:30,200', 'decimal:0,1'],
+            'height_cm' => ['required', 'integer', 'between:'.implode(',', Anthropometric::BATAS_TINGGI)],
+            'weight_kg' => ['required', 'numeric', 'between:'.implode(',', Anthropometric::BATAS_BERAT), 'decimal:0,1'],
         ];
     }
 

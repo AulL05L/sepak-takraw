@@ -95,7 +95,14 @@
     {{-- Tes terakhir --}}
     <section class="sp-kartu-ringkas sp-ringkas-profil" aria-labelledby="r-tes">
         <span id="r-tes" class="sp-kartu-ringkas-label">Tes terakhir{{ $radar['sesi'] ? ' · '.explode(' · ', $radar['sesi'])[0] : '' }}</span>
-        @if ($rerataTes === null)
+        @if ($rerataTes === null && $kartu !== [])
+            <strong class="sp-kartu-ringkas-nilai">{{ count($kartu) }} tes tercatat</strong>
+            @if ($athlete->gender === null && collect($radar['sumbu'])->contains('status', 'belum_ada_acuan'))
+                <p class="sp-kartu-ringkas-teks">Putra atau putri belum diisi, jadi targetnya belum bisa dipilih. Isi dulu di data atlet supaya persennya muncul.</p>
+            @else
+                <p class="sp-kartu-ringkas-teks">Targetnya belum ada, jadi belum ada persen. Hasil dan perubahannya tetap bisa dilihat.</p>
+            @endif
+        @elseif ($rerataTes === null)
             <strong class="sp-kartu-ringkas-nilai">Belum ada hasil tes</strong>
         @else
             <strong class="sp-kartu-ringkas-nilai">{{ $f($rerataTes, 1) }}% <span class="sp-redup">dari target</span></strong>

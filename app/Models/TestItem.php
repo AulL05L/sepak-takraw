@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CalcType;
+use App\Support\Cabor\Cabor;
 use Database\Factories\TestItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * tidak bisa dinyatakan satu nilai calc_type. Karena itu ada kolom
  * is_bilateral; isBilateral() membacanya atau calc_type Bilateral.
  */
-#[Fillable(['biomotor', 'sport', 'name', 'unit', 'calc_type', 'is_bilateral', 'higher_is_better', 'target_l', 'target_p', 'is_active', 'order'])]
+#[Fillable(['biomotor', 'sport', 'position', 'name', 'unit', 'calc_type', 'is_bilateral', 'higher_is_better', 'target_l', 'target_p', 'is_active', 'order'])]
 class TestItem extends Model
 {
     /** @use HasFactory<TestItemFactory> */
@@ -67,9 +68,25 @@ class TestItem extends Model
     }
 
     /** Apakah item ini berlaku untuk cabor tersebut. */
-    public function berlakuUntuk(?string $cabor): bool
+    public function berlakuUntuk(?string $cabor, ?string $posisi = null): bool
     {
-        return $this->sport === null || $this->sport === $cabor;
+        return ($this->sport === null || $this->sport === $cabor)
+            && ($this->position === null || $posisi === null || $this->position === $posisi);
+    }
+
+    /** Item cabor atlet ini, tanpa item yang khusus nomor lain (karate kata dan kumite). */
+    public function scopeUntukAtlet(Builder $query, Athlete $atlet): void
+    {
+        $query->untukCabor($atlet->sport)
+            ->when($atlet->position !== null, fn ($q) => $q->where(fn ($q) => $q->whereNull('position')->orWhere('position', $atlet->position)));
+    }
+
+    /** Punya tes 1RM? Halaman Kekuatan dan workbook takraw hanya berguna untuk cabor yang punya. */
+    public static function adaSatuRm(?string $cabor): bool
+    {
+        // Sepak takraw selalu punya; tidak perlu bertanya ke database.
+        return $cabor === null || $cabor === Cabor::BAWAAN
+            || self::query()->where('is_active', true)->where('calc_type', CalcType::Epley)->untukCabor($cabor)->exists();
     }
 
     /** Diukur per sisi (kanan dan kiri)? Berlaku juga untuk item epley bilateral. */

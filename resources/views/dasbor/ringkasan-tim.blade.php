@@ -47,7 +47,7 @@
 
     <p class="sp-bantuan sp-bantuan-lebar mt-4">
         Seberapa dekat tiap atlet dengan target pada satu sesi tes. Persen lebih tinggi selalu lebih baik.
-        Untuk Sprint 20 m dan T Test, waktu yang lebih cepat memberi persen lebih tinggi.
+        Untuk tes yang diukur dengan waktu lari, lebih cepat memberi persen lebih tinggi.
     </p>
 
     {{--
@@ -77,9 +77,31 @@
         <p class="sp-bantuan mt-3">
             Menampilkan {{ $namaSesi($sesiAktif) }} dari {{ count($konteks->sesiTersedia) }}
             &middot; {{ $konteks->teksCacahAtlet($kartu['jumlah_baris']) }}
-            &middot; {{ $kartu['jumlah_atlet'] }} punya data tes
+            &middot; {{ $mentah ? count($mentah['baris']) : $kartu['jumlah_atlet'] }} punya data tes
         </p>
 
+        @if ($mentah)
+            <p class="sp-pesan mt-4">
+                {{ App\Support\Cabor\Cabor::namaAktif() }} belum punya target, jadi yang tampil hasil aslinya, tanpa persen dan warna.
+                Begitu targetnya ada, tabel ini berubah menjadi persen dari target.
+            </p>
+            <div class="sp-grid-kartu-tim mt-4">
+                <section class="sp-kartu-ringkas"><span class="sp-kartu-ringkas-label">Ikut tes</span>
+                    <strong class="sp-kartu-ringkas-nilai">{{ count($mentah['baris']) }} dari {{ $kartu['jumlah_baris'] }} atlet</strong></section>
+                @if ($mentah['dibandingkan'])
+                    <section class="sp-kartu-ringkas"><span class="sp-kartu-ringkas-label">Membaik</span>
+                        <strong class="sp-kartu-ringkas-nilai sp-teks-hijau">▲ {{ $mentah['membaik'] }} hasil</strong>
+                        <p class="sp-kartu-ringkas-sub">Berubah 5% atau lebih dari {{ $namaSesi($sesiLalu) }}.</p></section>
+                    <section class="sp-kartu-ringkas"><span class="sp-kartu-ringkas-label">Menurun</span>
+                        <strong class="sp-kartu-ringkas-nilai">▼ {{ $mentah['menurun'] }} hasil</strong>
+                        <p class="sp-kartu-ringkas-sub">Berubah 5% atau lebih dari {{ $namaSesi($sesiLalu) }}.</p></section>
+                @endif
+            </div>
+            <section class="sp-kartu sp-gulung sp-gulung-tinggi mt-5" aria-label="Hasil tes semua atlet">
+                @include('partials.hasil-mentah', ['atlet' => array_map(fn ($b) => ['id' => $b['atlet']->id, 'nama' => $b['atlet']->label, 'tautan' => route('athletes.detail', $b['atlet'])], $baris)])
+            </section>
+            <p class="sp-redup mt-3" data-bantuan-tetap>Angka tebal berlatar = terbaik di tim pada tes itu. ▲ membaik, ▼ menurun 5% atau lebih dari tes sebelumnya.</p>
+        @else
         <div class="sp-grid-kartu-tim mt-4">
             <section class="sp-kartu-ringkas" aria-labelledby="kartu-rerata">
                 <span id="kartu-rerata" class="sp-kartu-ringkas-label">Rata-rata tim</span>
@@ -132,15 +154,18 @@
                 @elseif ($kartu['teratas'] === [])
                     <strong class="sp-kartu-ringkas-nilai">Tidak ada tes di bawah {{ $ambangK }}%</strong>
                 @else
-                    {{-- Peringkat menurut banyaknya tes di bawah ambang; seri ikut tampil, jadi bisa lebih dari tiga. --}}
+                    {{-- Peringkat menurut banyaknya tes di bawah ambang; seri ikut tampil, paling banyak lima nama supaya kartunya tetap pendek. --}}
                     <ol class="sp-daftar-cek">
-                        @foreach ($kartu['teratas'] as $t)
+                        @foreach (array_slice($kartu['teratas'], 0, 5) as $t)
                             <li>
                                 <a href="{{ route('athletes.detail', $t['atlet']) }}" data-buka-rinci="atlet-{{ $t['atlet']->id }}" aria-haspopup="dialog">{{ $t['atlet']->label }}</a>
                                 <span class="sp-pil-merah">◆ {{ $t['merah'] }} dari {{ $jumlahTesAtlet[$t['atlet']->id] ?? 0 }} tes di bawah {{ $ambangK }}%</span>
                             </li>
                         @endforeach
                     </ol>
+                    @if (count($kartu['teratas']) > 5)
+                        <p class="sp-kartu-ringkas-sub">dan {{ count($kartu['teratas']) - 5 }} atlet lain dengan jumlah yang sama.</p>
+                    @endif
                     <p class="sp-kartu-ringkas-sub">
                         {{ $kartu['sel_merah'] }} dari {{ $kartu['nilai_terisi'] }} hasil tes tim di bawah {{ $ambangK }}%.
                     </p>
@@ -234,8 +259,7 @@
                                     <th scope="row" class="sp-heatmap-atlet">
                                         <a href="{{ route('athletes.detail', $atlet) }}" class="sp-heatmap-kode" @isset($b['rinci']) data-buka-rinci="atlet-{{ $atlet->id }}" aria-haspopup="dialog" @endisset>{{ $atlet->label }}</a>
                                         <span class="sp-heatmap-meta">
-                                            {{ $atlet->position ? ucfirst($atlet->position) : 'posisi kosong' }}
-                                            · {{ $namaGender[$atlet->gender] ?? 'gender kosong' }}
+                                            {{ $atlet->position ? ucfirst($atlet->position).' · ' : (App\Support\Cabor\Cabor::posisi($atlet->sport) === [] ? '' : 'posisi kosong · ') }}{{ $namaGender[$atlet->gender] ?? 'gender kosong' }}
                                         </span>
                                         @unless ($b['diuji'])
                                             <span class="sp-lencana">belum diuji</span>
@@ -273,6 +297,7 @@
                                             $baca = match ($sel['status']) {
                                                 'nilai' => $sel['warna'],
                                                 'belum_diuji' => 'belum diuji',
+                                                'tidak_berlaku' => 'bukan tes nomornya',
                                                 'belum_ada_acuan' => 'belum ada acuan',
                                                 'tidak_dihitung' => 'tidak dihitung',
                                             };
@@ -285,6 +310,8 @@
                                                     <span aria-hidden="true">{{ $simbol[$sel['warna']] }}</span> {{ $f($sel['persen'], 1) }}%
                                                 @elseif ($sel['status'] === 'belum_diuji')
                                                     —
+                                                @elseif ($sel['status'] === 'tidak_berlaku')
+                                                    bukan tesnya
                                                 @elseif ($sel['status'] === 'belum_ada_acuan')
                                                     tanpa acuan
                                                 @else
@@ -325,11 +352,12 @@
                 <li>Item dua sisi (Kanan, Kiri) tidak dirata-rata; tiap sisi dihitung sebagai satu tes.</li>
                 @if ($tanpaAcuan !== [])
                     <li>
-                        Kekuatan ({{ count($tanpaAcuan) }} item 1RM) belum punya target, jadi tidak jadi kolom:
+                        {{ $tanpaAcuanSatuRm ? 'Kekuatan ('.count($tanpaAcuan).' item 1RM)' : count($tanpaAcuan).' tes' }} belum punya target, jadi tidak jadi kolom:
                         {{ implode(', ', $tanpaAcuan) }}.
                     </li>
                 @endif
             </ul>
         </details>
+        @endif
     @endif
 @endsection

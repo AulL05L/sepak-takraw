@@ -136,6 +136,10 @@ class StoreTestTableRequest extends FormRequest
             $galat = 'atlet ini nonaktif, jadi hasil baru tidak bisa ditambahkan.';
         }
 
+        if (! $item->berlakuUntuk($atlet->sport, $atlet->position)) {
+            $galat = "tes ini bukan untuk {$atlet->position}.";
+        }
+
         if ($galat !== null) {
             $nama = $item->name.($sisi === '' ? '' : " ({$sisi})");
             $validator->errors()->add("{$atlet->id}.{$item->id}.{$sisi}", "{$atlet->label}, {$nama}: {$galat}");

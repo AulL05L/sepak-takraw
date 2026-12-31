@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Athlete;
+use App\Support\Cabor\Cabor;
 use App\Support\Laporan\ExcelBiomotor;
+use App\Support\Laporan\ExcelCabor;
 use App\Support\Laporan\LaporanTim;
 use Illuminate\Contracts\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -37,7 +39,11 @@ class LaporanTimController extends Controller
     {
         $this->authorize('viewAny', Athlete::class);
 
-        return (new ExcelBiomotor)->buat()
-            ->unduh('Biomotor PPLM - '.now(config('app.timezone'))->format('Y-m-d').'.xlsx');
+        // Workbook takraw hanya memuat kolom tes takraw; cabor lain memakai kolom dari daftar tesnya sendiri.
+        [$buku, $nama] = ExcelCabor::cocok(Cabor::aktif())
+            ? [(new ExcelCabor)->buat(), 'Hasil tes '.Cabor::namaAktif()]
+            : [(new ExcelBiomotor)->buat(), 'Biomotor PPLM'];
+
+        return $buku->unduh($nama.' - '.now(config('app.timezone'))->format('Y-m-d').'.xlsx');
     }
 }

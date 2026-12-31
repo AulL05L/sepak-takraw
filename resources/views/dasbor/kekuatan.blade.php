@@ -53,7 +53,12 @@
         </p>
     </details>
 
-    @if ($konteks->sesiTersedia === [])
+    @if (! App\Models\TestItem::adaSatuRm(App\Support\Cabor\Cabor::aktif()))
+        <p class="sp-pesan mt-6">
+            {{ App\Support\Cabor\Cabor::namaAktif() }} tidak punya tes 1RM di daftar tesnya.
+            Hasil tes kekuatannya ada di <a href="{{ route('dasbor.ringkasan-tim') }}">Nilai per atlet</a>.
+        </p>
+    @elseif ($konteks->sesiTersedia === [])
         <p class="sp-pesan mt-6">Belum ada sesi tes.</p>
     @else
         {{-- Pilihan halaman ini ikut sebagai isian tersembunyi: mengganti posisi tidak boleh mengembalikannya ke bawaan. --}}

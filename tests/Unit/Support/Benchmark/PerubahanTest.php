@@ -65,4 +65,12 @@ class PerubahanTest extends TestCase
         // Perubahan 5,4% harus terbaca sebagai 5,4, di atas ambang "5% atau lebih".
         $this->assertSame('Lompat naik 5,4% dari Tes 1', Perubahan::teks('Lompat', 5.4, true, 'Tes 1'));
     }
+
+    public function test_dari_nilai_negatif_ke_positif_adalah_membaik(): void
+    {
+        $persen = Perubahan::persen(-5.0, 2.0);
+
+        $this->assertSame(140.0, $persen);
+        $this->assertSame('membaik', Perubahan::arah($persen, true));
+    }
 }

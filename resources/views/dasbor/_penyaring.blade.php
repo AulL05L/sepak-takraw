@@ -37,6 +37,7 @@
         </select>
     </div>
 
+    @if ($namaPosisi !== [])
     <div class="sp-penyaring-isian">
         <label for="penyaring-posisi" class="sp-label-isian">Posisi</label>
         <select id="penyaring-posisi" name="posisi">
@@ -46,6 +47,7 @@
             @endforeach
         </select>
     </div>
+    @endif
 
     <div class="sp-penyaring-isian">
         <label for="penyaring-gender" class="sp-label-isian">Putra atau putri</label>

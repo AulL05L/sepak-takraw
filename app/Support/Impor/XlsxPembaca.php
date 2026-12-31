@@ -52,6 +52,12 @@ class XlsxPembaca
         return new self($zip, $lembar, $teks);
     }
 
+    /** @return list<string> */
+    public function namaLembar(): array
+    {
+        return array_map(strval(...), array_keys($this->berkasLembar));
+    }
+
     public function lembar(string $nama): XlsxPembacaLembar
     {
         if (! isset($this->berkasLembar[$nama])) {

@@ -141,6 +141,15 @@ final class LaporanTim
             $p = array_values(array_filter(array_map(fn ($b) => $b['komponen'][$k], $baris), fn ($x) => $x !== null));
             $rataKomponen[$k] = $p === [] ? null : array_sum($p) / count($p);
         }
+        $sebaran = [];
+        foreach (array_keys($komponen) as $k) {
+            $sebaran[$k] = ['hijau' => 0, 'kuning' => 0, 'merah' => 0];
+            foreach ($baris as $b) {
+                if ($b['komponen'][$k] !== null) {
+                    $sebaran[$k][Persentase::warna($b['komponen'][$k])]++;
+                }
+            }
+        }
         $maksRm = [];
         foreach (array_keys($gerakan) as $g) {
             $maksRm[$g] = max([0, ...array_map(fn ($b) => $b['rm'][$g] ?? 0, $baris)]);
@@ -153,6 +162,10 @@ final class LaporanTim
             'tanggal14' => $tanggal14,
             'komponen' => array_keys($komponen),
             'rataKomponen' => $rataKomponen,
+            'sebaran' => $sebaran,
+            'perubahan' => self::perubahan($atlet, $tes, $komponen),
+            // Hanya cabor tanpa satu target pun; sesi tanpa persen (misalnya hanya 1RM) bukan berarti tanpa target.
+            'mentah' => collect($tes['item'])->every(fn (TestItem $i) => $i->target_l === null && $i->target_p === null) ? HasilMentah::buat($atlet, $tes['item'], $tes['sesi']?->id, self::sesiSebelum($atlet, $tes['sesi'])?->id) : null,
             'gerakan' => $gerakan,
             'maksRm' => $maksRm,
             'ringkas' => [
@@ -167,6 +180,70 @@ final class LaporanTim
                 'dikejar' => collect($baris)->filter(fn ($b) => $b['persen'] !== null)->sortBy('persen')->take(5)->values()->all(),
             ],
         ];
+    }
+
+    /**
+     * Perubahan persen (poin) dibanding tes sebelumnya. Hanya pasangan atlet
+     * dan item yang ada di KEDUA tes: rata-rata tim biasa ikut bergeser saat
+     * pesertanya berbeda, padahal tidak ada atlet yang berubah.
+     *
+     * @param  Collection<int, Athlete>  $atlet
+     * @param  array<string, mixed>  $tes
+     * @param  array<string, list<int>>  $komponen
+     * @return array{sesi: TestSession, komponen: array<string, float>, atlet: array<int, float>}|null
+     */
+    private static function perubahan($atlet, array $tes, array $komponen): ?array
+    {
+        $lalu = self::sesiSebelum($atlet, $tes['sesi']);
+        if ($lalu === null) {
+            return null;
+        }
+
+        $komponenItem = [];
+        foreach ($komponen as $nama => $daftar) {
+            $komponenItem += array_fill_keys($daftar, $nama);
+        }
+        $selisihKomponen = [];
+        $selisihAtlet = [];
+        foreach (self::persenSesi($atlet, $lalu->id)['nilai'] as $idAtlet => $perItem) {
+            foreach ($perItem as $idItem => $lama) {
+                $kini = $tes['nilai'][$idAtlet][$idItem] ?? null;
+                if ($lama === null || $kini === null) {
+                    continue;
+                }
+                $selisihAtlet[$idAtlet][] = $kini - $lama;
+                if (isset($komponenItem[$idItem])) {
+                    $selisihKomponen[$komponenItem[$idItem]][] = $kini - $lama;
+                }
+            }
+        }
+        $rata = fn (array $x): float => array_sum($x) / count($x);
+
+        return $selisihAtlet === [] ? null : [
+            'sesi' => $lalu,
+            'komponen' => array_map($rata, $selisihKomponen),
+            'atlet' => array_map($rata, $selisihAtlet),
+        ];
+    }
+
+    /**
+     * Sesi tes berhasil terakhir sebelum sesi ini.
+     *
+     * @param  Collection<int, Athlete>  $atlet
+     */
+    private static function sesiSebelum($atlet, ?TestSession $sesi): ?TestSession
+    {
+        if ($sesi === null) {
+            return null;
+        }
+        $tanggal = $sesi->test_date->toDateString();
+
+        return Cabor::terapkan(TestSession::query())
+            ->where(fn ($q) => $q->whereDate('test_date', '<', $tanggal)
+                ->orWhere(fn ($q) => $q->whereDate('test_date', $tanggal)->where('id', '<', $sesi->id)))
+            ->whereIn('id', DB::table('test_results')->select('test_session_id')->whereNotNull('value')->whereIn('athlete_id', $atlet->modelKeys()))
+            ->orderByDesc('test_date')->orderByDesc('id')
+            ->first();
     }
 
     /**
@@ -202,9 +279,10 @@ final class LaporanTim
      * @param  Collection<int, Athlete>  $atlet
      * @return array{item: list<TestItem>, nilai: array<int, array<int, ?float>>, perAtlet: array<int, array{rata: ?float, merah: int}>}
      */
-    public static function persenSesi($atlet, int $sesiId): array
+    public static function persenSesi($atlet, int $sesiId, ?string $cabor = null): array
     {
-        $item = TestItem::query()->active()->untukCabor(Cabor::aktif())->get();
+        // Laporan atlet menyebut cabor atletnya: cabor yang sedang dipilih di menu bisa berbeda.
+        $item = TestItem::query()->active()->untukCabor($cabor ?? Cabor::aktif())->get();
         $hasil = DB::table('test_results')
             ->where('test_session_id', $sesiId)
             ->whereIn('athlete_id', $atlet->modelKeys())

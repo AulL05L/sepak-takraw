@@ -25,6 +25,11 @@ class Anthropometric extends Model
     /** @use HasFactory<AnthropometricFactory> */
     use BelongsToTestSession, HasFactory;
 
+    /** Batas wajar [min, maks] tinggi (cm) dan berat (kg), sama untuk formulir dan impor. */
+    public const BATAS_TINGGI = [120, 230];
+
+    public const BATAS_BERAT = [30, 200];
+
     /**
      * @return array<string, string>
      */

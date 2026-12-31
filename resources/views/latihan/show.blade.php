@@ -31,6 +31,13 @@
         @include('latihan._ringkas')
     @endif
 
+    {{-- Atlet hanya punya satu baris, jadi kartu isian, bukan tabel yang harus digeser di HP. --}}
+    @unless ($bolehTim)
+        @foreach ($partisipasi as $p)
+            @include('latihan._rpe-saya')
+        @endforeach
+    @endunless
+
     {{--
         Rumusnya ditulis di layar, bukan disembunyikan di kode.
 
@@ -66,6 +73,7 @@
     </section>
     </details>
 
+    @if ($bolehTim)
     <section class="sp-kartu sp-gulung mt-6">
         <table class="sp-tabel">
             <thead>
@@ -88,28 +96,7 @@
                             @endif
                         </td>
                         <td>
-                            @can('updateRpe', [App\Models\TrainingSession::class, $p])
-                                @if ($p->attendance->countsAsPresent())
-                                    <form method="POST" action="/latihan/{{ $sesi->id }}/partisipasi/{{ $p->id }}" class="flex items-end gap-2">
-                                        @csrf
-                                        @method('PUT')
-                                        <div>
-                                            <label for="rpe-{{ $p->id }}" class="sp-label-isian">RPE saya (1 sampai 10)</label>
-                                            <select id="rpe-{{ $p->id }}" name="rpe" required>
-                                                <option value="">Pilih</option>
-                                                @foreach (range(1, 10) as $nilai)
-                                                    <option value="{{ $nilai }}" @selected($p->rpe === $nilai)>{{ $nilai }}</option>
-                                                @endforeach
-                                            </select>
-                                        </div>
-                                        <button type="submit" class="sp-tombol sp-tombol-utama">Simpan</button>
-                                    </form>
-                                @else
-                                    —
-                                @endif
-                            @else
-                                {{ $p->rpe ?? '—' }}
-                            @endcan
+                            {{ $p->rpe ?? '—' }}
                         </td>
                         <td>{{ $p->load_au ?? '—' }}</td>
                     </tr>
@@ -117,4 +104,5 @@
             </tbody>
         </table>
     </section>
+    @endif
 @endsection

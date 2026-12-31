@@ -13,14 +13,17 @@ final class Perubahan
 
     public const MAKS_CATATAN = 5;
 
-    /** (baru − lama) ÷ lama × 100. null bila lama nol atau salah satu null. */
+    /**
+     * (baru − lama) ÷ |lama| × 100. null bila lama nol atau salah satu null.
+     * Nilai mutlak: sit and reach bisa negatif, dan dari -5 ke 2 cm itu naik.
+     */
     public static function persen(?float $lama, ?float $baru): ?float
     {
         if ($lama === null || $baru === null || $lama === 0.0) {
             return null;
         }
 
-        return ($baru - $lama) * 100.0 / $lama;
+        return ($baru - $lama) * 100.0 / abs($lama);
     }
 
     /**

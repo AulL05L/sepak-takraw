@@ -548,4 +548,27 @@ class TrainingSessionTest extends TestCase
             ->assertOk()
             ->assertSee('630');
     }
+
+    public function test_atlet_mengisi_rpe_lewat_tombol_angka_tanpa_tabel(): void
+    {
+        $baris = SessionParticipation::factory()->create(['rpe' => 7]);
+        $atlet = User::factory()->forAthlete($baris->athlete)->create();
+
+        $isi = $this->actingAs($atlet)->get("/latihan/{$baris->training_session_id}")->assertOk()->getContent();
+
+        $this->assertSame(10, preg_match_all('/<input type="radio"[^>]*name="rpe"/', $isi));
+        $this->assertSame(1, preg_match('/<input type="radio"[^>]*value="7"[^>]*\bchecked\b/', $isi));
+        $this->assertStringNotContainsString('<table', $isi);
+    }
+
+    public function test_atlet_yang_tidak_hadir_tidak_melihat_tombol_rpe(): void
+    {
+        $baris = SessionParticipation::factory()->create(['attendance' => Attendance::Izin, 'rpe' => null]);
+        $atlet = User::factory()->forAthlete($baris->athlete)->create();
+
+        $this->actingAs($atlet)->get("/latihan/{$baris->training_session_id}")
+            ->assertOk()
+            ->assertDontSee('name="rpe"', false)
+            ->assertSee('RPE hanya diisi untuk sesi yang kamu hadiri.');
+    }
 }

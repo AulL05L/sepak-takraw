@@ -13,7 +13,7 @@
         <div>
             <h2 id="{{ $id }}-nama">{{ $atlet->label }}</h2>
             <p class="sp-redup">
-                {{ $namaSesi($sesiAktif) }} &middot; {{ $atlet->position ? ucfirst($atlet->position) : 'posisi kosong' }}
+                {{ $namaSesi($sesiAktif) }} &middot; {{ $atlet->position ? ucfirst($atlet->position) : (App\Support\Cabor\Cabor::posisi($atlet->sport) === [] ? App\Support\Cabor\Cabor::nama($atlet->sport) : 'posisi kosong') }}
                 &middot; {{ $namaGender[$atlet->gender] ?? 'gender kosong' }}
             </p>
         </div>

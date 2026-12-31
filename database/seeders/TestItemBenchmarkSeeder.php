@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\TestItem;
+use App\Support\Cabor\Cabor;
 use Illuminate\Database\Seeder;
 
 /**
@@ -47,7 +48,7 @@ class TestItemBenchmarkSeeder extends Seeder
     public function run(): void
     {
         foreach (self::BENCHMARK as $nama => [$putra, $putri]) {
-            $item = TestItem::query()->where('name', $nama)->first();
+            $item = TestItem::query()->untukCabor(Cabor::BAWAAN)->where('name', $nama)->first();
 
             if ($item === null) {
                 continue;

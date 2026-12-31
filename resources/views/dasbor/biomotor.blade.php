@@ -77,6 +77,7 @@
                 @if ($banding === 'awal')
                     <input type="hidden" name="banding" value="awal">
                 @endif
+                @if (App\Support\Cabor\Cabor::posisiAktif() !== [])
                 <div class="sp-penyaring-isian">
                     <label for="bio-posisi" class="sp-label-isian">Posisi</label>
                     <select id="bio-posisi" name="posisi">
@@ -86,6 +87,7 @@
                         @endforeach
                     </select>
                 </div>
+                @endif
                 <div class="sp-penyaring-isian">
                     <label for="bio-gender" class="sp-label-isian">Putra atau putri</label>
                     <select id="bio-gender" name="gender">

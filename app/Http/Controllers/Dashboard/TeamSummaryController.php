@@ -10,6 +10,7 @@ use App\Support\Benchmark\KonteksSesi;
 use App\Support\Benchmark\Persentase;
 use App\Support\Benchmark\PetaTarget;
 use App\Support\Cabor\Cabor;
+use App\Support\Laporan\HasilMentah;
 use App\Support\Tampilan\WarnaKategori;
 use App\Support\Tests\Bmi;
 use Illuminate\Contracts\View\View;
@@ -93,6 +94,9 @@ class TeamSummaryController extends Controller
             'baris' => $baris,
             'kartu' => $this->kartu($baris, count($kolom), $berbenchmark->count()),
             'tanpaAcuan' => $tanpaAcuan->pluck('name')->values()->all(),
+            'tanpaAcuanSatuRm' => $tanpaAcuan->every(fn (TestItem $i) => $i->biomotor === 'Strength'),
+            // Cabor tanpa satu target pun: angka asli, bukan layar "belum ada data".
+            'mentah' => $berbenchmark->isEmpty() ? HasilMentah::buat($konteks->atlet, $item, $konteks->sesiId, $sesiLalu['id'] ?? null) : null,
             'sesiLalu' => $sesiLalu,
             'rerataLalu' => $rerataLalu,
             'ambangHijau' => Persentase::AMBANG_HIJAU,
@@ -162,6 +166,9 @@ class TeamSummaryController extends Controller
             $tanpa = ['belum' => [], 'tak_terbanding' => []];
             foreach ($sisiSisi as $k) {
                 $kini = $sel[$k['kunci']];
+                if ($kini['status'] === 'tidak_berlaku') {
+                    continue;
+                }
                 if ($kini['persen'] === null) {
                     $tanpa[$kini['status'] === 'belum_diuji' ? 'belum' : 'tak_terbanding'][] = $k['nama'];
 
@@ -260,7 +267,9 @@ class TeamSummaryController extends Controller
             $v = $nilai[$k['item_id']][$k['sisi']] ?? null;
 
             if ($v === null) {
-                $sel[$k['kunci']] = ['status' => 'belum_diuji', 'nilai' => null, 'persen' => null, 'warna' => null];
+                // Tes nomor lain (karate kata dan kumite) bukan tes yang terlewat.
+                $berlaku = $item[$k['item_id']]->berlakuUntuk($atlet->sport, $atlet->position);
+                $sel[$k['kunci']] = ['status' => $berlaku ? 'belum_diuji' : 'tidak_berlaku', 'nilai' => null, 'persen' => null, 'warna' => null];
 
                 continue;
             }

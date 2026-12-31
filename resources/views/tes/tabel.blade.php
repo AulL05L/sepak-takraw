@@ -125,14 +125,15 @@
                                             $asal = $koma(data_get($baris?->inputs, $k['kunci']));
                                             $jalur = "{$a->id}.{$idItem}.".($k['sisi'] === '' ? '' : $k['sisi'].'.').$k['kunci'];
                                             $nilai = $punyaGalat ? (old("hasil.{$jalur}") ?? $asal) : $asal;
+                                            $berlaku = $k['item']->berlakuUntuk($a->sport, $a->position);
                                             $nama = 'hasil['.str_replace('.', '][', $jalur).']';
                                         @endphp
                                         <td data-item="{{ $idItem }}" data-komponen="{{ $k['item']->biomotor }}" @class(['sp-isian-mulai' => $loop->first])>
                                             <input type="text" inputmode="decimal" name="{{ $nama }}" value="{{ $nilai }}"
                                                    data-sel="{{ $sel }}" data-asal="{{ $asal }}"
                                                    aria-label="{{ $a->label }}, {{ $k['item']->name }}, {{ $k['judul'] }}"
-                                                   @if ($bag->has($sel)) aria-invalid="true" title="{{ $bag->first($sel) }}" @endif
-                                                   @disabled(! $a->is_active && $baris === null)>
+                                                   @if ($bag->has($sel)) aria-invalid="true" title="{{ $bag->first($sel) }}" @elseif (! $berlaku) title="Bukan tes untuk {{ $a->position }}" @endif
+                                                   @disabled(! $berlaku || (! $a->is_active && $baris === null))>
                                         </td>
                                     @endforeach
                                 @endforeach

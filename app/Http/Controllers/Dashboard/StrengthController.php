@@ -90,6 +90,7 @@ class StrengthController extends Controller
         $item = TestItem::query()
             ->where('is_active', true)
             ->where('calc_type', CalcType::Epley)
+            ->untukCabor(Cabor::aktif())
             ->orderBy('order')
             ->orderBy('id')
             ->get();

@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\CalcType;
 use App\Models\TestItem;
+use App\Support\Cabor\Cabor;
 use Illuminate\Database\Seeder;
 
 /**
@@ -67,7 +68,7 @@ class TestItemSeeder extends Seeder
         foreach ($this->items() as $urutan => $baris) {
             [$biomotor, $nama, $satuan, $tipe, $bilateral, $tinggiBaik, $targetL, $targetP, $aktif] = $baris;
             $cabor = $baris[9] ?? null;
-            if (TestItem::query()->where('name', $nama)->exists()) {
+            if (TestItem::query()->untukCabor($cabor ?? Cabor::BAWAAN)->where('name', $nama)->exists()) {
                 continue;
             }
 

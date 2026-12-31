@@ -274,7 +274,9 @@
         @endif
         @can('viewTeam', \App\Models\TestResult::class)
             <a href="{{ route('dasbor.ringkasan-tim') }}" class="sp-tombol sp-tombol-garis">Bandingkan dengan tim</a>
-            <a href="{{ route('dasbor.kekuatan', ['tampilkan' => 'kalkulator']) }}" class="sp-tombol sp-tombol-garis">Kalkulator beban</a>
+            @if (\App\Models\TestItem::adaSatuRm($athlete->sport))
+                <a href="{{ route('dasbor.kekuatan', ['tampilkan' => 'kalkulator']) }}" class="sp-tombol sp-tombol-garis">Kalkulator beban</a>
+            @endif
         @endcan
         @if (auth()->user()->athlete_id === $athlete->id)
             <a href="{{ route('tes.index') }}" class="sp-tombol sp-tombol-garis">Lihat sesi tes</a>

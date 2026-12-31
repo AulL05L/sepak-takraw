@@ -25,7 +25,10 @@ final class IsianTes
     /** Batas kewajaran item tunggal per satuan: [min, max, bilangan bulat?]. */
     private const BATAS_SATUAN = [
         'detik' => [0.1, 600, false],
-        'cm' => [-50, 300, false],
+        'cm' => [-50, 400, false],
+        'm' => [0, 30, false],
+        'm/detik' => [0, 10, false],
+        'watt' => [0, 6000, false],
         'repetisi' => [0, 300, true],
     ];
 

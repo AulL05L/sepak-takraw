@@ -112,7 +112,7 @@ class LaporanSheetsTest extends TestCase
 
         // Tab baru dibuat dengan judul sesi, lalu nilainya ditulis.
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), ':batchUpdate')
-            && $r['requests'][0]['addSheet']['properties']['title'] === 'Tes 5 · 2026-11-23');
+            && $r['requests'][0]['addSheet']['properties']['title'] === 'Sepak Takraw · Tes 5 · 2026-11-23');
         Http::assertSent(fn (Request $r) => $r->method() === 'PUT' && $r->hasHeader('Authorization', 'Bearer token-uji'));
 
         $this->assertDatabaseHas('audit_logs', ['action' => 'tes.sesi_selesai']);
@@ -140,7 +140,7 @@ class LaporanSheetsTest extends TestCase
     {
         $this->isiHasil();
         $this->sesi->forceFill(['completed_at' => now()->subDay()])->save();
-        $this->palsukanGoogle(['Tes 5 · 2026-11-23']);
+        $this->palsukanGoogle(['Sepak Takraw · Tes 5 · 2026-11-23']);
 
         $this->actingAs($this->pelatih)->post("/tes/{$this->sesi->id}/selesai")
             ->assertSessionHas('status', 'Laporan terkirim ke Google Sheets.');

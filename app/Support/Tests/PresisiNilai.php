@@ -13,7 +13,7 @@ namespace App\Support\Tests;
  * mereproduksi angka klien; dua angka berbeda untuk satu nilai merusak klaim itu
  * sebelum pertanyaan pertama diajukan.
  *
- * Aturannya: dua desimal untuk satuan detik, satu desimal untuk sisanya.
+ * Aturannya: dua desimal untuk satuan detik dan meter, satu desimal untuk sisanya.
  * Itu presisi alat ukurnya, bukan presisi float. Waktu dicatat stopwatch sampai
  * seperseratus detik, jadi 3,25 detik berbeda nyata dari 3,26. Sisanya (cm, kg,
  * watt, kali, level) diukur meteran, timbangan, dan hitungan: satu desimal sudah
@@ -26,11 +26,11 @@ namespace App\Support\Tests;
 class PresisiNilai
 {
     /** Satuan yang dicatat sampai seperseratus. */
-    private const SATUAN_DUA_DESIMAL = 'detik';
+    private const SATUAN_DUA_DESIMAL = ['detik', 'm', 'm/detik'];
 
     public static function desimal(?string $unit): int
     {
-        return $unit === self::SATUAN_DUA_DESIMAL ? 2 : 1;
+        return in_array($unit, self::SATUAN_DUA_DESIMAL, true) ? 2 : 1;
     }
 
     /** Teks berformat Indonesia (koma desimal, titik ribuan). */

@@ -12,6 +12,7 @@ use App\Models\TestItem;
 use App\Models\TestResult;
 use App\Models\TestSession;
 use App\Support\Benchmark\DasborHasilTes;
+use App\Support\Benchmark\Persentase;
 use App\Support\Load\LoadCalculator;
 use App\Support\Pemulihan\ArahPemulihan;
 use App\Support\Pemulihan\SinyalPemulihan;
@@ -20,6 +21,7 @@ use App\Support\Tests\Bmi;
 use App\Support\Tests\SesiTes;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -37,6 +39,9 @@ use Illuminate\Support\Facades\DB;
 final class LaporanAtlet
 {
     private const HARI_KESIAPAN = 14;
+
+    /** Tes yang ditampilkan berdampingan; lebih dari ini kolomnya tidak muat di kertas A4 dan HP. */
+    private const RIWAYAT_TES = 4;
 
     /** @return array<string, mixed> */
     public static function buat(Athlete $atlet, bool $bolehKeluhan): array
@@ -273,11 +278,11 @@ final class LaporanAtlet
             ->get()
             ->keyBy(fn (TestResult $r) => $r->test_item_id.'|'.$r->side);
 
-        $butir = TestItem::query()->active()->untukCabor($a->sport)->get();
+        $butir = TestItem::query()->active()->untukAtlet($a)->get();
 
         // Peringkat di skuad aktif SECABOR pada sesi yang sama, dari rata-rata persen target.
         $skuad = Athlete::query()->where('is_active', true)->where('sport', $a->sport)->get();
-        $rata = collect(LaporanTim::persenSesi($skuad, $sesi->id)['perAtlet'])
+        $rata = collect(LaporanTim::persenSesi($skuad, $sesi->id, $a->sport)['perAtlet'])
             ->map(fn ($p) => $p['rata'])->filter(fn ($p) => $p !== null)->sortDesc();
         $urutan = array_search($a->id, $rata->keys()->all(), true);
 
@@ -302,7 +307,59 @@ final class LaporanAtlet
             'peringkat' => $urutan === false ? null : $urutan + 1,
             'jumlahPeringkat' => $rata->count(),
             'turunan' => $turunan,
+            'riwayat' => self::riwayat($a, $sesi, $butir),
         ];
+    }
+
+    /**
+     * Hasil atlet ini pada beberapa tes terakhir sampai sesi yang dibuka,
+     * urut dari yang lama. Tes sesudah sesi itu tidak ikut, supaya laporan
+     * lama tetap sama isinya.
+     *
+     * @param  Collection<int, TestItem>  $butir
+     * @return array{sesi: list<array{id: int, nama: string}>, nilai: array<string, array<int, array<string, mixed>>>, rast: list<array<string, mixed>>, bleep: list<array<string, mixed>>}
+     */
+    private static function riwayat(Athlete $a, TestSession $sesi, Collection $butir): array
+    {
+        $tanggal = $sesi->test_date->toDateString();
+        $daftar = TestSession::query()
+            ->where('sport', $a->sport)
+            ->where(fn ($q) => $q->whereDate('test_date', '<', $tanggal)
+                ->orWhere(fn ($q) => $q->whereDate('test_date', $tanggal)->where('id', '<=', $sesi->id)))
+            ->whereIn('id', TestResult::query()->select('test_session_id')->where('athlete_id', $a->id)->whereNotNull('value'))
+            ->orderByDesc('test_date')->orderByDesc('id')
+            ->limit(self::RIWAYAT_TES)
+            ->get()->reverse()->values();
+
+        $hasil = TestResult::query()->where('athlete_id', $a->id)->whereNotNull('value')
+            ->whereIn('test_session_id', $daftar->modelKeys())->get()->groupBy('test_session_id');
+        $item = $butir->keyBy('id');
+
+        $riwayat = ['sesi' => [], 'nilai' => [], 'rast' => [], 'bleep' => []];
+        foreach ($daftar as $s) {
+            $nama = SesiTes::sebut($s);
+            $riwayat['sesi'][] = ['id' => $s->id, 'nama' => $nama];
+            foreach ($hasil->get($s->id, []) as $r) {
+                $i = $item->get($r->test_item_id);
+                if ($i === null) {
+                    continue;
+                }
+                $nilai = (float) $r->value;
+                $persen = Persentase::banding($nilai, Persentase::benchmark($i, $a->gender), (bool) $i->higher_is_better);
+                $riwayat['nilai'][$i->id.'|'.$r->side][$s->id] = [
+                    'nilai' => $nilai,
+                    'persen' => $persen,
+                    'warna' => $persen === null ? null : Persentase::warna($persen),
+                ];
+                if ($i->calc_type === CalcType::Rast && count($r->extra['powers'] ?? []) >= 2) {
+                    $riwayat['rast'][] = ['nama' => $nama, 'daya' => array_map(floatval(...), array_values($r->extra['powers']))];
+                } elseif ($i->calc_type === CalcType::Bleep) {
+                    $riwayat['bleep'][] = ['nama' => $nama, 'vo2' => $nilai];
+                }
+            }
+        }
+
+        return $riwayat;
     }
 
     /** Label status untuk laporan; null = belum mengisi. */

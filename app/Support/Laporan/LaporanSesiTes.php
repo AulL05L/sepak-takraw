@@ -6,6 +6,7 @@ use App\Models\Athlete;
 use App\Models\TestItem;
 use App\Models\TestSession;
 use App\Support\Benchmark\Persentase;
+use App\Support\Cabor\Cabor;
 use App\Support\Tests\SesiTes;
 use Illuminate\Support\Facades\DB;
 
@@ -26,11 +27,12 @@ class LaporanSesiTes
     private const SISI_KAKI = ['kanan', 'kiri'];
 
     /**
-     * Judul tab: label sesi dan tanggalnya, tanpa karakter yang ditolak Sheets.
+     * Judul tab: cabor, label sesi, dan tanggalnya, tanpa karakter yang ditolak
+     * Sheets. Cabor wajib ada: tab berjudul sama ditimpa, dan tiap cabor punya "Tes 1".
      */
     public static function judulTab(TestSession $sesi): string
     {
-        $judul = SesiTes::lengkap($sesi, 'Y-m-d');
+        $judul = Cabor::nama($sesi->sport).' · '.SesiTes::lengkap($sesi, 'Y-m-d');
 
         return mb_substr(trim(preg_replace('/[\[\]\*\?\/\\\\:]/', ' ', $judul)), 0, 95);
     }

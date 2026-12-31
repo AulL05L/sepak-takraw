@@ -81,7 +81,7 @@ class TanggalPerkiraanTest extends TestCase
     {
         $this->siapkan(SesiTes::TANDA);
 
-        $this->assertSame('Tes 2', LaporanSesiTes::judulTab($this->sesi[1]));
+        $this->assertSame('Sepak Takraw · Tes 2', LaporanSesiTes::judulTab($this->sesi[1]));
         $this->assertSame(['Laporan Tes 2', 'Tanggal tes belum pasti'], array_slice(LaporanSesiTes::baris($this->sesi[1])[0], 0, 2));
     }
 

@@ -323,7 +323,7 @@ class AthleteDetailController extends Controller
 
         $item = TestItem::query()
             ->where('is_active', true)
-            ->untukCabor($athlete->sport)
+            ->untukAtlet($athlete)
             ->where(fn ($q) => $q->whereNotNull('target_l')->orWhereNotNull('target_p'))
             ->orderBy('order')
             ->orderBy('id')

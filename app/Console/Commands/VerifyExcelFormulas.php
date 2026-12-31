@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Enums\CalcType;
 use App\Models\TestItem;
+use App\Support\Cabor\Cabor;
 use App\Support\Tests\Bmi;
 use App\Support\Tests\CalculatorFactory;
 use App\Support\Tests\Calculators\Masukan;
@@ -202,7 +203,7 @@ TEXT;
             return self::FAILURE;
         }
 
-        $master = TestItem::query()->get()->keyBy(fn (TestItem $i) => mb_strtolower($i->name));
+        $master = TestItem::query()->untukCabor(Cabor::BAWAAN)->get()->keyBy(fn (TestItem $i) => mb_strtolower($i->name));
         $nomor = 1;
         $adaData = false;
 

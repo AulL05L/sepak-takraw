@@ -33,7 +33,7 @@ return [
     ],
     'karate' => [
         'nama' => 'Karate',
-        'posisi' => [],
+        'posisi' => ['kata', 'kumite'],
     ],
     'taekwondo' => [
         'nama' => 'Taekwondo',
@@ -41,7 +41,7 @@ return [
     ],
     'panahan' => [
         'nama' => 'Panahan',
-        'posisi' => [],
+        'posisi' => ['compound', 'recurve'],
     ],
     // Data profil atlet gulat diterima 21 Desember 2026.
     'gulat' => [

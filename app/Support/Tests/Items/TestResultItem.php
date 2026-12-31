@@ -55,13 +55,13 @@ class TestResultItem implements ItemButirTes
             ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $perAtlet->keys()))
             ->when($pengguna->role->isAtlet(), fn ($q) => $q->whereKey($pengguna->athlete_id ?? 0))
             ->orderBy('code')
-            ->get(['id', 'code', 'sport']);
+            ->get(['id', 'code', 'sport', 'position']);
 
         // Jumlah hasil yang diharapkan per atlet: satu per item aktif, dua untuk item
         // dua sisi (kanan dan kiri). Dipakai untuk status Lengkap / Kurang N tes.
         // Item khusus cabor hanya diharapkan dari atlet cabor itu.
         $aktif = TestItem::query()->where('is_active', true)->get();
-        $diharapkanUntuk = fn (Athlete $a): int => (int) $aktif->filter(fn ($i) => $i->berlakuUntuk($a->sport))
+        $diharapkanUntuk = fn (Athlete $a): int => (int) $aktif->filter(fn ($i) => $i->berlakuUntuk($a->sport, $a->position))
             ->sum(fn (TestItem $i) => $i->isBilateral() ? 2 : 1);
 
         $ringkasan = $atlet->map(function (Athlete $a) use ($perAtlet, $diharapkanUntuk) {

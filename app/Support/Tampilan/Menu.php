@@ -5,11 +5,13 @@ namespace App\Support\Tampilan;
 use App\Models\Athlete;
 use App\Models\ReadinessEntry;
 use App\Models\ReadinessQuestionnaire;
+use App\Models\TestItem;
 use App\Models\TestResult;
 use App\Models\TestSession;
 use App\Models\TrainingPhase;
 use App\Models\TrainingSession;
 use App\Models\User;
+use App\Support\Cabor\Cabor;
 
 /**
  * Menu samping dan tab layar, per peran.
@@ -123,7 +125,7 @@ final class Menu
             $u->can('viewAny', TestSession::class) ? self::butir('/tes', 'Sesi tes', 'tes', 'tes') : null,
             $tim ? self::butir('/dasbor/ringkasan-tim', 'Nilai per atlet', 'ringkasan', 'dasbor/ringkasan-tim') : null,
             $tim ? self::butir('/dasbor/biomotor', 'Perkembangan tim', 'biomotor', 'dasbor/biomotor') : null,
-            $tim ? self::butir('/dasbor/kekuatan', 'Kekuatan (1RM)', 'kekuatan', 'dasbor/kekuatan') : null,
+            $tim && TestItem::adaSatuRm(Cabor::aktif()) ? self::butir('/dasbor/kekuatan', 'Kekuatan (1RM)', 'kekuatan', 'dasbor/kekuatan') : null,
         ]));
     }
 

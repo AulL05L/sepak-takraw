@@ -953,4 +953,17 @@ class TeamSummaryTest extends TestCase
         $respons->assertDontSee('data-nilai="merah"', false)
             ->assertDontSee('data-nilai="belum-diuji"', false);
     }
+
+    public function test_kartu_perlu_dicek_paling_banyak_lima_nama_saat_banyak_yang_seri(): void
+    {
+        $this->sepuluhItem();
+        $sesi = $this->sesi('2026-10-01');
+        foreach (range(1, 8) as $n) {
+            $this->isiPersen($sesi, $this->atlet('A0'.$n), [60, 95, 95, 95, 95, 95, 95, 95, 95, 95]);
+        }
+
+        $respons = $this->buka()->assertOk()->assertSee('dan 3 atlet lain dengan jumlah yang sama.');
+        $kartu = explode('</ol>', explode('id="kartu-perlu-dicek"', $respons->getContent())[1])[0];
+        $this->assertSame(5, substr_count($kartu, 'sp-pil-merah'));
+    }
 }

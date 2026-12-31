@@ -12,11 +12,15 @@
     @if ($kartu === [])
         <p class="sp-pesan mt-3">Belum ada hasil tes untuk atlet ini.</p>
     @else
+        @if ($peta['baris'] === [])
+            <p class="sp-pesan mt-3">Belum bisa dibandingkan dengan target. Yang tampil hasil tes terakhir apa adanya.</p>
+        @else
         <p class="sp-bantuan">
             Hasil di {{ $radar['sesi'] ?? 'tes terakhir' }}, dibandingkan dengan target {{ ['L' => 'putra', 'P' => 'putri'][$athlete->gender] ?? 'yang sama untuk putra dan putri' }}.
             Makin panjang selalu makin baik, termasuk tes lari yang waktunya makin kecil makin baik.
             Batas warna masih uji coba.
         </p>
+        @endif
         @if ($peta['baris'] !== [])
             @if (count($peta['baris']) > 1)
                 @php $kuat = $peta['baris'][0]; $lemah = $peta['baris'][count($peta['baris']) - 1]; @endphp

@@ -117,7 +117,7 @@ class ImporTakraw
     public function jalankan(): array
     {
         $this->periksaJudul();
-        $this->item = TestItem::query()->get()->keyBy('name')->all();
+        $this->item = TestItem::query()->untukCabor(Cabor::BAWAAN)->get()->keyBy('name')->all();
 
         $this->buatAtlet();
         $this->buatSesi();
